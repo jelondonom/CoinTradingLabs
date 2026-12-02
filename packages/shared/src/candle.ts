@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { symbolSchema } from './instrument.js';
 import { priceSchema, timestampSchema } from './primitives.js';
+import { emptyAsUndefined } from './query.js';
 
 export const CANDLE_INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
 export const candleIntervalSchema = z.enum(CANDLE_INTERVALS);
@@ -40,10 +41,6 @@ export const CANDLES_PATH = '/candles';
 
 export const CANDLES_DEFAULT_LIMIT = 500;
 export const CANDLES_MAX_LIMIT = 1000;
-
-/** En la query string, un valor vacío o solo con espacios (`from=`, `limit=`) cuenta como no enviado. */
-const emptyAsUndefined = (value: unknown): unknown =>
-  typeof value === 'string' && value.trim() === '' ? undefined : value;
 
 /** Marca de tiempo en la query string. */
 const queryTimestampSchema = z.preprocess(
