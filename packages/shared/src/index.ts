@@ -6,6 +6,7 @@ export * from './candle.js';
 export * from './account.js';
 export * from './order.js';
 export * from './position.js';
+export * from './leaderboard.js';
 export * from './auth.js';
 export * from './api-error.js';
 export * from './health.js';

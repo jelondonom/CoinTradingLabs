@@ -11,12 +11,31 @@ export const WS_MARKET_PATH = '/ws/market';
 const symbolListSchema = z.array(symbolSchema).min(1);
 
 export const marketClientMessageSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('subscribe'),
-    symbols: symbolListSchema,
-    /** Si se indica, además de ticks se reciben las velas de ese intervalo. */
-    candleInterval: candleIntervalSchema.optional(),
-  }),
+  z
+    .object({
+      type: z.literal('subscribe'),
+      /** Se suman a los ya suscritos. */
+      symbols: symbolListSchema,
+      /**
+       * Si se indica, además de ticks se reciben las velas de ese intervalo, y este `subscribe`
+       * fija de qué símbolos: los de `candleSymbols` o, sin él, todos los suscritos. Sin
+       * `candleInterval`, las velas siguen como estaban.
+       */
+      candleInterval: candleIntervalSchema.optional(),
+      /**
+       * Contrato 2.1 (D-26): velas solo de estos símbolos, por ejemplo el de la gráfica, para no
+       * recibir las de toda la lista. Exige `candleInterval` y cada símbolo debe estar en `symbols`.
+       */
+      candleSymbols: symbolListSchema.optional(),
+    })
+    .refine((m) => m.candleSymbols === undefined || m.candleInterval !== undefined, {
+      message: 'candleSymbols exige candleInterval',
+      path: ['candleSymbols'],
+    })
+    .refine((m) => (m.candleSymbols ?? []).every((symbol) => m.symbols.includes(symbol)), {
+      message: 'Cada símbolo de candleSymbols debe estar en symbols',
+      path: ['candleSymbols'],
+    }),
   z.object({ type: z.literal('unsubscribe'), symbols: symbolListSchema }),
   wsPingSchema,
 ]);
