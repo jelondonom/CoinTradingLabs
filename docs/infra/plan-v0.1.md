@@ -1,0 +1,223 @@
+# Plan de ejecución del Arquitecto — V0.1
+
+Fecha: 2026-12-02 · `main` revisado en `b1abd56` · Dueño: Agente Arquitecto + DevOps.
+Resumen y reglas del rol: `docs/agents/arquitecto-devops.md` (PARTE C).
+
+Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
+(`git worktree add -b <rama> ../ctl-arquitecto-<tarea> origin/main`) → `pnpm test` y `pnpm lint`
+→ `/code-review` → PR con la plantilla. El merge lo hace el Gerente.
+
+## Orden y estado
+
+| Paso | Qué                           | Casilla de la checklist          | Depende de                      | ¿Se puede ya? | Sesiones |
+| ---- | ----------------------------- | -------------------------------- | ------------------------------- | ------------- | -------- |
+| P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | Nada                            | Sí            | 0,5      |
+| P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | Sí            | 0,1      |
+| P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | Sí            | 0,5      |
+| P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | Sí            | 1        |
+| P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | Sí            | 1,5      |
+| P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | No            | 1        |
+| P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | Borrador sí   | 0,5      |
+| P8   | Ruleset de `main`             | —                                | Gerente                         | No            | 0        |
+| P9   | Staging                       | Staging desplegado               | D-06, servidor, dominio, P5, P6 | No            | 1        |
+
+## P1 — Alertas de `pnpm audit`
+
+- **Objetivo:** cerrar la alerta crítica y decidir las moderadas.
+- **Hoy:** `pnpm audit` muestra 3 alertas:
+  - crítica, `cross-spawn` 7.0.6 (GHSA-ghv9-86vm-4v8m, corregida en ≥ 7.1.0), que llega por
+    `prisma` → `@prisma/dev` → `foreground-child`;
+  - dos moderadas, `minimatch` 10.2.6 (GHSA-g3hv-75wg-m249 y GHSA-c859-jr93-m5j4, corregidas en
+    ≥ 11.0.8), que llega por `@typescript-eslint/typescript-estree` 8.72.2.
+- **Archivos:** `pnpm-workspace.yaml` (`overrides`) y `pnpm-lock.yaml`.
+- **Cómo:** override acotado, como el de `effect`:
+  - `'foreground-child>cross-spawn': ~7.1.0`, que hoy resuelve 7.1.2;
+  - para `minimatch`, probar `'@typescript-eslint/typescript-estree>minimatch': ^11.0.8`. Si
+    `pnpm lint` falla con esa versión, no se fuerza: se documenta como riesgo aceptado (solo
+    desarrollo) en el PR y se avisa al Gerente.
+- **Depende de:** nada.
+- **Entregable:** PR `chore(deps)` con el lockfile actualizado.
+- **Tests:** `pnpm test`, `pnpm lint`, `pnpm build`, `pnpm --filter @coin/api exec prisma
+validate`.
+- **Verificación:** `pnpm audit` sin críticas ni altas.
+
+## P2 — `AGENTS.md` alineado con D-21
+
+- **Objetivo:** que `AGENTS.md` no contradiga D-21.
+- **Hoy:** `AGENTS.md` (sección "Cambios de reglas del motor") dice que la única excepción es
+  voltear `it.fails` en `tests/properties/engine-defects.test.ts`. D-21 lo permite en cualquier
+  archivo de `tests/`, solo esa línea, en el PR que corrige el defecto y diciéndolo en la
+  descripción.
+- **Archivos:** `AGENTS.md`.
+- **Depende de:** nada.
+- **Entregable:** PR `docs` que copia el alcance de D-21.
+- **Verificación:** `pnpm lint` (Prettier) y lectura contra `docs/decisiones-gerente.md`.
+
+## P3 — Opciones de hosting (D-06)
+
+- **Objetivo:** 2 o 3 opciones para que el Gerente decida D-06.
+- **Archivos:** `docs/hosting-opciones.md` (nuevo).
+- **Contenido por opción:**
+  - proveedor y región fuera de EE. UU. (Binance bloquea EE. UU.);
+  - tamaño desde 4 vCPU y 8 GB, con disco y transferencia;
+  - costo mensual en USD, con el enlace a la página oficial de precios y la fecha de consulta;
+  - si permite snapshots o respaldos del servidor, y dónde guardar los respaldos fuera de él.
+- **Depende de:** nada. Para la salida a Binance, los hosts están en `.env.example`
+  (`BINANCE_SPOT_WS_URL`, `BINANCE_FUTURES_WS_URL`).
+- **Entregable:** el documento con una recomendación.
+- **Verificación:** cada precio con su fuente oficial. Sin fuente se escribe [SIN VERIFICAR].
+
+## P4 — Contrato 2.1
+
+- **Objetivo:** las respuestas que faltan para el ranking y las listas. Es un cambio que solo
+  agrega: `CONTRACT_VERSION` sigue en 2.
+- **Archivos:** `packages/shared/src/leaderboard.ts` (nuevo), `order.ts` y `position.ts` (listas),
+  `index.ts`, `contracts.test.ts` y un ADR nuevo (`docs/adr/0005-contrato-2-1.md`).
+- **Ranking, decidido por el Gerente (2026-12-01):**
+  - `GET /leaderboard?cutoff=live|two_day|thirty_day`, con `live` por defecto. Los nombres siguen
+    el enum `leaderboard_cutoff` del Backend.
+  - Respuesta con `cutoff`, `asOf` (momento de la foto o del cálculo), las filas del top 50 y la
+    fila propia si quedó fuera del top 50.
+  - Cada fila: puesto, `displayName`, retorno en porcentaje con 4 decimales y equity.
+  - El orden sigue el desempate de D-12, que calcula el Backend.
+  - Si la foto de un corte todavía no existe: 404 `not_found`.
+  - Las fechas de los cortes viven en la competencia (base del Backend), no en el contrato.
+- **Listas (casilla del Backend "GET de posiciones, órdenes e historial"):**
+  - `GET /positions`: las posiciones abiertas.
+  - `GET /orders`: órdenes paginadas, de la más nueva a la más antigua.
+  - Historial: la propuesta es que sea la lista paginada de órdenes. Si el Gerente quiere
+    posiciones cerradas con su P&L realizado, se agrega un esquema propio. Se confirma con el
+    Gerente antes del PR.
+- **Opcional, si el Gerente lo aprueba:** `candleSymbols` en el `subscribe` de `/ws/market`, que
+  solo agrega.
+- **Depende de:** nada para el contrato. La tarea 9 del Backend y la última tarea del Frontend
+  esperan este PR.
+- **Tests:** casos válidos e inválidos de cada esquema en `contracts.test.ts`; `pnpm test` y
+  `pnpm -r typecheck` sin romper ninguna app.
+- **Verificación:** `pnpm lint` y que ninguna app deje de compilar. Si algo se rompe, se reporta al
+  Gerente; no se arregla en la carpeta ajena.
+
+## P5 — Producción local con Caddy, un solo origen e IP real
+
+- **Objetivo:** la plataforma completa corriendo con la compose de producción en local, detrás de
+  Caddy con HTTPS.
+- **Archivos:** `infra/Caddyfile`, `infra/compose.prod.yml`, los Dockerfile de `api` y
+  `market-data`, `.env.example` y un ADR de producción (`docs/adr/0006-produccion-en-un-vps.md`).
+  El build de `web` (`apps/web/dist`) lo sirve Caddy como archivos estáticos.
+- **Rutas** (tabla de ADR-0004):
+  - `/api/*` → `api` sin el prefijo `/api`;
+  - `/market/*` → `market-data` sin el prefijo `/market`;
+  - `/ws/account` → `api`;
+  - `/ws/market` → `market-data`;
+  - cualquier otra ruta → archivo estático o `index.html`. Esto se lo prometiste al Frontend.
+- **IP real del cliente** (pedido del Gerente, 2026-11-24):
+  - red interna con subred fija (por ejemplo `172.30.0.0/24`) e IP fija para Caddy;
+  - `API_TRUST_PROXY` con exactamente esa IP;
+  - en Caddy, `header_up X-Forwarded-For {remote_host}` y sin `trusted_proxies`, para que una
+    cabecera falsa del cliente se reemplace;
+  - solo Caddy publica puertos (80 y 443): el puerto de la API no se abre en el servidor;
+  - en `.env.example`, reemplazar el ejemplo `172.18.0.0/16` por la IP fija de Caddy.
+  - Si algún día se pone una CDN delante, Caddy necesitará `trusted_proxies`.
+- **Acuerdos que debe cumplir:**
+  - un solo contenedor `api`;
+  - `NODE_ENV=production`, que decide el `Secure` de las cookies `coin_session` y `coin_device`;
+  - `FEED=live` en producción;
+  - `API_ALLOWED_ORIGINS` con el origen público cuando la tarea 5 del Backend la agregue;
+  - secretos solo en el servidor, nunca en el repo.
+- **Depende de:** nada para correrlo en local. Caddy usa `tls internal` para `https://localhost`.
+- **Tests de aceptación (en local):**
+  1. la web carga en `https://localhost/`, y al recargar `/ingreso` se recibe `index.html`;
+  2. `/api/health` y la salud de `market-data` responden 200 a través de Caddy;
+  3. el WebSocket de `/ws/market` se conecta;
+  4. con `RATE_LIMIT_LOGIN_FAILURES_PER_15_MIN` bajo (por ejemplo 20), logins fallidos sin cookie y
+     con un `X-Forwarded-For` falso distinto en cada intento igual reciben 429 al pasar el techo;
+  5. en el log de la API, `ip` es la del cliente: ni la de Caddy ni la falsa.
+- **Entregable:** PR con los archivos, el ADR y el resultado de las 5 pruebas.
+
+## P6 — Scripts de despliegue, rollback, respaldo y restauración
+
+- **Objetivo:** operar un VPS Linux con Docker sin pasos manuales sueltos.
+- **Archivos:** `infra/scripts/deploy.sh`, `rollback.sh`, `db-backup.sh` y `db-restore.sh`. Si
+  ayuda, alias en `package.json`.
+- **Diseño:**
+  - `deploy.sh <commit>`: respaldo previo; build de las imágenes del commit; migraciones con
+    `docker compose run --rm api` (`db:migrate`); `up -d`; chequeo de salud; registro del commit
+    desplegado y del anterior.
+  - `rollback.sh`: vuelve al commit anterior en menos de 5 minutos. Las migraciones solo van hacia
+    adelante: si una no es compatible, se restaura el respaldo previo al despliegue.
+  - `db-backup.sh`: `pg_dump -Fc` a `/srv/coin/backups/`, con fecha y motivo, y rotación. La copia
+    fuera del servidor la decide el Gerente según el proveedor.
+  - `db-restore.sh <archivo>`: restaura en una base limpia y reconcilia. La suma de
+    `ledger_entries` de cada cuenta debe coincidir con su saldo (`docs/engine-rules.md`).
+- **Depende de:** P5.
+- **Tests:** en local con la compose de producción: respaldo → borrar el volumen → restaurar →
+  reconciliar. Además, desplegar dos commits y hacer rollback midiendo el tiempo.
+- **Entregable:** PR con los scripts y la salida de esas pruebas.
+
+## P7 — Runbook en borrador
+
+- **Objetivo:** que cualquiera pueda operar el evento.
+- **Archivos:** `docs/runbook.md` (nuevo).
+- **Contenido mínimo:**
+  - despliegue, rollback, respaldo y restauración, con los comandos de P6;
+  - caída del feed: `status` obsoleto en todos los símbolos o `market-data` degradado;
+  - caída de la base: la salud de la API en `degraded`;
+  - caída del servidor: servidor nuevo, restauración del respaldo y DNS;
+  - **alerta del 50 %:** la API escribe `warn` con el mensaje "login: la IP pasó del 50 % de su
+    techo de fallos" y el campo `ip`, una vez por IP y por ventana
+    (`apps/api/src/modules/routes.ts`). Hay que avisar por el canal que elija el Gerente;
+  - **plan B del techo por IP:** subir `RATE_LIMIT_LOGIN_FAILURES_PER_15_MIN` en el entorno de
+    producción y reiniciar solo `api`. Criterio de Go de QA: como máximo 5 minutos desde la
+    alerta del 50 % hasta que los dispositivos nuevos vuelven a entrar (`docs/qa/plan.md`);
+  - **borrados de reparto** (G6 del Backend, D-20), los dos a cargo del Gerente y en
+    `/srv/coin/private/`:
+    1. `asistentes.codes.csv`, al terminar de repartir los códigos;
+    2. `asistentes.cuentas.csv` y `asistentes.csv`, después del premio de los 30 días y su
+       auditoría (D-19);
+  - congelamiento de código 7 días antes del evento.
+- **Depende de:** el borrador se puede empezar ya; los comandos exactos salen de P5 y P6.
+- **Verificación:** QA lo usa en el simulacro de staging (ráfaga de apertura con script hostil).
+
+## P8 — Ruleset de `main`
+
+- **Objetivo:** que un PR en rojo no se pueda fusionar.
+- **Lo hace el Gerente** en GitHub: Settings → Rules → Rulesets → New branch ruleset:
+  - nombre "main protegida", Enforcement Active, target la rama por defecto, sin bypass;
+  - Restrict deletions y Block force pushes;
+  - Require a pull request con 0 aprobaciones: todos los PR salen de la misma cuenta y GitHub no
+    deja aprobar un PR propio;
+  - Require status checks con "Lint, test y build" y "Require branches to be up to date".
+- **Verificación:** `curl -s https://api.github.com/repos/jelondonom/CoinTradingLabs/rules/branches/main`
+  ya no responde `[]`.
+- **Ojo:** si el repo vuelve a ser privado, GitHub Free no permite rulesets.
+
+## P9 — Staging
+
+- **Objetivo:** staging con HTTPS, igual a producción.
+- **Depende de:**
+  - D-06;
+  - el servidor creado por el Gerente, con acceso SSH que configura él;
+  - un subdominio que apunte al servidor;
+  - P5 y P6.
+- **Pasos:** Docker en el servidor; carpetas `/srv/coin/{env,backups,private}`; secretos solo
+  ahí; `deploy.sh`; respaldo y restauración probados en un servidor limpio (`docs/qa/plan.md`
+  §4.6).
+- **Verificación:**
+  - certificado válido;
+  - pruebas de aceptación de P5 contra el dominio;
+  - en el log, la IP de cada cliente y no la de Caddy;
+  - QA puede correr k6 de 500 WebSocket, la ráfaga de login y ZAP.
+- **Entregable:** URL de staging y el commit desplegado, informados al Gerente.
+
+## Decisiones pendientes del Gerente
+
+| Decisión                                   | Afecta a          | Recomendación                                                                       |
+| ------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------- |
+| D-06: hosting y región                     | P9                | Elegir entre las opciones de P3                                                     |
+| Dominio o subdominio por entorno           | P5 (local no), P9 | Un subdominio para staging y otro para producción                                   |
+| Canal de alertas (aviso del 50 %, caídas)  | P7                | `cron` en el servidor que lea los logs y avise por un canal que se lea en el evento |
+| Activar el ruleset                         | P8                | Activarlo ya, con el repo público                                                   |
+| `candleSymbols` y cambio del día           | P4                | `candleSymbols` en 2.1; el cambio del día, después de V0.1                          |
+| Forma del historial                        | P4                | Órdenes paginadas; posiciones cerradas solo si se piden                             |
+| `minimatch` si el override rompe el lint   | P1                | Riesgo aceptado: es moderada y solo de desarrollo                                   |
+| Fecha del evento (congelamiento de 7 días) | P7                | [SIN VERIFICAR]: no está en el repo                                                 |
