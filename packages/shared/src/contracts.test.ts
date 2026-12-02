@@ -9,10 +9,16 @@ import {
   DEFAULT_STALE_AFTER_MS,
   INITIAL_BALANCE_USD,
   INSTRUMENTS,
+  LEADERBOARD_PATH,
+  LEADERBOARD_TOP_N,
   LEVERAGE,
   MAX_TICK_FUTURE_MS,
   MIN_ORDER_USD,
+  ORDERS_DEFAULT_LIMIT,
+  ORDERS_MAX_LIMIT,
+  ORDERS_PATH,
   ORDER_REJECT_REASONS,
+  POSITIONS_PATH,
   SYMBOLS,
   accountClientMessageSchema,
   accountResponseSchema,
@@ -26,14 +32,19 @@ import {
   closePositionRequestSchema,
   getInstrument,
   instrumentSchema,
+  leaderboardQuerySchema,
+  leaderboardResponseSchema,
   loginRequestSchema,
   loginResponseSchema,
   marketClientMessageSchema,
   marketServerMessageSchema,
   orderSchema,
+  ordersQuerySchema,
+  ordersResponseSchema,
   parseWsMessage,
   placeOrderRequestSchema,
   positionSchema,
+  positionsResponseSchema,
   staleAfterMs,
   tickSchema,
 } from './index.js';
@@ -449,5 +460,194 @@ describe('contrato v2', () => {
     expect(staleAfterMs('NGASUSD')).toBe(60_000);
     for (const symbol of SYMBOLS) expect(staleAfterMs(symbol)).toBeGreaterThan(0);
     expect(MAX_TICK_FUTURE_MS).toBe(2_000);
+  });
+});
+
+describe('contrato 2.1', () => {
+  it('solo agrega: CONTRACT_VERSION sigue en 2', () => {
+    expect(CONTRACT_VERSION).toBe(2);
+  });
+
+  describe('ranking (D-25)', () => {
+    const row = (rank: number, isMe = false) => ({
+      rank,
+      displayName: `Participante ${rank}`,
+      returnPct: 5.1234 - rank,
+      equity: 105_000,
+      isMe,
+    });
+
+    it('ruta y top 50', () => {
+      expect(LEADERBOARD_PATH).toBe('/leaderboard');
+      expect(LEADERBOARD_TOP_N).toBe(50);
+    });
+
+    it('cutoff es live por defecto, también vacío o en blanco', () => {
+      expect(leaderboardQuerySchema.parse({})).toEqual({ cutoff: 'live' });
+      expect(leaderboardQuerySchema.parse({ cutoff: '' })).toEqual({ cutoff: 'live' });
+      expect(leaderboardQuerySchema.parse({ cutoff: '  ' })).toEqual({ cutoff: 'live' });
+      expect(leaderboardQuerySchema.parse({ cutoff: 'two_day' })).toEqual({ cutoff: 'two_day' });
+      expect(leaderboardQuerySchema.parse({ cutoff: 'thirty_day' })).toEqual({
+        cutoff: 'thirty_day',
+      });
+      expect(leaderboardQuerySchema.safeParse({ cutoff: 'final' }).success).toBe(false);
+    });
+
+    it('acepta el top con la fila propia dentro y me con el mismo puesto', () => {
+      const response = {
+        cutoff: 'live',
+        asOf: now,
+        rows: [row(1), row(2, true)],
+        me: row(2, true),
+      };
+      expect(leaderboardResponseSchema.parse(response)).toEqual(response);
+    });
+
+    it('acepta la fila propia fuera del top, y me null sin puesto', () => {
+      const rows = Array.from({ length: LEADERBOARD_TOP_N }, (_, i) => row(i + 1));
+      expect(
+        leaderboardResponseSchema.safeParse({
+          cutoff: 'two_day',
+          asOf: now,
+          rows,
+          me: row(73, true),
+        }).success,
+      ).toBe(true);
+      expect(
+        leaderboardResponseSchema.safeParse({ cutoff: 'thirty_day', asOf: now, rows: [], me: null })
+          .success,
+      ).toBe(true);
+    });
+
+    it('retorno negativo hasta −100 %', () => {
+      const ok = { ...row(1), returnPct: -12.5 };
+      const bad = { ...row(1), returnPct: -100.0001 };
+      expect(
+        leaderboardResponseSchema.safeParse({ cutoff: 'live', asOf: now, rows: [ok], me: null })
+          .success,
+      ).toBe(true);
+      expect(
+        leaderboardResponseSchema.safeParse({ cutoff: 'live', asOf: now, rows: [bad], me: null })
+          .success,
+      ).toBe(false);
+    });
+
+    it('rechaza más de 50 filas, dos filas propias, me distinto de la fila propia y me sin isMe', () => {
+      const parse = (rows: unknown[], me: unknown) =>
+        leaderboardResponseSchema.safeParse({ cutoff: 'live', asOf: now, rows, me }).success;
+      const tooMany = Array.from({ length: LEADERBOARD_TOP_N + 1 }, (_, i) => row(i + 1));
+      expect(parse(tooMany, null)).toBe(false);
+      expect(parse([row(1, true), row(2, true)], row(1, true))).toBe(false);
+      expect(parse([row(1), row(2, true)], row(9, true))).toBe(false);
+      expect(parse([row(1), row(2, true)], null)).toBe(false);
+      expect(parse([row(1)], row(7))).toBe(false);
+    });
+
+    it('rechaza puestos que no van seguidos desde 1 y la fila propia del top sin isMe', () => {
+      const parse = (rows: unknown[], me: unknown) =>
+        leaderboardResponseSchema.safeParse({ cutoff: 'live', asOf: now, rows, me }).success;
+      expect(parse([row(1), row(3)], null)).toBe(false);
+      expect(parse([row(1), row(1)], null)).toBe(false);
+      expect(parse([row(2)], null)).toBe(false);
+      expect(parse([row(1), row(2)], row(2, true))).toBe(false);
+    });
+
+    it('rechaza equity negativa', () => {
+      expect(
+        leaderboardResponseSchema.safeParse({
+          cutoff: 'live',
+          asOf: now,
+          rows: [{ ...row(1), equity: -0.01 }],
+          me: null,
+        }).success,
+      ).toBe(false);
+    });
+
+    it('rechaza puesto 0, displayName vacío y cutoff desconocido', () => {
+      const parse = (r: unknown, cutoff = 'live') =>
+        leaderboardResponseSchema.safeParse({ cutoff, asOf: now, rows: [r], me: null }).success;
+      expect(parse({ ...row(1), rank: 0 })).toBe(false);
+      expect(parse({ ...row(1), displayName: '' })).toBe(false);
+      expect(parse(row(1), 'final')).toBe(false);
+    });
+  });
+
+  describe('listas de órdenes y posiciones (D-26)', () => {
+    it('GET /orders y GET /positions', () => {
+      expect(ORDERS_PATH).toBe('/orders');
+      expect(POSITIONS_PATH).toBe('/positions');
+    });
+
+    it('limit por defecto 50, también vacío; máximo 100', () => {
+      expect(ordersQuerySchema.parse({})).toEqual({ limit: ORDERS_DEFAULT_LIMIT });
+      expect(ordersQuerySchema.parse({ limit: '', cursor: ' ' })).toEqual({
+        limit: ORDERS_DEFAULT_LIMIT,
+      });
+      expect(ordersQuerySchema.parse({ limit: '100', cursor: 'abc' })).toEqual({
+        limit: ORDERS_MAX_LIMIT,
+        cursor: 'abc',
+      });
+      expect(ordersQuerySchema.safeParse({ limit: '0' }).success).toBe(false);
+      expect(ordersQuerySchema.safeParse({ limit: '101' }).success).toBe(false);
+      expect(ordersQuerySchema.safeParse({ limit: '2.5' }).success).toBe(false);
+      expect(ordersQuerySchema.safeParse({ cursor: 'x'.repeat(257) }).success).toBe(false);
+    });
+
+    it('respuesta paginada con nextCursor o null', () => {
+      const page = { orders: [order], nextCursor: 'c2' };
+      expect(ordersResponseSchema.parse(page)).toEqual(page);
+      expect(ordersResponseSchema.safeParse({ orders: [], nextCursor: null }).success).toBe(true);
+      expect(ordersResponseSchema.safeParse({ orders: [], nextCursor: '' }).success).toBe(false);
+      expect(
+        ordersResponseSchema.safeParse({
+          orders: Array.from({ length: ORDERS_MAX_LIMIT + 1 }, () => order),
+          nextCursor: null,
+        }).success,
+      ).toBe(false);
+    });
+
+    it('posiciones abiertas', () => {
+      expect(positionsResponseSchema.parse({ positions: [position] })).toEqual({
+        positions: [position],
+      });
+      expect(positionsResponseSchema.safeParse({}).success).toBe(false);
+    });
+  });
+
+  describe('candleSymbols en subscribe (D-26)', () => {
+    const parse = (message: unknown) => marketClientMessageSchema.safeParse(message).success;
+
+    it('velas solo de algunos símbolos suscritos', () => {
+      expect(
+        parse({
+          type: 'subscribe',
+          symbols: ['BTCUSD', 'ETHUSD'],
+          candleInterval: '1m',
+          candleSymbols: ['ETHUSD'],
+        }),
+      ).toBe(true);
+    });
+
+    it('sin candleSymbols todo sigue como en v2', () => {
+      expect(parse({ type: 'subscribe', symbols: ['BTCUSD'], candleInterval: '5m' })).toBe(true);
+      expect(parse({ type: 'subscribe', symbols: ['BTCUSD'] })).toBe(true);
+    });
+
+    it('rechaza candleSymbols sin candleInterval, vacío o fuera de symbols', () => {
+      expect(parse({ type: 'subscribe', symbols: ['BTCUSD'], candleSymbols: ['BTCUSD'] })).toBe(
+        false,
+      );
+      expect(
+        parse({ type: 'subscribe', symbols: ['BTCUSD'], candleInterval: '1m', candleSymbols: [] }),
+      ).toBe(false);
+      expect(
+        parse({
+          type: 'subscribe',
+          symbols: ['BTCUSD'],
+          candleInterval: '1m',
+          candleSymbols: ['ETHUSD'],
+        }),
+      ).toBe(false);
+    });
   });
 });

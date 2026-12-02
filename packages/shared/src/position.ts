@@ -14,6 +14,9 @@ import {
 export const positionSideSchema = z.enum(['long', 'short']);
 export type PositionSide = z.infer<typeof positionSideSchema>;
 
+/** Ruta del servidor `api` que lista las posiciones abiertas. El navegador usa `/api/positions`. */
+export const POSITIONS_PATH = '/positions';
+
 /** Posición abierta. Una posición cerrada deja de existir (ver `position.closed`). */
 export const positionSchema = z.object({
   id: idSchema,
@@ -30,6 +33,12 @@ export const positionSchema = z.object({
   updatedAt: timestampSchema,
 });
 export type Position = z.infer<typeof positionSchema>;
+
+/** Respuesta de `GET /positions`: las posiciones abiertas de la cuenta de la sesión. */
+export const positionsResponseSchema = z.object({
+  positions: z.array(positionSchema),
+});
+export type PositionsResponse = z.infer<typeof positionsResponseSchema>;
 
 /**
  * `POST /positions/:id/close`: cierra la posición completa con una orden market. Responde la orden

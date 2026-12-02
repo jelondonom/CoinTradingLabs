@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import { symbolSchema } from './instrument.js';
 import { idSchema, priceSchema, quantitySchema, timestampSchema } from './primitives.js';
+import { emptyAsUndefined } from './query.js';
 
-/** Ruta del servidor `api` para crear órdenes. El navegador usa `/api/orders`. */
+/**
+ * Ruta del servidor `api`: `POST` crea una orden y `GET` lista las órdenes de la cuenta. El
+ * navegador usa `/api/orders`.
+ */
 export const ORDERS_PATH = '/orders';
 
 /** Monto mínimo por orden en USD (D-01). Por debajo, el servidor rechaza con `below_minimum`. */
@@ -76,3 +80,29 @@ export const orderSchema = z.object({
   filledAt: timestampSchema.nullable(),
 });
 export type Order = z.infer<typeof orderSchema>;
+
+export const ORDERS_DEFAULT_LIMIT = 50;
+export const ORDERS_MAX_LIMIT = 100;
+
+/**
+ * Query de `GET /orders`: órdenes de la cuenta de la sesión, de la más nueva a la más antigua. Es
+ * el historial de V0.1 (D-26). Para la página siguiente se envía el `nextCursor` de la respuesta
+ * anterior. El cursor es opaco: lo arma y lo valida el Backend; uno que no reconoce responde 400
+ * `validation_error`.
+ */
+export const ordersQuerySchema = z.object({
+  limit: z.preprocess(
+    emptyAsUndefined,
+    z.coerce.number().int().min(1).max(ORDERS_MAX_LIMIT).default(ORDERS_DEFAULT_LIMIT),
+  ),
+  cursor: z.preprocess(emptyAsUndefined, z.string().max(256).optional()),
+});
+export type OrdersQuery = z.infer<typeof ordersQuerySchema>;
+
+/** Respuesta de `GET /orders`. */
+export const ordersResponseSchema = z.object({
+  orders: z.array(orderSchema).max(ORDERS_MAX_LIMIT),
+  /** Cursor de la página siguiente; `null` si no hay más órdenes. */
+  nextCursor: z.string().min(1).max(256).nullable(),
+});
+export type OrdersResponse = z.infer<typeof ordersResponseSchema>;
