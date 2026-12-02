@@ -181,7 +181,7 @@ Formato: **Situación** → **Trampa** → **Práctica** → **Evidencia**.
    → F4, PR #37.
 7. **Limpieza en Windows** → `git branch -d` falló desde la carpeta compartida, porque compara con su
    `main` viejo, y `worktree remove` deja `node_modules` → corre `git checkout --detach origin/main` y
-   `branch -d` DENTRO de tu carpeta, luego `worktree remove` y `cmd /c rd /s /q` → `AGENTS.md`.
+   `branch -d` DENTRO de tu carpeta, luego `worktree remove` y `cmd /c rd /s /q` → limpieza de F4, 2026-11-25.
 8. **Servidores en segundo plano** → TaskStop cierra pnpm pero deja vivos los procesos `node` de Vite
    y tsx → busca quién escucha en el puerto, confirma que la línea de comando tiene tu carpeta, y solo
    entonces cierra el proceso.

@@ -97,8 +97,8 @@ Una sesión es una tarea de plan a PR.
 - **Archivos:** `apps/web/vite.config.ts` y, si conviene, `React.lazy` para `LoginScreen` o para la
   gráfica.
 - **Cómo:** separar `lightweight-charts` y `react-dom` con
-  `build.rolldownOptions.output.codeSplitting`, como sugiere el aviso de Vite 8. Sin dependencias
-  nuevas.
+  `build.rolldownOptions.output.codeSplitting`, como sugiere el aviso de Vite 8 [SIN VERIFICAR: es
+  una sugerencia; nadie la probó todavía en el repo]. Sin dependencias nuevas.
 - **Depende de:** nada.
 - **Verificación:** la salida de `pnpm --filter @coin/web build` sin el aviso de 500 kB, y la app igual
   en 360 px y en escritorio. Marca "Bundle dividido".
