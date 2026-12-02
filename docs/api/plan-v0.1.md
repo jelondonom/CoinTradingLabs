@@ -1,281 +1,285 @@
 # Plan del Agente Backend Motor de Trading — V0.1
 
-Actualizado: 2026-11-22. Fuentes:
+Actualizado: 2026-12-01, sobre `main` `b1abd56`. Fuentes:
 
-- `docs/decisiones-gerente.md`;
+- `docs/decisiones-gerente.md` (D-01 a D-22);
 - ADR-0004 (contrato v2);
 - `docs/engine-rules.md`;
-- la lista de tareas del Arquitecto;
-- las respuestas del Gerente, del Arquitecto, de QA y del Frontend (al final).
+- `docs/checklist-v0.md`;
+- las decisiones del Gerente G1–G8, G-A, G-B y G-C, y las respuestas del Arquitecto y de QA (al
+  final).
 
 Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`. Se pone al día en el
-PR de cada tarea que lo cambie (decisión del Gerente, G8).
+PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PARTE C de
+`docs/agents/backend-motor.md`.
 
 ## Reglas de trabajo para cada tarea
 
-- **Rama y carpeta:** rama `<tipo>/<tarea>` desde `origin/main`, en la carpeta
-  `C:\dev\ctl-backend-<tarea>`. Al fusionar el PR se borran la rama remota y la carpeta.
+- **Rama y carpeta:** `git worktree add -b <tipo>/<tarea> ../ctl-backend-<tarea> origin/main`.
+  Dentro: `pnpm install --frozen-lockfile` y `pnpm build:shared`. Al fusionar se borran la rama
+  remota, la rama local y la carpeta.
 - **Flujo:**
-  1. `/plan` y OK del Gerente.
+  1. Plan y OK del Gerente.
   2. Código y tests.
-  3. `pnpm test` (con Postgres y Redis: ningún test `skipped`), `pnpm lint` y `pnpm build` en
-     la raíz.
+  3. `pnpm test` con Postgres y Redis (`pnpm infra:up`; ningún test `skipped`), `pnpm lint` y
+     `pnpm build` en la raíz.
   4. `/code-review`.
-  5. PR con la plantilla llena.
-  6. CI en verde con `main` al día. El merge lo hace el Gerente.
-- **Reglas del motor:** si una tarea cambia una regla, actualiza `docs/engine-rules.md` y avisa a
-  QA. El PR espera al de QA con sus propiedades al día (`AGENTS.md`).
-- **Migraciones:** nunca `prisma migrate dev`. Se generan con `prisma migrate diff` más SQL a mano,
+  5. Traer `main` y repetir los tests.
+  6. Push y PR con la plantilla llena.
+  7. El merge lo hace el Gerente.
+- **Una sola voz:** lo que haga falta de otro agente se le pide al Gerente en un mensaje G<n>, con
+  opciones y recomendación. Nunca directamente a otro agente.
+- **Reglas del motor:** si una tarea cambia una regla, actualiza `docs/engine-rules.md` y avisa a QA
+  por medio del Gerente. El PR espera al de QA con sus propiedades al día (`AGENTS.md`).
+- **D-21:** el PR que arregla un defecto voltea solo su `it.fails`, en cualquier archivo de
+  `tests/`, y lo dice en la descripción. Nada más de `tests/`.
+- **Migraciones:** nunca `prisma migrate dev`; se generan con `prisma migrate diff` más SQL a mano,
   y se revisa que no quede drift.
 - **Dependencias:** solo con OK del Gerente; la versión exacta se confirma en npm y va en el PR.
-- **Checklist:** las casillas de `docs/checklist-v0.md` se marcan en el mismo PR, solo con
-  evidencia (test, comando o número de PR).
-- **Carpetas ajenas:** solo se miran. La única excepción en `tests/` es voltear el `it.fails` del
-  defecto que arregla el PR en `tests/properties/engine-defects.test.ts` (`AGENTS.md`).
+- **Arnés de QA:** construye `TradingRateLimits` con `loadEnv({}).rateLimits` y arma `TradingDeps`
+  a mano. Una variable o dependencia nueva necesita default o ser opcional.
+- **Checklist:** las casillas de `docs/checklist-v0.md` se marcan en el mismo PR, solo con evidencia.
 
 ## Hecho
 
-| Tarea                                               | Evidencia                                          |
-| --------------------------------------------------- | -------------------------------------------------- |
-| DEF-002: tick con fecha futura (D-11)               | PR #10                                             |
-| DEF-001: redondeo y mínimo de 10 USD (D-01)         | PR #12 y PR #15                                    |
-| Límite de peticiones (D-13)                         | PR #17                                             |
-| Tabla de velas (D-18)                               | PR #20                                             |
-| DEF-003: cantidad fuera de `DECIMAL(28,8)`          | PR #21                                             |
-| Umbral obsoleto por símbolo desde `shared`          | PR #23 (QA confirmó en Q5)                         |
-| Alerta alta de `effect`                             | PR #30 del Arquitecto, verificado; QA cerró en Q10 |
-| Tarea 3: errores del contrato y DEF-004             | PR #34                                             |
-| Tarea 4: sesión por cookie y límite por dispositivo | PR de la rama `feat/api-sesion-cookie`             |
+| Tarea                                                                | Evidencia                                             |
+| -------------------------------------------------------------------- | ----------------------------------------------------- |
+| DEF-002: tick con fecha futura (D-11)                                | PR #10                                                |
+| DEF-001: redondeo y mínimo de 10 USD (D-01)                          | PR #12 y PR #15                                       |
+| Límite de peticiones (D-13)                                          | PR #17                                                |
+| Tabla de velas (D-18)                                                | PR #20                                                |
+| DEF-003: cantidad fuera de `DECIMAL(28,8)`                           | PR #21                                                |
+| Umbral obsoleto por símbolo desde `shared`                           | PR #23 (QA confirmó en Q5)                            |
+| Alerta alta de `effect`                                              | PR #30 del Arquitecto, verificado; QA lo cerró en Q10 |
+| Tarea 3: errores del contrato, `stale_price` hacia afuera y DEF-004  | PR #34                                                |
+| Tarea 4: sesión por cookie, logout y límite de login por dispositivo | PR #40                                                |
 
-## Orden (Gerente, G7, 2026-11-22)
+Con la tarea 4 están hechos:
 
-effect → 3 → 4 → 7 → 8 → 6 → 5 → 9 → 10 → 11.
+- el login con `coin_session` y `POST /auth/logout` con lista negra en Redis;
+- `coin_device` con 10 fallos por dispositivo y 2.000 por IP, y el dispositivo conocido exento del
+  techo;
+- G-A, G-B, G-C y los 5 casos de QA en `tests/security/login-device.integration.test.ts`.
 
-Después de la 4, el orden sigue el del Frontend: login, orden por monto, cierre y eventos al
-final. La 9 (ranking) espera además el esquema `leaderboard.ts` del Arquitecto.
+## Orden (Gerente, 2026-11-27)
 
-## Tarea effect — alerta alta de `effect` en `pnpm audit`
+6 → 5 → 7 → 8. Después, la 9 (ranking) y los GET de posiciones, órdenes e historial, cuando el
+contrato 2.1 esté en `main`. La 10 (scripts) se puede hacer con datos inventados, y la 11 va al
+final.
 
-- **Qué pasa:** `effect` 3.20.0 entra por `prisma > @prisma/config` (solo la CLI, en
-  desarrollo). Está corregido en 3.22.1 o superior. QA lo detalla en `docs/qa/audit-v0.1.md`.
-- **Revisado el 2026-11-22:** ninguna versión de Prisma lo corrige; `@prisma/config` 7.10.1 y las
-  versiones `8.1.0-dev` siguen pidiendo 3.20.0.
-- **Lo hace el Arquitecto (A8):** el override va en `pnpm-workspace.yaml`, donde vive la
-  configuración de pnpm de este repo. Cambia el lockfile de todos. Antes de abrir su PR verifica
-  `prisma generate`, los tests y `pnpm audit`.
-- **Mi parte:** cuando su PR esté en `main`, confirmar con `pnpm audit` y `pnpm why effect -r` que
-  ya no queda la alerta alta, y avisar a QA para su reporte de audit y la casilla del checklist.
-  La alerta moderada de `minimatch` (solo desarrollo, por `typescript-eslint`) queda para después.
+## Paso 1 — Tarea 6: `GET /account` con `accountResponseSchema`
 
-## Tarea 3 — Errores del contrato, `stale_price` hacia afuera y DEF-004
+- **Objetivo:** que `GET /account` responda `{ account: accountView, positions }`, con
+  `realizedPnl` y `unrealizedPnl`.
+- **Archivos:** `apps/api/src/modules/accounts/get-account.ts`, `routes.ts` y
+  `trading.integration.test.ts`.
+- **Cálculo:**
+  - `realizedPnl`: suma de `positions.realized_pnl` de la cuenta, abiertas y cerradas;
+  - `unrealizedPnl`: `marketValue(quantity, bid) − costBasis` de las abiertas;
+  - invariante: `equity − initialBalance = realizedPnl + unrealizedPnl`, al centavo.
 
-- **Errores:** `AppError` usa los códigos de `API_ERROR_CODES`, y su estado sale de
-  `API_ERROR_HTTP_STATUS`.
-  - `invalid_request` pasa a `validation_error`.
-  - Una ruta inexistente responde 404 `not_found` con el formato del contrato.
-  - Un cuerpo que rechaza Fastify (JSON inválido, demasiado grande u otro `Content-Type`)
-    responde 400.
-- **`stale_price`:** se borra `toPublicRejectReason`; `rejectReason` sale tal cual.
-- **DEF-004:** el login usa `loginRequestSchema` de `@coin/shared` (recorta los espacios). Este PR
-  voltea solo su `it.fails` en `tests/security/api-conformance.test.ts`, por la regla del Gerente
-  del 2026-11-22: el PR que corrige un defecto voltea solo esa línea, en cualquier archivo de
-  `tests/`, y QA lo cierra en `docs/qa/defectos.md`.
-- **El 400 no se come otros errores:** solo los errores de Fastify al leer o validar el cuerpo
-  pasan a 400. Los `AppError` (401, 429…) conservan su código y su estado, y el 500 lleva un
-  mensaje fijo.
-- **Limpieza:** se borra `TradingDeps.staleAfterMs`, que QA ya dejó de usar (PR #24).
-- **Pruebas:** `app-error.test.ts`; errores del contrato en `app.test.ts`; `toOrderDto`; integración
-  con `stale_price`, `validation_error` y DEF-004.
-- **Checklist:** "Umbral obsoleto por símbolo desde `shared`; `stale_price` hacia afuera" y
-  "Errores con el formato `apiError` del contrato v2".
-- **Afecta a (lo avisa el Gerente):** QA (cerrar DEF-004) y Frontend (códigos nuevos).
+  Se borra el tipo local `AccountView` y se usa `AccountResponse` del contrato.
 
-## Tarea 4 — Login con cookie `coin_session` y logout (D-04)
+- **Depende de:** nada.
+- **Tests:**
+  - la respuesta pasa `accountResponseSchema.parse`;
+  - el invariante se cumple después de comprar, vender en parte y cerrar;
+  - una posición sin tick se valora a su precio de entrada.
+- **Se verifica:** `pnpm --filter @coin/api test` en verde con 0 skipped.
+- **Estimado:** 0,5 sesiones. La misma vista sirve para el WS (paso 2).
 
-- **Login:** responde `{ accountId, expiresAt }` y la cookie `coin_session`, que lleva el mismo
-  token firmado (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Max-Age`). Se deja de aceptar Bearer.
-- **`Secure`:** se activa con `NODE_ENV=production`; staging corre así (A1).
-- **Logout:** `POST /auth/logout` responde 204 y borra la cookie. El token entra en una lista negra
-  de Redis hasta que vence (G2).
-  - Si Redis cae, la sesión se acepta igual y queda un aviso en el log, como con D-13.
-  - La sesión sigue durando 7 días.
-- **Dependencia:** `@fastify/cookie`, aprobada por el Gerente (G1).
-- **Límite de login para el Wi-Fi del evento (Gerente, 2026-11-24, opción A con la extra):**
-  - **Riesgo que corrige:** con 100 fallos por IP cada 15 minutos, cientos de asistentes detrás de
-    una sola IP pública pueden bloquear todo el ingreso.
-  - **Cookie `coin_device`:** `HttpOnly`, `Secure` y `SameSite=Lax`. Solo lleva un identificador
-    aleatorio, sin datos de la persona. La pone la API al primer intento de login.
-  - **Límite por dispositivo:** 10 fallos cada 15 minutos (variable nueva). Un dispositivo
-    "conocido", que ya entró con un código válido, también tiene este límite.
-  - **Techo por IP:** 2.000 fallos cada 15 minutos (`RATE_LIMIT_LOGIN_FAILURES_PER_15_MIN`). Con el
-    techo agotado, un dispositivo conocido sigue pudiendo entrar; los nuevos de esa IP reciben 429.
-  - **Números iniciales:** los valida QA (D-13).
-  - **Por qué no abre la fuerza bruta:** hay 31¹⁰ ≈ 8,2 × 10¹⁴ códigos y 800 válidos. A 8.000
-    fallos por hora desde una IP, la probabilidad de acertar alguno en 30 días es de unos 6 en un
-    millón.
-  - **Se descartó** la huella por cabeceras: se falsea fácil y choca entre equipos iguales.
-  - **Arquitecto:** `API_TRUST_PROXY` detrás de Caddy, para ver la IP real de cada cliente (lo
-    pide el Gerente).
-- **Complemento del Gerente (2026-11-25):**
-  - `coin_device` lleva `Secure` con la misma condición que `coin_session` (`NODE_ENV=production`),
-    una sola para las dos.
-  - G-A: como máximo 5 dispositivos conocidos por cuenta cada 30 días, contando dispositivos
-    distintos. El sexto entra pero no queda conocido; no se expulsa al más antiguo.
-  - G-B: `warn` en el log cuando una IP pasa del 50 % del techo, uno por IP y por ventana.
-  - G-C: `coin_device` dura 90 días.
-  - C1 de QA: con una cookie válida decide la cookie, aunque venga un Bearer; solo Bearer da 401.
-  - R12 queda parcial (QA): cubre al que cierra sesión, no un token robado sin logout.
-- **Pruebas:**
-  - atributos de las dos cookies, con y sin `Secure`; C1; logout → 204 y la misma cookie da 401;
-  - un dispositivo con 10 fallos se bloquea y otro de la misma IP sigue entrando;
-  - el techo por IP bloquea a los dispositivos nuevos;
-  - con el techo agotado, un dispositivo conocido entra;
-  - un dispositivo conocido que acumula 10 fallos sí se bloquea;
-  - G-A (5 conocidos por cuenta) y G-B (un solo aviso por ventana);
-  - los 5 casos de QA en `tests/security/login-device.integration.test.ts` pasan de `it.fails` a
-    `it` (D-21).
-- **Checklist:** "Login con cookie `httpOnly` y WS de cuenta autenticado (D-04)", junto con la
-  tarea 5.
-- **Avisar a:** Frontend (F4) y QA (R12).
+## Paso 2 — Tarea 5: WS de cuenta
 
-## Tarea 7 — Orden por monto (D-09)
+- **Objetivo:** `/ws/account` autenticado con la cookie, que revisa `Origin`, cierra con 4401 y
+  manda los eventos del contrato `ws-account`.
+- **Archivos:** `app.ts` (o `apps/api/src/ws/`), `env.ts`, `.env.example`, `place-order.ts` y
+  tests nuevos con `app.injectWS`.
+- **Comportamiento:**
+  - `API_ALLOWED_ORIGINS` (obligatoria en producción con `https://<dominio>`). Un `Origin` fuera de
+    la lista → 403 en el handshake, sin 4401.
+  - Sin sesión válida → 4401 al conectar. También cuando la sesión vence (`expiresAt`) o se revoca
+    con logout. No se manda un mensaje `error` antes del 4401.
+  - `account.snapshot` al conectar. Después de cada ejecución, en orden: `order.filled` u
+    `order.rejected`, `position.update` o `position.closed`, y `account.update`.
+  - Eventos por memoria detrás de una interfaz `AccountEvents` (un solo proceso, A2). Se publican
+    después del commit, nunca dentro de la transacción.
+- **Depende de:** decisión del Gerente sobre cuántas órdenes trae el snapshot (recomiendo 50).
+- **Tests:**
+  - `Origin` malo → 403;
+  - sin cookie, vencida o revocada → 4401;
+  - el snapshot llega primero;
+  - una orden produce los tres eventos en orden;
+  - el vencimiento con el WS abierto da 4401 (reloj falso).
+- **Se verifica:** tests en verde. Marca las casillas "Login con cookie… y WS de cuenta
+  autenticado (D-04)" y "Eventos del WS de cuenta".
+- **Estimado:** 1,5 sesiones.
 
-- **Cantidad:** `floor(amountUsd / precio)` a `quantityPrecision` decimales, con el `ask` en
-  compras y el `bid` en ventas. Después se aplica D-01 igual que hoy.
-- **Cantidad 0:**
-  - Sin precio (`market_closed`, `no_price`, `stale_price`), la orden rechazada guarda
-    `quantity = 0` y conserva `amountUsd` (A3).
-  - Si el monto no alcanza una unidad, da `invalid_quantity` y también guarda 0.
-- **Migración:**
-  - Columna `orders.amount_usd`.
-  - El CHECK de cantidad positiva pasa a admitir 0 solo en una orden rechazada por monto.
-- **Monto que no cabe:** 422 `invalid_quantity`, sin orden y con `order.refused` en `audit_logs`,
-  como DEF-003 (A4).
-- **Se quita** el bloqueo temporal de la orden por monto.
-- **Regla del motor:** cambia, así que el PR espera las propiedades de QA (Q8).
-- **Checklist:** "Orden por monto (D-09) y `POST /positions/:id/close`", junto con la tarea 8.
-- **Avisar a:** QA y Frontend (F6).
+## Paso 3 — Tarea 7: orden por monto (D-09)
 
-## Tarea 8 — `POST /positions/:id/close`
+- **Objetivo:** aceptar `amountUsd` y guardar `Order.amountUsd`.
+- **Archivos:** `engine/market-order.ts` o un helper nuevo en `engine/`, `place-order.ts`,
+  `routes.ts`, `dto.ts`, una migración nueva y `docs/engine-rules.md` §5, §6 y §11.
+- **Comportamiento:**
+  - cantidad = `floor(amountUsd / precio)` a `quantityPrecision` decimales, con el `ask` en compras
+    y el `bid` en ventas, y después D-01;
+  - sin precio, se guarda `quantity = 0` con su `amountUsd` (A3);
+  - si el monto no alcanza una unidad, `invalid_quantity` y `quantity = 0`;
+  - un monto que no cabe en la columna → 422 `invalid_quantity` sin orden y con `order.refused`
+    (A4);
+  - se quita el bloqueo temporal de `place-order.ts`.
+- **Migración:** columna `orders.amount_usd`. El CHECK `orders_quantity_positive` pasa a
+  `quantity > 0 OR (status = 'rejected' AND amount_usd IS NOT NULL)`.
+- **Depende de:** QA, que pone al día sus propiedades en su propio PR antes de fusionar, porque
+  cambia una regla del motor.
+- **Tests:**
+  - motor: floor con `quantityPrecision` de 0 a 8;
+  - integración: compra por monto, rechazo con `quantity = 0`, repetición del `clientOrderId` y
+    monto que no cabe.
+- **Estimado:** 1 sesión.
 
-- **Qué hace:** con `{ clientOrderId }`, vende la posición completa al `bid`, con la exención de
-  cierre de D-01. Responde 201 si es nueva y 200 si repite el `clientOrderId`.
-- **Errores:**
-  - Posición ajena o ya cerrada → 404 `not_found`, sin revelar si existe (Q9).
-  - `:id` inválido → 400.
-  - Sin precio → orden rechazada guardada (201).
-- **Límite:** cuenta en el límite D-13 de órdenes.
-- **Pruebas:** cierre, repetición, otra cuenta, posición ya cerrada y dos cierres a la vez.
-- **Avisar a:** Frontend (F7) y QA (R5 y R6).
+## Paso 4 — Tarea 8: `POST /positions/:id/close`
 
-## Tarea 6 — `GET /account` con `accountResponseSchema`
+- **Objetivo:** con `closePositionRequestSchema` (`{ clientOrderId }`), vender la posición completa
+  al `bid`, con la exención de cierre de D-01.
+- **Archivos:** `routes.ts`, `place-order.ts` (refactor para recibir lado, símbolo y cantidad ya
+  resueltos) y `trading.integration.test.ts`.
+- **Comportamiento:**
+  - 201 si es nueva, 200 si repite el `clientOrderId`;
+  - posición ajena o ya cerrada → 404;
+  - `:id` que no es UUID → 400;
+  - sin precio → orden rechazada guardada;
+  - cuenta en el límite D-13 de órdenes.
+- **Depende de:** decisión del Gerente sobre el 404 (recomiendo 404 sin revelar si la posición
+  existe).
+- **Tests:** cierre, repetición, otra cuenta, posición ya cerrada, tick obsoleto y dos cierres a la
+  vez.
+- **Se verifica:** marca la casilla "Orden por monto (D-09) y `POST /positions/:id/close`".
+- **Estimado:** 1 sesión.
 
-- **`realizedPnl`:** suma de `positions.realized_pnl` de la cuenta.
-- **`unrealizedPnl`:** valor al `bid` menos el costo, en las posiciones abiertas.
-- **Invariante:** `equity − initialBalance = realizedPnl + unrealizedPnl`, al centavo.
-- **La misma vista** sirve para el WS de cuenta (tarea 5).
+## Paso 5 — Tarea 9: ranking (D-12)
 
-## Tarea 5 — WS de cuenta
+- **Objetivo:** `GET /leaderboard?cutoff=live|two_day|thirty_day` (A7), con caché, desempate D-12
+  y la foto inmutable del día 2.
+- **Comportamiento:**
+  - una sola competencia que termina a los 30 días, más un corte al final del día 2 (G5);
+  - el enum `leaderboard_cutoff` ya tiene `two_day` y `thirty_day`;
+  - foto con trigger append-only y una sola por corte, tomada en una transacción a la hora del
+    corte;
+  - el ranking en vivo se calcula cada pocos segundos, nunca en cada petición;
+  - una foto que todavía no existe → 404.
+- **Depende de:**
+  - el contrato 2.1 con `leaderboard.ts` (Arquitecto);
+  - la fecha del corte del día 2 (Gerente);
+  - G9 (Gerente).
+- **Tests:** foto inmutable, una por corte, orden de D-12 con empates armados a mano y coincidencia
+  con `audit:leaderboard` de QA (D-19).
+- **Estimado:** 1,5 sesiones.
 
-- **Conexión:**
-  - `Origin` fuera de `API_ALLOWED_ORIGINS` → 403 en el handshake.
-  - Sin sesión válida → cierre 4401, también cuando la sesión vence con el WS abierto, o cuando se
-    revoca al cerrar sesión.
-- **Mensajes:** `account.snapshot` al conectar. Después de cada ejecución, en orden: orden,
-  posición y `account.update`.
-- **Un solo proceso de API (A2):** los eventos van por memoria, detrás de una interfaz que permite
-  pasar a Redis si las pruebas de carga lo piden.
-- **Variable nueva:** `API_ALLOWED_ORIGINS`, obligatoria en producción con `https://<dominio>`.
-  Caddy deja pasar `Origin` y `Cookie`.
-- **Checklist:** "Eventos del WS de cuenta: orden, posición y saldo" y la casilla de D-04.
-- **Avisar a:** Frontend (F5); preguntarle cuántas órdenes trae el snapshot (F2).
+## Paso 6 — GET de posiciones, órdenes e historial
 
-## Tarea 9 — Ranking (D-12)
+- **Objetivo:** las rutas que defina el contrato 2.1.
+- **Depende de:** el contrato 2.1 (Arquitecto).
+- **Estimado:** 1 sesión.
 
-- **Premios (G5):** dos, a los 2 días del congreso y a los 30 días.
-  - Es una sola competencia, que termina a los 30 días.
-  - Al final del día 2 se toma una foto del ranking en `leaderboard_snapshots` que no cambia
-    después.
-  - El enum `leaderboard_cutoff` ya tiene `two_day` y `thirty_day`.
-- **Foto inmutable:** trigger append-only, una sola foto por corte, tomada en una transacción a la
-  hora del corte.
-- **Ranking en vivo:** con caché, calculado cada pocos segundos y nunca en cada petición.
-- **Desempate D-12:** retorno con 4 decimales, luego menos órdenes, luego quien llegó primero. Se
-  aclara con el Gerente al empezar (G9).
-- **Ruta (A7):** `GET /leaderboard?cutoff=live|two_day|thirty_day`, `live` por defecto.
-  - La respuesta tiene la misma forma en los tres casos, con `cutoff` y `asOf` (momento de la foto
-    o del cálculo).
-  - Si la foto de un corte todavía no existe, responde 404 `not_found`.
-- **Espera:** la forma completa (posición, nombre visible, retorno con 4 decimales, desempate y
-  fila propia), que el Arquitecto publica con el contrato 2.1 antes de esta tarea.
-- **Checklist:** "Ranking por retorno con caché y desempate D-12".
-- **Avisar a:** QA (`audit:leaderboard`, D-19) y Frontend.
+## Paso 7 — Tarea 10: script de competencia y script de cuentas (D-20)
 
-## Tarea 10 — Competencia y cuentas desde CSV (D-20)
+- **Objetivo:** `apps/api/src/scripts/create-competition.ts` e `import-accounts.ts`, que se
+  compilan a `dist/scripts/`.
+- **Competencia:** "COIN Investment Challenge 2027", con inicio, fin (el corte de 30 días) y corte
+  del día 2. Permite corregir las fechas antes del inicio.
+- **Cuentas:**
+  - entrada: CSV `fullName,displayName[,email]`; `displayName` lo llenan los organizadores; los
+    nombres repetidos se permiten; `fullName` y `email` nunca se guardan en la base;
+  - salida: `*.codes.csv` (códigos para imprimir) y `*.cuentas.csv` (sin códigos, para verificar
+    ganadores), los dos con permisos `0600`;
+  - el script se niega a escribir dentro del repo.
+- **Producción (A5):** `docker compose -f <compose> run --rm -v /srv/coin/private:/private api node
+dist/scripts/import-accounts.js /private/asistentes.csv /private/asistentes.codes.csv`.
+  [SIN VERIFICAR]: es el comando que propuso el Arquitecto; el archivo de compose de producción lo
+  fija él en T4.
+- **Depende de:** nada para el código, que se prueba con fixtures `*.ejemplo.csv` de nombres
+  inventados. Las fechas y la lista solo hacen falta para correrlo en producción.
+- **Tests:**
+  - parser (comillas, comas, BOM);
+  - validación con números de línea;
+  - integración que crea N cuentas cuyos códigos sirven para entrar;
+  - una segunda corrida sin `--append` se niega.
+- **Se verifica:** marca la casilla "Script de cuentas desde CSV (D-20)".
+- **Estimado:** 1 sesión.
 
-- **Script de competencia:** "COIN Investment Challenge 2027", con inicio, fin (corte de los 30
-  días) y corte del día 2. Las fechas están pendientes.
-- **Script de cuentas:** entrada CSV `fullName,displayName[,email]`.
-  - `displayName` lo llenan los organizadores, con nombre e inicial del apellido.
-  - Los nombres repetidos se permiten.
-  - `fullName` y `email` nunca se guardan en la base.
-- **Salida, en la carpeta privada del servidor:**
-  - `*.codes.csv`, con los códigos para imprimir;
-  - `*.cuentas.csv`, sin códigos, para verificar ganadores (G6).
-- **Borrados del runbook (A6), los dos a cargo del Gerente:**
-  1. `asistentes.codes.csv`, al terminar de repartir los códigos.
-  2. `asistentes.cuentas.csv` y el CSV de entrada `asistentes.csv`, después del premio de los 30
-     días y su auditoría (D-19).
-- **`.gitignore`:** cubre `*.codes.csv`, `*.cuentas.csv` y `/private/`. Los archivos de prueba con
-  datos falsos llevan otro nombre (por ejemplo `*.ejemplo.csv`) para que no queden ocultos.
-- **Producción:** contenedor de un solo uso con el script compilado (A5); el runbook es del
-  Arquitecto.
-- **Checklist:** "Script de cuentas desde CSV (D-20)".
-
-## Tarea 11 — `docs/engine-rules.md` al contrato v2
+## Paso 8 — Tarea 11: `docs/engine-rules.md` al contrato v2
 
 - **§10:** cerrar las solicitudes cumplidas, con su evidencia.
-- **§11:** una sola tabla de rutas, errores y límites del contrato v2.
-- El comentario de CI en `trading.integration.test.ts` ya está al día.
+- **§11:** una sola tabla de rutas, errores y límites. El comentario de CI ya está al día.
+- **Estimado:** 0,5 sesiones.
 
-## Fase 2 (no empezar)
+## Decisiones pendientes del Gerente
 
-`GET /orders`, `GET /positions` e historial. Esperan el contrato 2.1.
+**G9. Desempate del ranking (D-12): tres aclaraciones antes de la tarea 9**
+
+- **Contexto.** D-12 (provisional) dice: "retorno con 4 decimales; si empatan, menos órdenes; si
+  siguen empatados, quien llegó primero a ese retorno". Para programarlo sin ambigüedad faltan tres
+  definiciones. La base guarda el retorno como fracción en `leaderboard_snapshots.return_pct`
+  (`DECIMAL(12,6)`).
+- **a. ¿Qué son "4 decimales"?**
+  - Opción 1: porcentaje con 4 decimales (5,1234 %), que distingue diferencias de 0,10 USD sobre
+    100.000.
+  - Opción 2: fracción con 4 decimales (0,0512), que solo distingue 10 USD y produce más empates.
+  - **Recomiendo** la opción 1, truncando hacia abajo, en la línea de D-01: nadie sube por
+    redondeo.
+- **b. ¿Qué cuenta como "orden"?**
+  - Opción 1: solo las ejecutadas (fills).
+  - Opción 2: todas, también las rechazadas.
+  - **Recomiendo** solo las ejecutadas: un rechazo por precio obsoleto no depende del participante.
+- **c. ¿Qué es "llegar primero a ese retorno"?** Con posiciones abiertas, el retorno cambia en cada
+  tick y no hay un momento claro.
+  - **Recomiendo** usar la hora del último fill de la cuenta: el momento en que fijó su cartera
+    final. Sin fills, la hora de creación de la cuenta. Es determinista y QA lo puede reconstruir
+    desde la base.
+- **Bloquea:** la tarea 9 (ranking). No bloquea las tareas 6, 5, 7, 8 ni 10.
+
+Otras decisiones pendientes:
+
+- Fechas de inicio y fin de la competencia y del corte del día 2, y quién entrega la lista de
+  asistentes y cuándo (G3c). Solo hacen falta para correr los scripts en producción.
+- Cuántas órdenes trae `account.snapshot` (paso 2). Recomiendo 50.
+- Si el 404 vale para una posición ajena o ya cerrada (paso 4). Recomiendo que sí.
+- Un test de la ruta para el `warn` de G-B. Hoy está probado solo en el limitador; recomiendo
+  agregarlo en el paso 2, que ya toca los logs.
 
 ## Decisiones y respuestas
 
 - **Gerente, 2026-11-22:**
-  - G1: instalar `@fastify/cookie`.
-  - G2: lista negra en Redis al cerrar sesión, abierta si Redis cae; la sesión sigue en 7 días.
-  - G3: columnas de la lista y códigos impresos en la entrada del evento. Quién entrega la lista,
-    y cuándo, está pendiente.
-  - G4: `fullName` obligatorio solo para el reparto; nombres repetidos iguales; `displayName` lo
-    llenan los organizadores.
-  - G5: nombre de la competencia y dos premios. Las fechas están pendientes.
-  - G6: dos archivos de salida.
-  - G7: el orden de arriba.
+  - G1: instalar `@fastify/cookie`;
+  - G2: lista negra en Redis al cerrar sesión, abierta si Redis cae; la sesión sigue en 7 días;
+  - G3: columnas del CSV y códigos impresos en la entrada;
+  - G4: `fullName` obligatorio solo para el reparto, nombres repetidos iguales y `displayName` lo
+    llenan los organizadores;
+  - G5: nombre de la competencia y dos premios;
+  - G6: dos archivos de salida;
+  - G7: orden, hoy reemplazado por el del 2026-11-27;
   - G8: este archivo.
+- **Gerente, 2026-11-24 y 2026-11-25:**
+  - límite de login con la opción A más la extra;
+  - G-A: 5 dispositivos conocidos por cuenta cada 30 días;
+  - G-B: `warn` al 50 % del techo;
+  - G-C: `coin_device` dura 90 días;
+  - `Secure` con una sola condición para las dos cookies;
+  - D-21 (regla de `it.fails`).
+- **Gerente, 2026-11-27:**
+  - el dispositivo conocido NO renueva sus 30 días con cada ingreso;
+  - orden 6 → 5 → 7 → 8, y después 9, GET de historial, 10 y 11.
 - **Arquitecto, 2026-11-22:**
-  - A1: staging con `NODE_ENV=production`.
-  - A2: un proceso de API.
-  - A3: cantidad 0 sin precio; ya está en el comentario de `orderSchema.quantity`.
-  - A4: 422 `invalid_quantity`.
-  - A5: comando del script, `.gitignore` con `*.codes.csv` y `/private/`, y borrado en el runbook.
-  - A6: `*.cuentas.csv` en `.gitignore` y dos borrados en el runbook.
-  - A7: `GET /leaderboard?cutoff=live|two_day|thirty_day`; la forma completa llega con el contrato
-    2.1.
-  - A8: el override de `effect` lo hace el Arquitecto en `pnpm-workspace.yaml`.
-- **QA, 2026-11-21 y 2026-11-22:**
-  - Q1–Q4: DEF-003 cerrado y sesión por cookie en su arnés.
-  - Q5: propiedades al día con el umbral por símbolo.
-  - Q6: quitó `staleAfterMs` de su arnés.
-- **Frontend, 2026-11-21:** B1–B4 sobre el orden de entrega, `Origin`, `Retry-After` y las señales
-  de sesión vencida.
-- **Pendientes al empezar cada tarea:** decisiones para el Gerente, con una recomendación (los
-  agentes no se piden cosas entre sí; el Gerente decide y avisa):
-  - tarea 5: cuántas órdenes trae el snapshot;
-  - tarea 7: que QA tenga sus propiedades al día antes de la fusión;
-  - tarea 8: 404 para una posición ajena o cerrada;
-  - tarea 9: aclaraciones del desempate D-12.
-- **Gerente, 2026-11-22, tarea 3:** opción A para DEF-004 y regla permanente de `it.fails`; el 400
-  no se come otros errores y el 500 no filtra detalles. El Gerente avisa a QA y al Frontend.
+  - A1: staging con `NODE_ENV=production`;
+  - A2: un proceso de API;
+  - A3: `quantity` 0 sin precio;
+  - A4: 422 `invalid_quantity` para un monto que no cabe;
+  - A5: comando del script y carpeta `/srv/coin/private/`;
+  - A6: `*.cuentas.csv` en `.gitignore` y dos borrados en el runbook;
+  - A7: `GET /leaderboard?cutoff=…`;
+  - A8: override de `effect`.
+- **QA:**
+  - Q1–Q6: arnés, DEF-003 y umbral por símbolo;
+  - Q10: alerta de `effect` cerrada;
+  - R17: 5 casos de login por dispositivo, ya `it` (PR #40);
+  - R12 queda parcial.
