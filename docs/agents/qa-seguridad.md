@@ -212,7 +212,7 @@ Verificado el 2026-12-02 sobre `main` en `b1abd56`.
 - [ ] k6 de 500 WS en staging, 2 h — bloqueado por D-06.
 - [ ] k6 de ráfagas contra `POST /orders` — sin empezar.
 - [x] `pnpm audit` sin altas — PR #32. **Hoy ya no se cumple**: `cross-spawn` 7.0.6 crítica
-      (GHSA-ghv9-86vm-4v8m), por `eslint`, solo de desarrollo; corregida en ≥ 7.1.0, publicada el
+      (GHSA-ghv9-86vm-4v8m), por `eslint` y por `prisma` (17 rutas), solo de desarrollo; corregida en ≥ 7.1.0, publicada el
       2026-11-28. Hay que avisar al Gerente (G1).
 - [ ] Reporte Go/No-Go — `docs/qa/go-no-go-v0.1.md`, sin empezar.
 
@@ -270,7 +270,7 @@ Están ordenados y con su detalle en la PARTE C y en `docs/qa/plan.md` §9.
 
 ### Preguntas abiertas para el Gerente
 
-- Las de la PARTE C, "Decisiones pendientes" (G1 a G5).
+- Las de la PARTE C, "Decisiones pendientes" (G1 a G6).
 - Las de `docs/qa/plan.md` §7: sanciones, verificación de identidad, fecha del simulacro y
   excepción de cierre total en D-01.
 
@@ -279,15 +279,15 @@ Están ordenados y con su detalle en la PARTE C y en `docs/qa/plan.md` §9.
 Detalle completo: `docs/qa/plan.md` §9. Orden aprobado por el Gerente el 2026-11-27: fase 2 en
 local; después, staging (D-06); después, E2E; al final, simulacro y Go/No-Go.
 
-| #   | Paso                                                                         | Depende de                                                           | Entregable verificable                                           | Sesiones | ¿Ya? |
-| --- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- | -------- | ---- |
-| 1   | Cerrar R17; arnés sin Bearer; `pnpm audit` medido otra vez; G-B en el plan   | Nada (G1 para la casilla de audit)                                   | PR: `pnpm test` con 0 omitidos; R17 cerrado en `plan.md` §3      | 0,5      | Sí   |
-| 2   | Sesión: cuenta ajena, vencida, alterada, otro secreto, revocada, solo Bearer | Nada (PR #40 en `main`)                                              | `tests/security/session.integration.test.ts` en verde; casilla   | 1        | Sí   |
-| 3   | Idempotencia y concurrencia de `POST /orders` con Postgres                   | Nada                                                                 | `tests/security/orders-concurrency.integration.test.ts`; casilla | 1        | Sí   |
-| 4   | k6 de ráfagas de órdenes y ráfaga de apertura del login, en local            | Nada (G2 para la casilla)                                            | `tests/load/*.js` y `docs/qa/k6-rafagas-local.md`                | 1        | Sí   |
-| 5   | Staging: k6 de 500 WS por 2 h, ráfagas, apertura normal y hostil, ZAP        | D-06 y el runbook del Arquitecto                                     | `docs/qa/k6-staging.md`; criterios de §5 medidos                 | 1–2      | No   |
-| 6   | E2E con Playwright en 360×740 y 1280×800                                     | Tareas 5–9 del Backend; Fase 2 del Frontend (API real y ranking); G3 | `tests/e2e/` en verde con la guía de `data-testid.md`            | 2        | No   |
-| 7   | Simulacro y reporte Go/No-Go                                                 | Pasos 1–6, fecha del simulacro (G4)                                  | `docs/qa/go-no-go-v0.1.md`                                       | 1        | No   |
+| #   | Paso                                                                         | Depende de                                       | Entregable verificable                                           | Sesiones | ¿Ya? |
+| --- | ---------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------- | -------- | ---- |
+| 1   | Cerrar R17; arnés sin Bearer; `pnpm audit` medido otra vez; G-B en el plan   | Nada (G1 para la casilla de audit)               | PR: `pnpm test` con 0 omitidos; R17 cerrado en `plan.md` §3      | 0,5      | Sí   |
+| 2   | Sesión: cuenta ajena, vencida, alterada, otro secreto, revocada, solo Bearer | Nada (PR #40 en `main`)                          | `tests/security/session.integration.test.ts` en verde; casilla   | 1        | Sí   |
+| 3   | Idempotencia y concurrencia de `POST /orders` con Postgres                   | Nada                                             | `tests/security/orders-concurrency.integration.test.ts`; casilla | 1        | Sí   |
+| 4   | k6 de ráfagas de órdenes y ráfaga de apertura del login, en local            | Nada (G2 para la casilla)                        | `tests/load/*.js` y `docs/qa/k6-rafagas-local.md`                | 1        | Sí   |
+| 5   | Staging: k6 de 500 WS por 2 h, ráfagas, apertura normal y hostil, ZAP        | D-06; P9 (staging) y P7 (runbook) del Arquitecto | `docs/qa/k6-staging.md`; criterios de §5 medidos                 | 1–2      | No   |
+| 6   | E2E con Playwright en 360×740 y 1280×800                                     | Tareas 5–9 del Backend; P3–P8 del Frontend; G3   | `tests/e2e/` en verde con la guía de `data-testid.md`            | 2        | No   |
+| 7   | Simulacro y reporte Go/No-Go                                                 | Pasos 1–6, fecha del simulacro (G4)              | `docs/qa/go-no-go-v0.1.md`                                       | 1        | No   |
 
 Verificación común de cada paso:
 
@@ -308,8 +308,12 @@ Numeración propia de QA: no son las G1, G2 ni G3b que usa el Gerente con otros 
 
 - **G1, `cross-spawn` crítica** (solo de desarrollo; inyección de comandos en Windows al lanzar
   archivos `.bat`). Recomiendo:
-  - que el Arquitecto lleve el lockfile a `cross-spawn` ≥ 7.1.0. Si se exige la antigüedad de dos
-    semanas que usó el Backend para `@fastify/cookie`, la 7.1.0 la cumple el 2026-12-12;
+  - que el override del P1 de `docs/infra/plan-v0.1.md` cubra las dos rutas. Hoy propone
+    `'foreground-child>cross-spawn'`, que solo arregla la de `prisma`; la de `eslint` (por
+    ejemplo `eslint-config-prettier>eslint>cross-spawn`) seguiría crítica. Se verifica con
+    `pnpm audit` sin críticas;
+  - si se exige la antigüedad de dos semanas que usó el Backend para `@fastify/cookie`, la 7.1.0
+    la cumple el 2026-12-12;
   - mientras tanto, desmarcar la casilla de audit en el paso 1.
 - **G2, k6 de ráfagas en el checklist.** Recomiendo dividir la casilla en local y staging, como se
   hizo con la de WS.
@@ -319,3 +323,7 @@ Numeración propia de QA: no son las G1, G2 ni G3b que usa el Gerente con otros 
 - **G5, registrar las decisiones del 2026-11-24 y 2026-11-25** (R17, G-A, G-B, G-C, la meta de
   5 min, R12 y el Bearer) en `docs/decisiones-gerente.md` como D-23 en adelante. Hoy solo constan
   en `plan.md`, en el reglamento y en `engine-rules.md`.
+- **G6, ranking en escritorio.** El E2E corre también a 1280×800, y el paso 7 de la guía abre el
+  ranking, que hoy solo existe en la barra de celular (G5 del plan del Frontend). Recomiendo la
+  pestaña "Ranking" que propone el Frontend; si no entra en V0.1, el paso 7 se prueba solo en
+  celular.

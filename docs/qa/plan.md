@@ -195,19 +195,19 @@ del bloqueo de la fila.
 Al 2026-12-02. QA no le pide nada directamente a otro agente: cada fila llega al Gerente en un
 mensaje `G<n>` y el Gerente la asigna.
 
-| De               | Qué                                                                                                                                   | Para         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Arquitecto       | Lockfile con `cross-spawn` ≥ 7.1.0: cierra la alerta crítica (GHSA-ghv9-86vm-4v8m, vía `eslint`, solo dev)                            | R15          |
-| Arquitecto       | `typescript-eslint` con `minimatch` ≥ 11.0.8: cierra las dos alertas moderadas (GHSA-g3hv-75wg-m249 y GHSA-c859-jr93-m5j4)            | R15          |
-| Arquitecto       | Con 0 altas y 0 críticas, agregar `pnpm audit --audit-level high` al CI                                                               | R15          |
-| Arquitecto       | Entorno de staging con datos sintéticos, k6 disponible y respaldos (depende de D-06)                                                  | R7, R11, R16 |
-| Arquitecto       | `API_TRUST_PROXY` con la IP o la subred de Caddy en staging y producción                                                              | R17          |
-| Arquitecto       | Runbook: alerta sobre el `warn` del 50 % del techo por IP y plan B para subir el techo por variable (G-B)                             | R17          |
-| Backend          | Tareas 5 a 9: WS de cuenta (5), `GET /account` con `accountView` (6), orden por monto (7, D-09), cierre (8) y ranking (9)             | R3, R14      |
-| Backend          | Con D-09, guardar una orden por monto rechazada con `quantity = 0` sin violar el `CHECK`                                              | R1           |
-| Datos de Mercado | `GET /candles` en `apps/market-data` (QA repite V1–V4 contra la ruta)                                                                 | R4           |
-| Datos de Mercado | Escritura de `last:{symbol}` en Redis y umbral de obsolescencia en una sola fuente                                                    | R4, R10      |
-| Frontend         | F5 a F8 con los `data-testid` de `docs/qa/data-testid.md`, y la Fase 2 de `docs/web/plan-v0.1.md`: conexión con la API real y ranking | R14          |
+| De               | Qué                                                                                                                                                          | Para         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| Arquitecto       | Lockfile con `cross-spawn` ≥ 7.1.0: cierra la alerta crítica (GHSA-ghv9-86vm-4v8m, vía `eslint` y `prisma`, solo dev); el override debe cubrir las dos rutas | R15          |
+| Arquitecto       | `typescript-eslint` con `minimatch` ≥ 11.0.8: cierra las dos alertas moderadas (GHSA-g3hv-75wg-m249 y GHSA-c859-jr93-m5j4)                                   | R15          |
+| Arquitecto       | Con 0 altas y 0 críticas, agregar `pnpm audit --audit-level high` al CI                                                                                      | R15          |
+| Arquitecto       | Entorno de staging con datos sintéticos, k6 disponible y respaldos (depende de D-06)                                                                         | R7, R11, R16 |
+| Arquitecto       | `API_TRUST_PROXY` con la IP o la subred de Caddy en staging y producción                                                                                     | R17          |
+| Arquitecto       | Runbook: alerta sobre el `warn` del 50 % del techo por IP y plan B para subir el techo por variable (G-B)                                                    | R17          |
+| Backend          | Tareas 5 a 9: WS de cuenta (5), `GET /account` con `accountView` (6), orden por monto (7, D-09), cierre (8) y ranking (9)                                    | R3, R14      |
+| Backend          | Con D-09, guardar una orden por monto rechazada con `quantity = 0` sin violar el `CHECK`                                                                     | R1           |
+| Datos de Mercado | `GET /candles` en `apps/market-data` (QA repite V1–V4 contra la ruta)                                                                                        | R4           |
+| Datos de Mercado | Escritura de `last:{symbol}` en Redis y umbral de obsolescencia en una sola fuente                                                                           | R4, R10      |
+| Frontend         | P3 a P8 de `docs/web/plan-v0.1.md` (F5 a F8, integración real y ranking) con los `data-testid` de `docs/qa/data-testid.md`; ranking en escritorio (G6)       | R14          |
 
 Resueltos: Postgres y Redis en el CI, que además falla si un test queda omitido (PR #14); límite
 de peticiones en login y órdenes (PR #17); división del ítem de `tests/security/` del checklist
@@ -321,7 +321,8 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - ráfaga de apertura normal y hostil, con la meta de 5 minutos;
   - OWASP ZAP base.
 - **Depende de:**
-  - Arquitecto: staging, `API_TRUST_PROXY`, el runbook con la alerta del 50 % y el plan B;
+  - Arquitecto: staging (P9 de `docs/infra/plan-v0.1.md`, con `API_TRUST_PROXY`) y el runbook
+    con la alerta del 50 % y el plan B (P7);
   - Gerente: la fecha de D-06.
 - **Entregable:** `docs/qa/k6-staging.md`, con las cifras del JSON de k6 (`--summary-export`).
 
@@ -332,8 +333,8 @@ checklist se marca solo con su evidencia, en el mismo PR.
   del invitado; en Chromium, a 360×740 y 1280×800.
 - **Depende de:**
   - Backend: tareas 5 a 9;
-  - Frontend: F5 a F8 (Fase 1, con fetch simulado) y la Fase 2 de `docs/web/plan-v0.1.md`, que
-    conecta esas pantallas a la API real y agrega el ranking del paso 7 de la guía;
+  - Frontend: P3 a P8 de `docs/web/plan-v0.1.md` (F5 a F8, integración real en P7 y ranking en
+    P8), y el ranking en escritorio para correr el paso 7 a 1280×800 (G6);
   - Gerente: G3, para instalar `@playwright/test`.
 
 ### Paso 7 — Simulacro y Go/No-Go (al final; 1 sesión)
