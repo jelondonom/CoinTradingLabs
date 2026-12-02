@@ -192,18 +192,22 @@ del bloqueo de la fila.
 
 ## 6. Lo que QA necesita de cada agente
 
-| De               | Qué                                                                                                                                                                                       | Para         |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Backend          | Ruta del ranking (el límite de peticiones ya está en `main`, PR #17)                                                                                                                      | R3           |
-| Backend          | Login por dispositivo con techo por IP, tope de 5 dispositivos conocidos por cuenta con su test (G-A) y `coin_device` de 90 días (G-C); tarea 4, voltear los 5 `it.fails` de R17 por D-21 | R17          |
-| Arquitecto       | `API_TRUST_PROXY` con la IP o la subred de Caddy en staging y producción                                                                                                                  | R17          |
-| Arquitecto       | Runbook: plan B para subir el techo por IP por variable y alerta cuando el techo de una IP pase del 50 % (G-B)                                                                            | R17          |
-| Backend          | Con D-09, guardar una orden por monto rechazada con `quantity = 0` sin violar el CHECK                                                                                                    | R1           |
-| Datos de Mercado | Escritura de `last:{symbol}` en Redis y umbral de obsolescencia en una sola fuente                                                                                                        | R4, R10      |
-| Arquitecto       | Entorno de staging con datos sintéticos, k6 disponible y respaldos (depende de D-06)                                                                                                      | R7, R11, R16 |
-| Arquitecto       | Actualizar `typescript-eslint` a 8.73.0 (cierra la alerta moderada de `minimatch`)                                                                                                        | R15          |
-| Arquitecto       | Ya no quedan altas: agregar `pnpm audit --audit-level high` al CI                                                                                                                         | R15          |
-| Frontend         | Flujo de órdenes en la web y los `data-testid` de `docs/qa/data-testid.md` (confirmar la lista y aplicarla)                                                                               | R14          |
+Al 2026-12-02. QA no le pide nada directamente a otro agente: cada fila llega al Gerente en un
+mensaje `G<n>` y el Gerente la asigna.
+
+| De               | Qué                                                                                                                                                          | Para         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| Arquitecto       | Lockfile con `cross-spawn` ≥ 7.1.0: cierra la alerta crítica (GHSA-ghv9-86vm-4v8m, vía `eslint` y `prisma`, solo dev); el override debe cubrir las dos rutas | R15          |
+| Arquitecto       | `typescript-eslint` con `minimatch` ≥ 11.0.8: cierra las dos alertas moderadas (GHSA-g3hv-75wg-m249 y GHSA-c859-jr93-m5j4)                                   | R15          |
+| Arquitecto       | Con 0 altas y 0 críticas, agregar `pnpm audit --audit-level high` al CI                                                                                      | R15          |
+| Arquitecto       | Entorno de staging con datos sintéticos, k6 disponible y respaldos (depende de D-06)                                                                         | R7, R11, R16 |
+| Arquitecto       | `API_TRUST_PROXY` con la IP o la subred de Caddy en staging y producción                                                                                     | R17          |
+| Arquitecto       | Runbook: alerta sobre el `warn` del 50 % del techo por IP y plan B para subir el techo por variable (G-B)                                                    | R17          |
+| Backend          | Tareas 5 a 9: WS de cuenta (5), `GET /account` con `accountView` (6), orden por monto (7, D-09), cierre (8) y ranking (9)                                    | R3, R14      |
+| Backend          | Con D-09, guardar una orden por monto rechazada con `quantity = 0` sin violar el `CHECK`                                                                     | R1           |
+| Datos de Mercado | `GET /candles` en `apps/market-data` (QA repite V1–V4 contra la ruta)                                                                                        | R4           |
+| Datos de Mercado | Escritura de `last:{symbol}` en Redis y umbral de obsolescencia en una sola fuente                                                                           | R4, R10      |
+| Frontend         | P3 a P8 de `docs/web/plan-v0.1.md` (F5 a F8, integración real y ranking) con los `data-testid` de `docs/qa/data-testid.md`; ranking en escritorio (G6)       | R14          |
 
 Resueltos: Postgres y Redis en el CI, que además falla si un test queda omitido (PR #14); límite
 de peticiones en login y órdenes (PR #17); división del ítem de `tests/security/` del checklist
@@ -211,10 +215,11 @@ de peticiones en login y órdenes (PR #17); división del ítem de `tests/securi
 PR #21 y cerrado por QA; umbral de precio obsoleto por símbolo (`staleAfterMs(symbol)`) y
 `MAX_TICK_FUTURE_MS` del contrato en la API y el motor (PR #23); alerta alta de `effect`, cerrada
 con el override del PR #30; `limit=` vacío en `GET /candles` usa 500 (PR #26); `stale_price`
-hacia afuera y DEF-004 corregidos por el Backend en el
-PR #34 (Tarea 3), y DEF-004 cerrado por QA. Falta una prueba de la API que
-confirme el umbral por símbolo: las propiedades no lo ven, porque el arnés ya le da al motor el
-umbral de cada símbolo.
+hacia afuera y DEF-004 corregidos por el Backend en el PR #34 (Tarea 3), y DEF-004 cerrado por
+QA; sesión por cookie, logout, límite de login por dispositivo con techo por IP, tope de G-A,
+`coin_device` de 90 días y el `warn` del 50 % (G-B), en el PR #40 (tarea 4), que volteó los 5
+`it.fails` de R17. Falta una prueba de la API que confirme el umbral por símbolo: las propiedades
+no lo ven, porque el arnés ya le da al motor el umbral de cada símbolo.
 
 ## 7. Decisiones del Gerente
 
@@ -233,3 +238,109 @@ para la aprobación del ranking). Siguen abiertas:
 - Carga y escaneos corren solo en staging. Nunca en producción ni contra terceros.
 - No se usan datos personales reales de asistentes.
 - QA no modifica código de producto. Demuestra cada defecto con un test que falla.
+
+## 9. Plan de ejecución hasta cerrar la sección de QA del checklist V0.1
+
+Orden aprobado por el Gerente el 2026-11-27:
+
+1. fase 2 en local (pasos 1 a 4);
+2. con staging (D-06), el paso 5;
+3. el E2E cuando exista el flujo completo (paso 6);
+4. al final, simulacro y Go/No-Go (paso 7).
+
+Cada paso sigue el flujo de `docs/agents/qa-seguridad.md`: plan, OK del Gerente, implementar,
+`pnpm infra:up`, `pnpm test` (0 omitidos), `pnpm lint`, `/code-review` y PR. Una casilla del
+checklist se marca solo con su evidencia, en el mismo PR.
+
+### Paso 1 — Cierre de R17 y puesta al día (se puede hacer ya; 0,5 sesiones)
+
+- **Objetivo:** dejar el estado de QA alineado con la tarea 4 (PR #40).
+- **Archivos:**
+  - `docs/qa/plan.md`: R17 cerrado en §3, R12 sin cambios y la señal de G-B en §4.2;
+  - `tests/security/api-harness.ts` y `tests/security/README.md`: `sessionHeaders` manda solo la
+    cookie `coin_session`;
+  - `docs/qa/audit-v0.1.md` y la casilla de audit del checklist.
+- **Depende de:** nada. Para la casilla de audit, de G1 (alerta crítica de `cross-spawn`).
+- **Tests:** A1, DEF-003 y R17 siguen en verde solo con la cookie.
+- **Verificación:** `pnpm --filter @coin/qa test` con 52 o más pasando y 0 omitidos;
+  `pnpm audit --json` citado con fecha y commit.
+
+### Paso 2 — Sesión: cuenta ajena, vencida o alterada (se puede hacer ya; 1 sesión)
+
+- **Objetivo:** la casilla "`tests/security/`: cuenta ajena y sesión vencida o alterada" (R5 y
+  R12).
+- **Archivo:** `tests/security/session.integration.test.ts`, con su base `coin_qa_session`.
+- **Depende de:** nada; el login por cookie está en `main` desde el PR #40.
+- **Casos:**
+  - `GET /account` y `POST /orders` con la cookie de A nunca leen ni mueven la cuenta B;
+  - token vencido (`expiresAt` menor que `NOW`), firma alterada y firmado con otro secreto → 401;
+  - cookie revocada después de `POST /auth/logout` (204) → 401;
+  - solo Bearer, sin cookie → 401;
+  - control: cookie válida → 200.
+- **Nota:** la lista negra usa el `CounterStore` de `TradingRateLimits`, así que el arnés en
+  memoria sirve sin Redis.
+- **Verificación:** los casos fallan si se quita la comprobación (lección 3 del archivo del
+  agente).
+
+### Paso 3 — Idempotencia y concurrencia con Postgres (se puede hacer ya; 1 sesión)
+
+- **Objetivo:** la casilla "Idempotencia y concurrencia probadas con Postgres" (R6 e invariante 6
+  de `docs/engine-rules.md`).
+- **Archivo:** `tests/security/orders-concurrency.integration.test.ts`, con su base
+  `coin_qa_concurrency`.
+- **Depende de:** nada.
+- **Casos:**
+  - el mismo `clientOrderId` en serie responde 200 con la orden original;
+  - 20 peticiones en paralelo con el mismo `clientOrderId` dejan 1 orden, 1 fill y un solo débito;
+  - lo mismo desde dos instancias de `buildApp` sobre la misma base;
+  - órdenes distintas en paralelo en una cuenta: el saldo cuadra con `ledger_entries`.
+- **Verificación:** consultas de conteo en la base y el caso de control.
+
+### Paso 4 — k6 de ráfagas en local (se puede hacer ya; 1 sesión)
+
+- **Objetivo:** la casilla "k6 de ráfagas contra `POST /orders`" y la parte local de D-13.
+- **Archivos:**
+  - `tests/load/orders-burst.js`;
+  - `tests/load/login-burst.js` (450 logins desde una IP, con entre 10 % y 20 % de errores);
+  - un script para crear cuentas sintéticas, con los códigos en un `*.cuentas.csv` que no se sube
+    (`.gitignore`);
+  - `docs/qa/k6-rafagas-local.md` y `tests/load/README.md`.
+- **Depende de:** nada para correrlo. Para marcar la casilla con evidencia local, de G2.
+- **Criterios:**
+  - p95 de confirmación de orden menor a 200 ms;
+  - 0 órdenes duplicadas;
+  - 429 solo al pasar de 30 por minuto;
+  - ningún código válido recibe 429 en la ráfaga de login.
+
+### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
+
+- **Objetivo:** las casillas de staging y los criterios de §5.
+- **Corridas:**
+  - `ws-market-500.js` con 500 conexiones durante 2 h;
+  - ráfagas de órdenes;
+  - ráfaga de apertura normal y hostil, con la meta de 5 minutos;
+  - OWASP ZAP base.
+- **Depende de:**
+  - Arquitecto: staging (P9 de `docs/infra/plan-v0.1.md`, con `API_TRUST_PROXY`) y el runbook
+    con la alerta del 50 % y el plan B (P7);
+  - Gerente: la fecha de D-06.
+- **Entregable:** `docs/qa/k6-staging.md`, con las cifras del JSON de k6 (`--summary-export`).
+
+### Paso 6 — E2E con Playwright (espera el flujo completo; 2 sesiones)
+
+- **Objetivo:** la casilla "E2E con Playwright del flujo completo, en móvil y escritorio".
+- **Archivos:** `tests/e2e/`, siguiendo la guía de `docs/qa/data-testid.md`: los 7 pasos y el caso
+  del invitado; en Chromium, a 360×740 y 1280×800.
+- **Depende de:**
+  - Backend: tareas 5 a 9;
+  - Frontend: P3 a P8 de `docs/web/plan-v0.1.md` (F5 a F8, integración real en P7 y ranking en
+    P8), y el ranking en escritorio para correr el paso 7 a 1280×800 (G6);
+  - Gerente: G3, para instalar `@playwright/test`.
+
+### Paso 7 — Simulacro y Go/No-Go (al final; 1 sesión)
+
+- **Objetivo:** la casilla "Reporte Go/No-Go de V0.1".
+- **Entregable:** `docs/qa/go-no-go-v0.1.md`, con cada criterio de §5 y su evidencia.
+- **Depende de:** los pasos 1 a 6 y la fecha del simulacro (G4).
+
+**Total estimado: 7,5 a 8,5 sesiones.** Los pasos 1 a 4 (3,5 sesiones) se pueden hacer ya.
