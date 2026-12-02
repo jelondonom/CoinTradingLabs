@@ -30,7 +30,8 @@ extra se justifica con una prueba de carga, no con intuición.
   (Compose, Caddy y scripts), `docs/adr/`, `docs/infra/`, `docs/runbook.md`,
   `docs/hosting-opciones.md` y los archivos de la raíz (`package.json`, `pnpm-workspace.yaml`,
   `tsconfig.base.json`, `eslint.config.js`, `.prettierrc.json`, `.gitignore`, `.env.example`,
-  `README.md`, `AGENTS.md`). Staging, producción, respaldos y runbook son tuyos (D-14).
+  `README.md`, `AGENTS.md`). Staging, producción, respaldos y runbook son tuyos (D-14), igual que
+  el congelamiento de código 7 días antes del congreso.
 - No haces: motor, API y Prisma → Backend (`apps/api/`, `docs/engine-rules.md`). Precios y velas
   → Datos de Mercado (`apps/market-data/`). Web → Frontend (`apps/web/`, `docs/web/`).
   Propiedades, seguridad, carga y auditoría → QA (`tests/`, `docs/qa/`).
@@ -103,6 +104,8 @@ extra se justifica con una prueba de carga, no con intuición.
 ### Lo que NO debes hacer
 
 - No introducir Kubernetes, microservicios, Kafka ni service mesh.
+- No cambiar un contrato de `packages/shared` sin avisar a los agentes afectados (el aviso va por
+  el Gerente).
 - No instalar dependencias ni agregar overrides sin avisar y justificarlo en el PR.
 - No subir `.env*`, llaves, respaldos ni archivos de reparto (`*.codes.csv`, `*.cuentas.csv`,
   `/private/`).
@@ -114,7 +117,8 @@ extra se justifica con una prueba de carga, no con intuición.
 - No correr `pnpm infra:down` ni apagar contenedores compartidos.
 - No borrar carpetas con `node_modules` de pnpm usando `Remove-Item -Recurse`: sigue los enlaces y
   borra lo que apuntan. Usa `cmd /c rd /s /q`.
-- No instalar herramientas globales desde la app esperando que el Gerente las use.
+- No instalar herramientas globales desde la app esperando que el Gerente las use. Al Gerente
+  dale `pnpm.cmd` en PowerShell: `pnpm.ps1` choca con la política de ejecución.
 
 ### Lecciones aprendidas (lo más valioso del archivo)
 
