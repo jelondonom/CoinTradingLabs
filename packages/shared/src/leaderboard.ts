@@ -39,12 +39,13 @@ export const leaderboardRowSchema = z.object({
   rank: z.number().int().positive(),
   displayName: z.string().min(1),
   /**
-   * Retorno en porcentaje con 4 decimales, truncado hacia abajo: 5,1234 % viaja como `5.1234`.
+   * Retorno en porcentaje con 4 decimales, truncado hacia abajo (hacia −∞, en contra del
+   * participante como D-01): 5,12349 % viaja como `5.1234` y −5,12341 % como `-5.1235`.
    * Nunca baja de −100 (1:1, sin margen).
    */
   returnPct: z.number().finite().min(-100),
-  /** Equity de la cuenta en el momento del corte (`asOf`). */
-  equity: moneySchema,
+  /** Equity de la cuenta en el momento del corte (`asOf`). Con 1:1 nunca es negativa. */
+  equity: moneySchema.nonnegative(),
   /** Es la fila de quien hace la petición. */
   isMe: z.boolean(),
 });
@@ -64,14 +65,12 @@ export const leaderboardResponseSchema = z
      */
     me: leaderboardRowSchema.extend({ isMe: z.literal(true) }).nullable(),
   })
-  .refine((r) => r.rows.filter((row) => row.isMe).length <= 1, {
-    message: 'A lo sumo una fila de rows puede ser la propia',
+  .refine((r) => r.rows.every((row, i) => row.rank === i + 1), {
+    message: 'Los puestos de rows van seguidos desde 1, sin repetir',
+    path: ['rows'],
   })
-  .refine(
-    (r) => {
-      const mine = r.rows.find((row) => row.isMe);
-      return mine === undefined || mine.rank === r.me?.rank;
-    },
-    { message: 'Si la fila propia está en rows, me tiene el mismo puesto' },
-  );
+  .refine((r) => r.rows.every((row) => row.isMe === (row.rank === r.me?.rank)), {
+    message: 'En rows, isMe va solo en la fila con el puesto de me, y si me está en el top, va',
+    path: ['rows'],
+  });
 export type LeaderboardResponse = z.infer<typeof leaderboardResponseSchema>;

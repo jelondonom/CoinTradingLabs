@@ -18,8 +18,10 @@ export const marketClientMessageSchema = z.discriminatedUnion('type', [
       symbols: symbolListSchema,
       /**
        * Si se indica, además de ticks se reciben las velas de ese intervalo, y este `subscribe`
-       * fija de qué símbolos: los de `candleSymbols` o, sin él, todos los suscritos. Sin
-       * `candleInterval`, las velas siguen como estaban.
+       * fija de qué símbolos: solo los de `candleSymbols` o, sin él, todos los suscritos en cada
+       * momento (como en v2, incluidos los que se sumen después). Sin `candleInterval`, las velas
+       * siguen como estaban. Un símbolo dado de baja con `unsubscribe` deja de recibir ticks y
+       * velas, y sale también de `candleSymbols`.
        */
       candleInterval: candleIntervalSchema.optional(),
       /**

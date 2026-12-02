@@ -543,6 +543,26 @@ describe('contrato 2.1', () => {
       expect(parse([row(1)], row(7))).toBe(false);
     });
 
+    it('rechaza puestos que no van seguidos desde 1 y la fila propia del top sin isMe', () => {
+      const parse = (rows: unknown[], me: unknown) =>
+        leaderboardResponseSchema.safeParse({ cutoff: 'live', asOf: now, rows, me }).success;
+      expect(parse([row(1), row(3)], null)).toBe(false);
+      expect(parse([row(1), row(1)], null)).toBe(false);
+      expect(parse([row(2)], null)).toBe(false);
+      expect(parse([row(1), row(2)], row(2, true))).toBe(false);
+    });
+
+    it('rechaza equity negativa', () => {
+      expect(
+        leaderboardResponseSchema.safeParse({
+          cutoff: 'live',
+          asOf: now,
+          rows: [{ ...row(1), equity: -0.01 }],
+          me: null,
+        }).success,
+      ).toBe(false);
+    });
+
     it('rechaza puesto 0, displayName vacío y cutoff desconocido', () => {
       const parse = (r: unknown, cutoff = 'live') =>
         leaderboardResponseSchema.safeParse({ cutoff, asOf: now, rows: [r], me: null }).success;
