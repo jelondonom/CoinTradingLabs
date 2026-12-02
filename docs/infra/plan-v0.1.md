@@ -72,7 +72,7 @@ validate`.
 - **Objetivo:** las respuestas que faltan para el ranking y las listas. Es un cambio que solo
   agrega: `CONTRACT_VERSION` sigue en 2.
 - **Archivos:** `packages/shared/src/leaderboard.ts` (nuevo), `order.ts` y `position.ts` (listas),
-  `index.ts`, `contracts.test.ts` y un ADR nuevo (`docs/adr/0005-contrato-2-1.md`).
+  `index.ts`, `contracts.test.ts` y un ADR con el siguiente número libre de `docs/adr/`.
 - **Ranking, decidido por el Gerente (2026-12-01):**
   - `GET /leaderboard?cutoff=live|two_day|thirty_day`, con `live` por defecto. Los nombres siguen
     el enum `leaderboard_cutoff` del Backend.
@@ -102,8 +102,10 @@ validate`.
 - **Objetivo:** la plataforma completa corriendo con la compose de producción en local, detrás de
   Caddy con HTTPS.
 - **Archivos:** `infra/Caddyfile`, `infra/compose.prod.yml`, los Dockerfile de `api` y
-  `market-data`, `.env.example` y un ADR de producción (`docs/adr/0006-produccion-en-un-vps.md`).
-  El build de `web` (`apps/web/dist`) lo sirve Caddy como archivos estáticos.
+  `market-data`, `.env.example` y un ADR de producción con el siguiente número libre de
+  `docs/adr/`. El build de `web` (`apps/web/dist`) lo sirve Caddy como archivos estáticos. La
+  imagen de `api` debe incluir el CLI de Prisma y `apps/api/prisma/migrations`, porque P6 migra
+  con ella.
 - **Rutas** (tabla de ADR-0004):
   - `/api/*` → `api` sin el prefijo `/api`;
   - `/market/*` → `market-data` sin el prefijo `/market`;

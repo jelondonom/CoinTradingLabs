@@ -161,7 +161,8 @@ origin/main` en tu carpeta) → el PR #14 falló por E2, E4 y R1 de QA, que ya f
 11. **Repo privado en GitHub Free** → sin rulesets y sin logs del CI para quien no inicia sesión →
     El Gerente lo volvió público; la evidencia del CI sale de la API pública de jobs (por eso el
     paso de verificación tiene nombre propio) y los logs se piden al Gerente →
-    docs.github.com/about-protected-branches (verificado el 2026-11-20); corrida #62 de `main`.
+    docs de GitHub "About protected branches" y "About rulesets" (verificados el 2026-11-20);
+    corrida #62 de `main`.
 12. **Cambias `SYMBOLS` del catálogo** → todo `Record<InstrumentSymbol, …>` deja de compilar →
     Busca `Record<InstrumentSymbol` y los símbolos inválidos de ejemplo en tests antes de tocarlo
     (usa uno que nunca entrará, como `JPM`) → commit `48faaae`.
