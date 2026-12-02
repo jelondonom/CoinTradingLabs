@@ -1,6 +1,6 @@
 # Plan de ejecución del Arquitecto — V0.1
 
-Fecha: 2026-12-02 · `main` revisado en `b1abd56` · Dueño: Agente Arquitecto + DevOps.
+Fecha: 2026-12-02 · `main` revisado en `0662a68` · Dueño: Agente Arquitecto + DevOps.
 Resumen y reglas del rol: `docs/agents/arquitecto-devops.md` (PARTE C).
 
 Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
@@ -11,10 +11,10 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 
 | Paso | Qué                           | Casilla de la checklist          | Depende de                      | ¿Se puede ya? | Sesiones |
 | ---- | ----------------------------- | -------------------------------- | ------------------------------- | ------------- | -------- |
-| P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | Nada                            | Sí            | 0,5      |
+| P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | 2026-12-12 (D-30)               | No            | 0,5      |
 | P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | Sí            | 0,1      |
 | P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | Sí            | 0,5      |
-| P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | Sí            | 1        |
+| P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | En PR         | 1        |
 | P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | Sí            | 1,5      |
 | P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | No            | 1        |
 | P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | Borrador sí   | 0,5      |
@@ -71,31 +71,24 @@ validate`.
 
 - **Objetivo:** las respuestas que faltan para el ranking y las listas. Es un cambio que solo
   agrega: `CONTRACT_VERSION` sigue en 2.
-- **Archivos:** `packages/shared/src/leaderboard.ts` (nuevo), `order.ts` y `position.ts` (listas),
-  `index.ts`, `contracts.test.ts` y un ADR con el siguiente número libre de `docs/adr/`.
-- **Ranking, decidido por el Gerente (2026-12-01):**
-  - `GET /leaderboard?cutoff=live|two_day|thirty_day`, con `live` por defecto. Los nombres siguen
-    el enum `leaderboard_cutoff` del Backend.
-  - Respuesta con `cutoff`, `asOf` (momento de la foto o del cálculo), las filas del top 50 y la
-    fila propia si quedó fuera del top 50.
-  - Cada fila: puesto, `displayName`, retorno en porcentaje con 4 decimales y equity.
-  - El orden sigue el desempate de D-12, que calcula el Backend.
-  - Si la foto de un corte todavía no existe: 404 `not_found`.
-  - Las fechas de los cortes viven en la competencia (base del Backend), no en el contrato.
-- **Listas (casilla del Backend "GET de posiciones, órdenes e historial"):**
-  - `GET /positions`: las posiciones abiertas.
-  - `GET /orders`: órdenes paginadas, de la más nueva a la más antigua.
-  - Historial: la propuesta es que sea la lista paginada de órdenes. Si el Gerente quiere
-    posiciones cerradas con su P&L realizado, se agrega un esquema propio. Se confirma con el
-    Gerente antes del PR.
-- **Opcional, si el Gerente lo aprueba:** `candleSymbols` en el `subscribe` de `/ws/market`, que
-  solo agrega.
-- **Depende de:** nada para el contrato. La tarea 9 del Backend y la última tarea del Frontend
-  esperan este PR.
+- **Estado:** en PR (`feat/shared-contrato-2-1`), plan aprobado el 2026-12-02. Detalle en
+  `docs/adr/0005-contrato-2-1.md`.
+- **Archivos:** `packages/shared/src/leaderboard.ts` (nuevo), `order.ts`, `position.ts`,
+  `ws-market.ts`, `query.ts` (ayudante interno), `index.ts`, `contracts.test.ts` y ADR-0005.
+- **Ranking (D-25):**
+  - `GET /leaderboard?cutoff=live|two_day|thirty_day`, con `live` por defecto. Exige sesión.
+  - Respuesta `{ cutoff, asOf, rows, me }`: top 50 y la fila propia siempre (aprobado por el
+    Gerente el 2026-12-02, por la fila fija `ranking-me`); cada fila con `isMe`.
+  - Cada fila: `rank`, `displayName`, `returnPct` (porcentaje con 4 decimales, truncado hacia
+    abajo) y `equity`.
+  - Desempate de D-25, que calcula el Backend. Una foto que no existe: 404 `not_found`.
+- **Listas (D-26):** `GET /orders?limit&cursor` (historial, 50 por defecto y 100 como máximo,
+  `nextCursor` opaco) y `GET /positions` (abiertas).
+- **`candleSymbols` (D-26):** opcional en `subscribe`; exige `candleInterval` y debe estar dentro de
+  `symbols`.
 - **Tests:** casos válidos e inválidos de cada esquema en `contracts.test.ts`; `pnpm test` y
   `pnpm -r typecheck` sin romper ninguna app.
-- **Verificación:** `pnpm lint` y que ninguna app deje de compilar. Si algo se rompe, se reporta al
-  Gerente; no se arregla en la carpeta ajena.
+- **Al fusionar:** la lista de qué adapta cada agente va al Gerente (Consecuencias de ADR-0005).
 
 ## P5 — Producción local con Caddy, un solo origen e IP real
 
@@ -219,7 +212,5 @@ validate`.
 | Dominio o subdominio por entorno           | P5 (local no), P9 | Un subdominio para staging y otro para producción                                   |
 | Canal de alertas (aviso del 50 %, caídas)  | P7                | `cron` en el servidor que lea los logs y avise por un canal que se lea en el evento |
 | Activar el ruleset                         | P8                | Activarlo ya, con el repo público                                                   |
-| `candleSymbols` y cambio del día           | P4                | `candleSymbols` en 2.1; el cambio del día, después de V0.1                          |
-| Forma del historial                        | P4                | Órdenes paginadas; posiciones cerradas solo si se piden                             |
 | `minimatch` si el override rompe el lint   | P1                | Riesgo aceptado: es moderada y solo de desarrollo                                   |
 | Fecha del evento (congelamiento de 7 días) | P7                | [SIN VERIFICAR]: no está en el repo                                                 |
