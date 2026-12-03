@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  accountResponseSchema,
   accountSchema,
   apiErrorSchema,
   orderSchema,
@@ -408,6 +409,96 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
     });
     expect(again.json().status).toBe('filled');
     expect(await db.position.count({ where: { accountId: trader.accountId } })).toBe(2);
+  });
+
+  /** `GET /account` validado con `accountResponseSchema` (contrato v2). */
+  async function accountView(headers: Session) {
+    const response = await app.inject({ method: 'GET', url: '/account', headers });
+    expect(response.statusCode).toBe(200);
+    return accountResponseSchema.parse(response.json());
+  }
+
+  /** Invariante 4, al centavo: `equity − initialBalance = realizedPnl + unrealizedPnl`. */
+  function expectPnlInvariant(account: {
+    equity: number;
+    initialBalance: number;
+    realizedPnl: number;
+    unrealizedPnl: number;
+  }): void {
+    const cents = (value: number) => Math.round(value * 100);
+    expect(cents(account.equity) - cents(account.initialBalance)).toBe(
+      cents(account.realizedPnl) + cents(account.unrealizedPnl),
+    );
+  }
+
+  it('GET /account v2: accountResponseSchema e invariante de P&L al centavo', async () => {
+    const trader = await newTrader();
+    const fresh = await accountView(trader.headers);
+    expect(fresh.account).toMatchObject({ equity: 100000, realizedPnl: 0, unrealizedPnl: 0 });
+    expectPnlInvariant(fresh.account);
+
+    // Compra: 0,123 × 60.010,37 = 7.381,27551 → 7.381,28 (hacia arriba, D-01).
+    setBtc('60005.55', '60010.37');
+    await order(trader.headers, { symbol: 'BTCUSD', side: 'buy', type: 'market', quantity: 0.123 });
+    const bought = await accountView(trader.headers);
+    // Valor: 0,123 × 60.005,55 = 7.380,68265 → 7.380,68; no realizado −0,60.
+    expect(bought.account).toMatchObject({
+      balance: 92618.72,
+      equity: 99999.4,
+      realizedPnl: 0,
+      unrealizedPnl: -0.6,
+    });
+    expectPnlInvariant(bought.account);
+
+    // Venta parcial: 0,05 × 61.234,56 = 3.061,728 → 3.061,72 (hacia abajo). Costo liberado:
+    // 7.381,28 × 0,05 / 0,123 = 3.000,5203 → 3.000,52. Realizado 61,20.
+    setBtc('61234.56', '61240.00');
+    await order(trader.headers, { symbol: 'BTCUSD', side: 'sell', type: 'market', quantity: 0.05 });
+    const partial = await accountView(trader.headers);
+    // Quedan 0,073 con costo 4.380,76. Valor: 0,073 × 61.234,56 = 4.470,12288 → 4.470,12.
+    expect(partial.account).toMatchObject({
+      balance: 95680.44,
+      equity: 100150.56,
+      realizedPnl: 61.2,
+      unrealizedPnl: 89.36,
+    });
+    expect(partial.positions).toHaveLength(1);
+    expectPnlInvariant(partial.account);
+
+    // Cierre: 0,073 × 61.000,00 = 4.453,00; realizado de este fill 72,24. La posición cerrada
+    // sigue contando en `realizedPnl`.
+    setBtc('61000.00', '61005.00');
+    await order(trader.headers, {
+      symbol: 'BTCUSD',
+      side: 'sell',
+      type: 'market',
+      quantity: 0.073,
+    });
+    const closed = await accountView(trader.headers);
+    expect(closed.positions).toEqual([]);
+    expect(closed.account).toMatchObject({
+      balance: 100133.44,
+      equity: 100133.44,
+      realizedPnl: 133.44,
+      unrealizedPnl: 0,
+    });
+    expectPnlInvariant(closed.account);
+  });
+
+  it('GET /account v2: una posición sin tick se valora a su precio de entrada', async () => {
+    const trader = await newTrader();
+    ticks.set('LTCUSD', { bid: '79.90', ask: '80.00', ts: now });
+    await order(trader.headers, { symbol: 'LTCUSD', side: 'buy', type: 'market', quantity: 1 });
+    ticks.set('LTCUSD', null);
+
+    const view = await accountView(trader.headers);
+    expect(view.positions[0]).toMatchObject({
+      symbol: 'LTCUSD',
+      marketPrice: 80,
+      unrealizedPnl: 0,
+    });
+    expect(view.account).toMatchObject({ equity: 100000, unrealizedPnl: 0, realizedPnl: 0 });
+    expectPnlInvariant(view.account);
   });
 
   it('rechazos: no mueven dinero y quedan guardados con su motivo', async () => {
