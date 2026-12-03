@@ -106,7 +106,7 @@ describe('market-data', () => {
 
     it('llega el último tick publicado justo después del status', async () => {
       app = await buildApp();
-      app.publishTick({ ...btcTick, last: 94_000 });
+      app.publishTick({ ...btcTick, bid: 93_990, ask: 94_010, last: 94_000, ts: 59_000 });
       app.publishTick(btcTick);
       const client = await connect(app);
 
@@ -118,6 +118,25 @@ describe('market-data', () => {
         'tick',
       ]);
       expect(client.messages[2]).toEqual({ type: 'tick', data: btcTick });
+      client.close();
+    });
+
+    it('volver a suscribirse al mismo símbolo reenvía su status y su último tick', async () => {
+      app = await buildApp();
+      app.publishTick(btcTick);
+      const client = await connect(app);
+
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      await client.waitFor(6);
+      expect(client.messages.map((message) => message.type)).toEqual([
+        'subscribed',
+        'status',
+        'tick',
+        'subscribed',
+        'status',
+        'tick',
+      ]);
       client.close();
     });
 
