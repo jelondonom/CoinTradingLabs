@@ -90,6 +90,14 @@ validate`.
   `pnpm -r typecheck` sin romper ninguna app.
 - **Al fusionar:** la lista de qué adapta cada agente va al Gerente (Consecuencias de ADR-0005).
 
+## P4.1 — Aclaraciones del contrato 2.1
+
+- **Estado:** en PR (`fix/shared-contrato-2-1-aclaraciones`), aprobado por el Gerente el
+  2026-12-03.
+- **Cambios:** `candleSymbols` vacía tras un `unsubscribe` = sin velas hasta otro `subscribe` con
+  `candleInterval` (A11.1 de Datos); `me` igual a su fila de `rows` cuando está en el top
+  (observación de QA). Sin cambio de `CONTRACT_VERSION`.
+
 ## P5 — Producción local con Caddy, un solo origen e IP real
 
 - **Objetivo:** la plataforma completa corriendo con la compose de producción en local, detrás de

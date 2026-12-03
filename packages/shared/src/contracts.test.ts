@@ -552,6 +552,20 @@ describe('contrato 2.1', () => {
       expect(parse([row(1), row(2)], row(2, true))).toBe(false);
     });
 
+    it('me dentro del top es igual a su fila de rows', () => {
+      const parse = (me: unknown) =>
+        leaderboardResponseSchema.safeParse({
+          cutoff: 'live',
+          asOf: now,
+          rows: [row(1), row(2, true)],
+          me,
+        }).success;
+      expect(parse(row(2, true))).toBe(true);
+      expect(parse({ ...row(2, true), displayName: 'Otro nombre' })).toBe(false);
+      expect(parse({ ...row(2, true), returnPct: 9.9999 })).toBe(false);
+      expect(parse({ ...row(2, true), equity: 99_000 })).toBe(false);
+    });
+
     it('rechaza equity negativa', () => {
       expect(
         leaderboardResponseSchema.safeParse({
