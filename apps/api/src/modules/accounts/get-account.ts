@@ -18,23 +18,20 @@ export async function getAccountView(
   deps: Pick<TradingDeps, 'db' | 'ticks'>,
   accountId: string,
 ): Promise<AccountResponse> {
-  const snapshot = await deps.db.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SET TRANSACTION READ ONLY`;
-      const account = await tx.account.findUnique({
+  // Transacción por lotes y no interactiva: no ocupa una conexión entre consultas ni tiene el
+  // tiempo límite de las interactivas (P2028) cuando el pool está lleno.
+  const [, account, realized] = await deps.db.$transaction(
+    [
+      deps.db.$executeRaw`SET TRANSACTION READ ONLY`,
+      deps.db.account.findUnique({
         where: { id: accountId },
         include: { positions: { where: { closedAt: null }, orderBy: { openedAt: 'asc' } } },
-      });
+      }),
       // P&L realizado de todas las posiciones de la cuenta, abiertas y cerradas.
-      const realized = await tx.position.aggregate({
-        where: { accountId },
-        _sum: { realizedPnl: true },
-      });
-      return { account, realizedPnl: realized._sum.realizedPnl };
-    },
+      deps.db.position.aggregate({ where: { accountId }, _sum: { realizedPnl: true } }),
+    ],
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
-  const { account } = snapshot;
   if (!account) throw notFound('La cuenta no existe.');
 
   let equity: Decimal = dec(account.balance.toString());
@@ -61,7 +58,7 @@ export async function getAccountView(
       leverage: 1,
       createdAt: account.createdAt.getTime(),
       updatedAt: account.updatedAt.getTime(),
-      realizedPnl: toNumber(snapshot.realizedPnl ?? 0),
+      realizedPnl: toNumber(realized._sum.realizedPnl ?? 0),
       unrealizedPnl: toNumber(unrealizedPnl),
     },
     positions,
