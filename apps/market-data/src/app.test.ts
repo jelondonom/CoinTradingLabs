@@ -157,7 +157,12 @@ describe('market-data', () => {
     it('con el precio obsoleto llegan el status obsoleto y el último tick', async () => {
       app = await buildApp();
       app.publishTick(btcTick);
-      const staleStatus: SymbolStatus = { symbol: 'BTCUSD', stale: true, marketOpen: false, ts: 120_000 };
+      const staleStatus: SymbolStatus = {
+        symbol: 'BTCUSD',
+        stale: true,
+        marketOpen: false,
+        ts: 120_000,
+      };
       app.publishStatus(staleStatus);
       const client = await connect(app);
 
