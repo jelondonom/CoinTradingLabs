@@ -12,7 +12,7 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 | Paso | Qué                           | Casilla de la checklist          | Depende de                      | ¿Se puede ya? | Sesiones |
 | ---- | ----------------------------- | -------------------------------- | ------------------------------- | ------------- | -------- |
 | P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | 2026-12-12 (D-30)               | No            | 0,5      |
-| P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | Sí            | 0,1      |
+| P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | En PR         | 0,1      |
 | P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | En PR         | 0,5      |
 | P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | En PR         | 1        |
 | P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | En PR         | 1,5      |
@@ -52,6 +52,7 @@ validate`.
 - **Depende de:** nada.
 - **Entregable:** PR `docs` que copia el alcance de D-21.
 - **Verificación:** `pnpm lint` (Prettier) y lectura contra `docs/decisiones-gerente.md`.
+- **Estado:** en PR (`docs/agents-md-d21`), aprobado por el Gerente el 2026-12-04.
 
 ## P3 — Opciones de hosting (D-06)
 
@@ -129,7 +130,9 @@ validate`.
   - un solo contenedor `api`;
   - `NODE_ENV=production`, que decide el `Secure` de las cookies `coin_session` y `coin_device`;
   - `FEED=live` en producción;
-  - `API_ALLOWED_ORIGINS` con el origen público cuando la tarea 5 del Backend la agregue;
+  - `API_ALLOWED_ORIGINS=https://<dominio>`, obligatoria en producción: sin ella la API no
+    arranca (aviso del Gerente, 2026-12-04). Llega con la tarea 5 del Backend, en curso: todavía
+    no está en `main`. Va en la compose de producción y en el `.env` del servidor;
   - secretos solo en el servidor, nunca en el repo.
 - **Depende de:** nada para correrlo en local. Caddy usa `tls internal` para `https://localhost`.
 - **Tests de aceptación (en local):**
@@ -173,6 +176,9 @@ validate`.
   - caída del feed: `status` obsoleto en todos los símbolos o `market-data` degradado;
   - caída de la base: la salud de la API en `degraded`;
   - caída del servidor: servidor nuevo, restauración del respaldo y DNS;
+  - **la API no arranca:** lo primero que se revisa es `API_ALLOWED_ORIGINS` en el `.env` del
+    servidor (obligatoria en producción, llega con la tarea 5 del Backend). También se nombra en
+    despliegue y en servidor nuevo;
   - **alerta del 50 %:** la API escribe `warn` con el mensaje "login: la IP pasó del 50 % de su
     techo de fallos" y el campo `ip`, una vez por IP y por ventana
     (`apps/api/src/modules/routes.ts`). Hay que avisar por el canal que elija el Gerente;
