@@ -63,18 +63,20 @@ const SymbolRow = memo(function SymbolRow({ instrument }: { instrument: Instrume
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{symbol}</span>
           <span className="block truncate text-xs text-muted">{instrument.name}</span>
-        </span>
-        {/* Siempre existe para llevar `data-state`; sin aviso queda oculto y no ocupa espacio. */}
-        <span
-          data-testid={`symbol-status-${symbol}`}
-          data-state={state}
-          className={
-            notice
-              ? 'rounded-full border border-dashed border-muted px-2 py-0.5 text-xs text-muted'
-              : 'hidden'
-          }
-        >
-          {notice && `⚠ ${t(notice)}`}
+          {/* Siempre existe para llevar `data-state`; sin aviso queda oculto y no ocupa espacio.
+              Va en su propia línea: al lado del nombre, en la barra de escritorio (244 px) dejaba
+              el símbolo sin espacio. */}
+          <span
+            data-testid={`symbol-status-${symbol}`}
+            data-state={state}
+            className={
+              notice
+                ? 'mt-0.5 block w-fit max-w-full truncate rounded-full border border-dashed border-muted px-2 py-0.5 text-xs text-muted'
+                : 'hidden'
+            }
+          >
+            {notice && `⚠ ${t(notice)}`}
+          </span>
         </span>
         <span className={cx('text-right tabular-nums', notice && 'text-muted')}>
           <span
