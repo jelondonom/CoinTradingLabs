@@ -2,6 +2,7 @@ import {
   WS_MARKET_PATH,
   healthResponseSchema,
   marketServerMessageSchema,
+  type InstrumentSymbol,
   type MarketClientMessage,
   type MarketServerMessage,
   type SymbolStatus,
@@ -38,6 +39,14 @@ async function connect(target: MarketDataApp) {
       socket.send(JSON.stringify(message)),
     async waitFor(count: number) {
       while (messages.length < count) {
+        await new Promise<void>((resolve) => waiters.push(resolve));
+      }
+    },
+    /** Espera a que llegue todo lo enviado antes: el servidor responde los mensajes en orden. */
+    async sync() {
+      const from = messages.length;
+      socket.send(JSON.stringify({ type: 'ping' }));
+      while (!messages.slice(from).some((message) => message.type === 'pong')) {
         await new Promise<void>((resolve) => waiters.push(resolve));
       }
     },
@@ -190,6 +199,143 @@ describe('market-data', () => {
       expect(client.messages.slice(1)).toEqual([
         { type: 'status', data: staleStatus },
         { type: 'tick', data: btcTick },
+      ]);
+      client.close();
+    });
+  });
+
+  describe('candleSymbols en subscribe (contrato 2.1)', () => {
+    type Client = Awaited<ReturnType<typeof connect>>;
+
+    /** Publica un tick de cada símbolo y devuelve de cuáles llegaron ticks y de cuáles velas. */
+    async function publishAll(client: Client, symbols: InstrumentSymbol[]) {
+      await client.sync();
+      const from = client.messages.length;
+      for (const symbol of symbols) {
+        app?.publishTick({ symbol, bid: 99, ask: 101, last: 100, ts: 60_000 });
+      }
+      await client.sync();
+      const received = client.messages.slice(from);
+      const symbolsOf = (type: 'tick' | 'candle') =>
+        received.flatMap((message) => (message.type === type ? [message.data.symbol] : []));
+      return { ticks: symbolsOf('tick'), candles: symbolsOf('candle') };
+    }
+
+    it('con candleSymbols llegan velas solo de esos símbolos y ticks de todos', async () => {
+      app = await buildApp();
+      const client = await connect(app);
+
+      client.send({
+        type: 'subscribe',
+        symbols: ['BTCUSD', 'ETHUSD', 'AAPL'],
+        candleInterval: '1m',
+        candleSymbols: ['BTCUSD'],
+      });
+      const received = await publishAll(client, ['BTCUSD', 'ETHUSD', 'AAPL']);
+      expect(received).toEqual({ ticks: ['BTCUSD', 'ETHUSD', 'AAPL'], candles: ['BTCUSD'] });
+      client.close();
+    });
+
+    it('sin candleSymbols llegan velas de todos, también de un símbolo sumado después', async () => {
+      app = await buildApp();
+      const client = await connect(app);
+
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'], candleInterval: '1m' });
+      client.send({ type: 'subscribe', symbols: ['ETHUSD'] });
+      const received = await publishAll(client, ['BTCUSD', 'ETHUSD']);
+      expect(received.candles).toEqual(['BTCUSD', 'ETHUSD']);
+      client.close();
+    });
+
+    it('un subscribe sin candleInterval no cambia la lista de velas', async () => {
+      app = await buildApp();
+      const client = await connect(app);
+
+      client.send({
+        type: 'subscribe',
+        symbols: ['BTCUSD'],
+        candleInterval: '1m',
+        candleSymbols: ['BTCUSD'],
+      });
+      client.send({ type: 'subscribe', symbols: ['ETHUSD'] });
+      const received = await publishAll(client, ['BTCUSD', 'ETHUSD']);
+      expect(received).toEqual({ ticks: ['BTCUSD', 'ETHUSD'], candles: ['BTCUSD'] });
+      client.close();
+    });
+
+    it('otro subscribe con candleInterval y sin candleSymbols vuelve a todos', async () => {
+      app = await buildApp();
+      const client = await connect(app);
+
+      client.send({
+        type: 'subscribe',
+        symbols: ['BTCUSD', 'ETHUSD'],
+        candleInterval: '1m',
+        candleSymbols: ['BTCUSD'],
+      });
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'], candleInterval: '5m' });
+      const received = await publishAll(client, ['BTCUSD', 'ETHUSD']);
+      expect(received.candles).toEqual(['BTCUSD', 'ETHUSD']);
+      client.close();
+    });
+
+    it('unsubscribe quita el símbolo de candleSymbols y no vuelve sin candleInterval', async () => {
+      app = await buildApp();
+      const client = await connect(app);
+
+      client.send({
+        type: 'subscribe',
+        symbols: ['BTCUSD', 'ETHUSD'],
+        candleInterval: '1m',
+        candleSymbols: ['BTCUSD', 'ETHUSD'],
+      });
+      client.send({ type: 'unsubscribe', symbols: ['ETHUSD'] });
+      client.send({ type: 'subscribe', symbols: ['ETHUSD'] });
+      const received = await publishAll(client, ['BTCUSD', 'ETHUSD']);
+      expect(received).toEqual({ ticks: ['BTCUSD', 'ETHUSD'], candles: ['BTCUSD'] });
+      client.close();
+    });
+
+    it('si candleSymbols queda vacía no llegan velas hasta otro subscribe con candleInterval (A11.1)', async () => {
+      app = await buildApp();
+      const client = await connect(app);
+
+      client.send({
+        type: 'subscribe',
+        symbols: ['BTCUSD', 'ETHUSD'],
+        candleInterval: '1m',
+        candleSymbols: ['BTCUSD'],
+      });
+      client.send({ type: 'unsubscribe', symbols: ['BTCUSD'] });
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      expect(await publishAll(client, ['BTCUSD', 'ETHUSD'])).toEqual({
+        ticks: ['BTCUSD', 'ETHUSD'],
+        candles: [],
+      });
+
+      client.send({ type: 'subscribe', symbols: ['ETHUSD'], candleInterval: '1m' });
+      expect((await publishAll(client, ['BTCUSD', 'ETHUSD'])).candles).toEqual([
+        'BTCUSD',
+        'ETHUSD',
+      ]);
+      client.close();
+    });
+
+    it('rechaza candleSymbols sin candleInterval o con un símbolo fuera de symbols', async () => {
+      app = await buildApp();
+      const client = await connect(app);
+
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'], candleSymbols: ['BTCUSD'] });
+      client.send({
+        type: 'subscribe',
+        symbols: ['BTCUSD'],
+        candleInterval: '1m',
+        candleSymbols: ['ETHUSD'],
+      });
+      await client.waitFor(2);
+      expect(client.messages).toMatchObject([
+        { type: 'error', code: 'invalid_message' },
+        { type: 'error', code: 'invalid_message' },
       ]);
       client.close();
     });
