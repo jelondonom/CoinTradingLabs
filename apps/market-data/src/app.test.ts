@@ -4,6 +4,8 @@ import {
   marketServerMessageSchema,
   type MarketClientMessage,
   type MarketServerMessage,
+  type SymbolStatus,
+  type Tick,
 } from '@coin/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp, type MarketDataApp } from './app.js';
@@ -96,6 +98,101 @@ describe('market-data', () => {
     });
     expect(client.messages).toHaveLength(4);
     client.close();
+  });
+
+  describe('último tick al suscribirse (D-28)', () => {
+    const btcTick: Tick = { symbol: 'BTCUSD', bid: 94_990, ask: 95_010, last: 95_000, ts: 60_000 };
+    const ethTick: Tick = { symbol: 'ETHUSD', bid: 3499, ask: 3501, last: 3500, ts: 61_000 };
+
+    it('llega el último tick publicado justo después del status', async () => {
+      app = await buildApp();
+      app.publishTick({ ...btcTick, bid: 93_990, ask: 94_010, last: 94_000, ts: 59_000 });
+      app.publishTick(btcTick);
+      const client = await connect(app);
+
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      await client.waitFor(3);
+      expect(client.messages.map((message) => message.type)).toEqual([
+        'subscribed',
+        'status',
+        'tick',
+      ]);
+      expect(client.messages[2]).toEqual({ type: 'tick', data: btcTick });
+      client.close();
+    });
+
+    it('volver a suscribirse al mismo símbolo reenvía su status y su último tick', async () => {
+      app = await buildApp();
+      app.publishTick(btcTick);
+      const client = await connect(app);
+
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      await client.waitFor(6);
+      expect(client.messages.map((message) => message.type)).toEqual([
+        'subscribed',
+        'status',
+        'tick',
+        'subscribed',
+        'status',
+        'tick',
+      ]);
+      client.close();
+    });
+
+    it('un símbolo sin precio solo recibe su status', async () => {
+      app = await buildApp();
+      app.publishTick(btcTick);
+      const client = await connect(app);
+
+      client.send({ type: 'subscribe', symbols: ['AAPL'] });
+      client.send({ type: 'ping' });
+      await client.waitFor(3);
+      expect(client.messages.map((message) => message.type)).toEqual([
+        'subscribed',
+        'status',
+        'pong',
+      ]);
+      client.close();
+    });
+
+    it('con varios símbolos, cada tick va después de su status', async () => {
+      app = await buildApp();
+      app.publishTick(btcTick);
+      app.publishTick(ethTick);
+      const client = await connect(app);
+
+      client.send({ type: 'subscribe', symbols: ['BTCUSD', 'ETHUSD'] });
+      await client.waitFor(5);
+      expect(client.messages.slice(1)).toMatchObject([
+        { type: 'status', data: { symbol: 'BTCUSD' } },
+        { type: 'tick', data: btcTick },
+        { type: 'status', data: { symbol: 'ETHUSD' } },
+        { type: 'tick', data: ethTick },
+      ]);
+      client.close();
+    });
+
+    it('con el precio obsoleto llegan el status obsoleto y el último tick', async () => {
+      app = await buildApp();
+      app.publishTick(btcTick);
+      const staleStatus: SymbolStatus = {
+        symbol: 'BTCUSD',
+        stale: true,
+        marketOpen: false,
+        ts: 120_000,
+      };
+      app.publishStatus(staleStatus);
+      const client = await connect(app);
+
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      await client.waitFor(3);
+      expect(client.messages.slice(1)).toEqual([
+        { type: 'status', data: staleStatus },
+        { type: 'tick', data: btcTick },
+      ]);
+      client.close();
+    });
   });
 
   it('responde ping y rechaza mensajes fuera de contrato', async () => {
