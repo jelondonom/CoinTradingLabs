@@ -26,6 +26,17 @@ describe('session-store', () => {
     });
   });
 
+  it('authenticate(null) también abre la sesión, sin cuenta (P1)', () => {
+    useSessionStore.setState({ guest: true, notice: 'expired' });
+    useSessionStore.getState().authenticate(null);
+    expect(useSessionStore.getState()).toMatchObject({
+      status: 'authenticated',
+      accountId: null,
+      guest: false,
+      notice: null,
+    });
+  });
+
   it('expire con la sesión abierta deja el aviso "tu sesión terminó"', () => {
     useSessionStore.getState().authenticate(ACCOUNT_ID);
     useSessionStore.getState().expire();

@@ -18,7 +18,8 @@ type SessionState = {
   guest: boolean;
   /** Aviso para la pantalla de ingreso. */
   notice: 'expired' | null;
-  authenticate: (accountId: string) => void;
+  /** `null` si el servidor confirmó la sesión con un cuerpo fuera de contrato (P1). */
+  authenticate: (accountId: string | null) => void;
   setAnonymous: () => void;
   setUnknown: () => void;
   /** Un 401 con sesión (B4). Solo hay aviso si la sesión estaba abierta. */
