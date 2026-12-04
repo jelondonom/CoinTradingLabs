@@ -13,7 +13,7 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 | ---- | ----------------------------- | -------------------------------- | ------------------------------- | ------------- | -------- |
 | P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | 2026-12-12 (D-30)               | No            | 0,5      |
 | P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | Sí            | 0,1      |
-| P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | Sí            | 0,5      |
+| P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | En PR         | 0,5      |
 | P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | En PR         | 1        |
 | P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | Sí            | 1,5      |
 | P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | No            | 1        |
@@ -66,6 +66,10 @@ validate`.
   (`BINANCE_SPOT_WS_URL`, `BINANCE_FUTURES_WS_URL`).
 - **Entregable:** el documento con una recomendación.
 - **Verificación:** cada precio con su fuente oficial. Sin fuente se escribe [SIN VERIFICAR].
+- **Estado:** en PR (`docs/hosting-opciones`), plan aprobado el 2026-12-03 con dos agregados del
+  Gerente: un tamaño de 2 vCPU / 4 GB por proveedor y el nivel gratuito de Oracle en Bogotá.
+  Recomendación: Oracle Cloud Bogotá (Ampere A1); alternativa: Vultr Ciudad de México. La prueba
+  de salida a Binance es el primer paso de P9.
 
 ## P4 — Contrato 2.1
 
@@ -194,6 +198,9 @@ validate`.
   - el servidor creado por el Gerente, con acceso SSH que configura él;
   - un subdominio que apunte al servidor;
   - P5 y P6.
+- **Primer paso, antes del plan mensual** (Gerente, 2026-12-03): en una máquina por horas de la
+  región elegida, la prueba de salida a Binance de `docs/hosting-opciones.md`. Si falla, se cambia
+  de región antes de pagar nada más.
 - **Pasos:** Docker en el servidor; carpetas `/srv/coin/{env,backups,private}`; secretos solo
   ahí; `deploy.sh`; respaldo y restauración probados en un servidor limpio (`docs/qa/plan.md`
   §4.6).

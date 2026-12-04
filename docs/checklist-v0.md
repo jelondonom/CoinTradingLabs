@@ -40,7 +40,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] `.gitignore` incluye `.claude/` — `8578dbc`.
 - [ ] Caddy con HTTPS y un solo origen (`/api`, `/ws/*`, velas).
 - [ ] Scripts de despliegue, rollback, respaldo y restauración, listos para un VPS con Docker.
-- [ ] Opciones de hosting entregadas al Gerente (D-06).
+- [x] Opciones de hosting entregadas al Gerente (D-06) — `docs/hosting-opciones.md`: Oracle Bogotá, Vultr Ciudad de México y Hetzner, con precios oficiales del 2026-12-03 y recomendación.
 - [ ] Staging desplegado (después de D-06).
 - [ ] `docs/runbook.md` en borrador.
 
