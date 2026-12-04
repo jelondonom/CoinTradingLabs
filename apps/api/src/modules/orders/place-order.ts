@@ -3,7 +3,9 @@ import { isUniqueViolation, type Tx } from '../../db/prisma.js';
 import { dec, executeMarketOrder, type EngineTick } from '../../engine/index.js';
 import { notFound, validationError } from '../../errors/app-error.js';
 import type { Order as OrderRow } from '../../generated/prisma/client.js';
+import { getAccountView } from '../accounts/get-account.js';
 import type { TradingDeps } from '../deps.js';
+import { toOrderDto } from '../dto.js';
 
 export type PlaceOrderResult = {
   order: OrderRow;
@@ -11,7 +13,10 @@ export type PlaceOrderResult = {
   replayed: boolean;
 };
 
-type OrderDeps = Pick<TradingDeps, 'db' | 'ticks' | 'queue' | 'now'>;
+type OrderDeps = Pick<TradingDeps, 'db' | 'ticks' | 'queue' | 'now' | 'events'>;
+
+/** Lo único que se usa del logger de Fastify (`request.log`). */
+export type OrderEventsLogger = { error(details: object, message: string): void };
 
 /** Texto exacto de un decimal para guardarlo en una columna NUMERIC. */
 function text(value: { toFixed(): string }): string {
@@ -29,6 +34,7 @@ export function placeOrder(
   deps: OrderDeps,
   accountId: string,
   request: PlaceOrderRequest,
+  log?: OrderEventsLogger,
 ): Promise<PlaceOrderResult> {
   return deps.queue.run(accountId, async () => {
     const clientOrderId = request.clientOrderId ?? null;
@@ -46,11 +52,11 @@ export function placeOrder(
     const tick = await deps.ticks.getLastTick(request.symbol);
     const now = deps.now();
 
+    let order: OrderRow;
     try {
-      const order = await deps.db.$transaction((tx) =>
+      order = await deps.db.$transaction((tx) =>
         executeInTransaction(tx, { accountId, request, tick, now }),
       );
-      return { order, replayed: false };
     } catch (error) {
       // Otro proceso guardó la misma orden entre la consulta y la escritura.
       if (isUniqueViolation(error)) {
@@ -59,7 +65,56 @@ export function placeOrder(
       }
       throw error;
     }
+    // Después del commit y todavía dentro de la cola de la cuenta: los eventos de dos órdenes
+    // seguidas nunca se mezclan. Una repetición por `clientOrderId` no publica nada.
+    await publishOrderEvents(deps, accountId, order, log);
+    return { order, replayed: false };
   });
+}
+
+/**
+ * Eventos del WS de cuenta tras una orden nueva (contrato `ws-account`):
+ * - ejecutada: `order.filled`, luego `position.update` o `position.closed`, y `account.update`;
+ * - rechazada: solo `order.rejected`, porque no cambia ni saldo ni posiciones (B2).
+ *
+ * Si algo falla aquí, la orden ya está guardada: el error queda en el log y la orden no falla. El
+ * cliente se pone al día con el próximo `account.snapshot`.
+ */
+async function publishOrderEvents(
+  deps: OrderDeps,
+  accountId: string,
+  order: OrderRow,
+  log: OrderEventsLogger | undefined,
+): Promise<void> {
+  const { events } = deps;
+  if (!events) return;
+  try {
+    const data = toOrderDto(order);
+    if (order.status !== 'filled') {
+      events.publish(accountId, [{ type: 'order.rejected', data }]);
+      return;
+    }
+    const [view, fill] = await Promise.all([
+      getAccountView(deps, accountId),
+      deps.db.fill.findUniqueOrThrow({
+        where: { orderId: order.id },
+        select: { positionId: true },
+      }),
+    ]);
+    const position = view.positions.find((item) => item.id === fill.positionId);
+    events.publish(accountId, [
+      { type: 'order.filled', data },
+      position
+        ? { type: 'position.update', data: position }
+        : { type: 'position.closed', positionId: fill.positionId },
+      { type: 'account.update', data: view.account },
+    ]);
+  } catch (error) {
+    log?.error(
+      { err: error, orderId: order.id },
+      'no se pudieron publicar los eventos de la orden',
+    );
+  }
 }
 
 async function executeInTransaction(
