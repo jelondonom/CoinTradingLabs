@@ -1,14 +1,14 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-01 · `main` revisado en `b1abd56` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-03 · `main` revisado en `5ae0594` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
 
-- `docs/decisiones-gerente.md` (D-01 a D-22);
+- `docs/decisiones-gerente.md` (D-01 a D-32);
 - `docs/checklist-v0.md`;
 - `docs/qa/data-testid.md`;
-- ADR-0004 (contrato v2);
+- ADR-0004 (contrato v2) y ADR-0005 (contrato 2.1);
 - las respuestas de los agentes (tabla al final).
 
 Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
@@ -47,6 +47,7 @@ Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 | F2  | Cliente de API tipado (`apps/web/src/lib/api/`)                           | #31 | `de42884` | —                                           |
 | F3  | Mensajes de error en español; `formatMoney` con `USD`                     | #33 | `1b76839` | — (la base de la casilla de errores)        |
 | F4  | `/ingreso`, sesión en el cliente, Salir, ticket sin sesión                | #37 | `4923f3e` | Errores del servidor en español claro       |
+| P1  | `checkSession`: cualquier 2xx de `GET /account` es sesión                 | —   | —         | Pantalla de ingreso por código (D-04)       |
 
 Detalle técnico de lo hecho:
 
@@ -69,7 +70,17 @@ Detalle técnico de lo hecho:
 
 Una sesión es una tarea de plan a PR.
 
-### P1. Arreglo de `checkSession` y verificación de la cookie (D-04) — se puede hacer ya
+### P1. Arreglo de `checkSession` y verificación de la cookie (D-04) — hecho (2026-12-03)
+
+- **Resultado:** un `invalid_response` con status 2xx abre la sesión con `authenticate(null)` y corta
+  los reintentos; `accountId` llega validado con P3. Verificado contra la API real en 360×740 y
+  1280×800: login 200 con `coin_session` `HttpOnly; SameSite=Strict; Path=/` (sin `Secure` en
+  localhost) e invisible para `document.cookie`; al recargar `GET /api/account` responde 200 y la
+  sesión sigue; Salir responde 204, vuelve a `/ingreso` y al recargar `GET /api/account` da 401.
+- **Riesgo aceptado:** el 2xx no se valida (decisión del Gerente). Un portal cautivo no puede
+  responder 200 en el origen con HTTPS (queda `network`), y `/api` nunca devuelve `index.html` (A2).
+
+Plan original:
 
 - **Objetivo:** que, después de un ingreso real, al recargar la página la sesión siga. El login por
   cookie del Backend ya está en `main` (PR #40, `b1abd56`). Hoy `GET /account` responde una
@@ -158,6 +169,10 @@ Una sesión es una tarea de plan a PR.
     (Q10).
   - Historial desde `GET /market/candles`, con respaldo en vivo si no responde.
   - Las seis temporalidades habilitadas (G3 revisada).
+  - Sin conexión, `stale` si el último tick supera `staleAfterMs(symbol)` (D-29).
+  - `candleSymbols` (contrato 2.1) solo cuando el Gerente confirme A11 y exista
+    `GET /market/candles`; hasta entonces no se envía y las velas se guardan por `candle.symbol`
+    (A14).
 - **Depende de:**
   - Datos de Mercado: `GET /candles` (`candlesQuerySchema` y `candlesResponseSchema`; hoy no existe)
     y el historial de Binance de su tarea 4.
@@ -178,8 +193,14 @@ Una sesión es una tarea de plan a PR.
 ### P8. Ranking — al final (G1)
 
 - **Depende de:**
-  - Arquitecto: `packages/shared/src/leaderboard.ts` (A1). Hoy no existe.
+  - Arquitecto: `packages/shared/src/leaderboard.ts` (A1). Ya está en `main` (PR #46, ADR-0005).
   - Backend: el endpoint del ranking (su tarea 9).
+- Pestaña "Ranking" en el panel inferior de escritorio (D-29). Pantalla nueva: boceto antes.
+- `leaderboardResponseSchema` (A12): `me` para `ranking-me`, `isMe` para `data-me="true"`,
+  `returnPct` ya en porcentaje (sin ×100). Un 404 en `two_day` o `thirty_day` es "todavía no hay
+  ranking de ese corte", no un error.
+- `live` cada 30 s, solo con la vista abierta y la pestaña visible (propuesta; no gasta límites de
+  D-13 según el Arquitecto). La decide el Gerente con el Backend.
 - Sin datos simulados (G1).
 - `ranking-row-<puesto>`, con `data-me="true"` en la fila del usuario, y `ranking-me` como fila
   aparte (Q7).
@@ -191,27 +212,27 @@ Una sesión es una tarea de plan a PR.
 
 ## Decisiones pendientes del Gerente
 
-| ID  | Tema                                    | Recomendación                                                                                      | Afecta |
-| --- | --------------------------------------- | -------------------------------------------------------------------------------------------------- | ------ |
-| G5  | Ranking y cuenta en escritorio          | Hoy solo existen en la barra de celular. Recomiendo una pestaña "Ranking" en el panel inferior     | P8     |
-| G6  | Valores nuevos de `ticket-status` en F6 | Aprobar `ready`, `below-minimum` y `sending`, y que el Gerente avise a QA                          | P4     |
-| G7  | `symbol-status` sin conexión (Q10)      | `stale` cuando el último tick tenga más de `staleAfterMs(symbol)` (de `shared`) y no haya conexión | P6     |
+Ninguna. G5, G6 y G7 quedaron respondidas por D-29 (tabla de abajo). El siguiente mensaje libre es
+el G8.
 
 ## Decisiones y respuestas registradas
 
-| ID       | De         | Respuesta                                                                                                                   | Aplica en |
-| -------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- | --------- |
-| G1       | Gerente    | El ranking es la última tarea de V0.1, sin datos simulados                                                                  | P8        |
-| G2       | Gerente    | D-15 cerrado sin cambiar `vite`, con la salida de `pnpm audit` en el PR                                                     | F1        |
-| G3       | Gerente    | Revisada: las seis temporalidades quedan habilitadas                                                                        | P6        |
-| G4       | Gerente    | Carpeta `ctl-frontend-<tarea>`, que se borra tras la fusión                                                                 | Todas     |
-| A1       | Arquitecto | El contrato del ranking irá en `leaderboard.ts`, sin subir `CONTRACT_VERSION`                                               | P8        |
-| A2       | Arquitecto | Caddy y Vite devuelven `index.html` fuera de `/api`, `/market` y `/ws`                                                      | F4        |
-| A3       | Arquitecto | Para un contrato 2.1: `candleSymbols`, cambio del día y ranking                                                             | —         |
-| M1–M3    | Datos      | `GET /candles` por hacer; `status` siempre por símbolo; "no disponible" desde `tradable`                                    | P6        |
-| B1–B4    | Backend    | Orden de entregas; `API_ALLOWED_ORIGINS`; `Retry-After` en segundos; sesión vencida = 401 y 4401                            | P1–P5     |
-| Q1–Q10   | QA         | Lista de `data-testid` y reglas en `docs/qa/data-testid.md`                                                                 | Todas     |
-| Q11/D-22 | Gerente    | `data-error-code` `http` e `invalid_response`                                                                               | F3, P4    |
-| F3       | Gerente    | Montos con la moneda escrita, `10,00 USD`                                                                                   | Todas     |
-| F4       | Gerente    | Mirar sí, operar no; sin red no es "sin sesión"; invitado en `sessionStorage`; `no-session`, `login-guest` y `ticket-login` | F4        |
-| 11-27    | Gerente    | Orden: P1 y P2 ya; P3 con la tarea 6; P4 a P6 según llegue cada pieza; ranking al final                                     | P1–P8     |
+| ID       | De         | Respuesta                                                                                                                   | Aplica en  |
+| -------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| G1       | Gerente    | El ranking es la última tarea de V0.1, sin datos simulados                                                                  | P8         |
+| G2       | Gerente    | D-15 cerrado sin cambiar `vite`, con la salida de `pnpm audit` en el PR                                                     | F1         |
+| G3       | Gerente    | Revisada: las seis temporalidades quedan habilitadas                                                                        | P6         |
+| G4       | Gerente    | Carpeta `ctl-frontend-<tarea>`, que se borra tras la fusión                                                                 | Todas      |
+| A1       | Arquitecto | El contrato del ranking irá en `leaderboard.ts`, sin subir `CONTRACT_VERSION`                                               | P8         |
+| A2       | Arquitecto | Caddy y Vite devuelven `index.html` fuera de `/api`, `/market` y `/ws`                                                      | F4         |
+| A3       | Arquitecto | Para un contrato 2.1: `candleSymbols`, cambio del día y ranking                                                             | —          |
+| M1–M3    | Datos      | `GET /candles` por hacer; `status` siempre por símbolo; "no disponible" desde `tradable`                                    | P6         |
+| B1–B4    | Backend    | Orden de entregas; `API_ALLOWED_ORIGINS`; `Retry-After` en segundos; sesión vencida = 401 y 4401                            | P1–P5      |
+| Q1–Q10   | QA         | Lista de `data-testid` y reglas en `docs/qa/data-testid.md`                                                                 | Todas      |
+| Q11/D-22 | Gerente    | `data-error-code` `http` e `invalid_response`                                                                               | F3, P4     |
+| F3       | Gerente    | Montos con la moneda escrita, `10,00 USD`                                                                                   | Todas      |
+| F4       | Gerente    | Mirar sí, operar no; sin red no es "sin sesión"; invitado en `sessionStorage`; `no-session`, `login-guest` y `ticket-login` | F4         |
+| 11-27    | Gerente    | Orden: P1 y P2 ya; P3 con la tarea 6; P4 a P6 según llegue cada pieza; ranking al final                                     | P1–P8      |
+| G5–G7    | Gerente    | D-29: pestaña "Ranking" en escritorio; `ticket-status` `ready`, `below-minimum` y `sending`; sin conexión, `stale`          | P4, P6, P8 |
+| A12–A14  | Arquitecto | Contrato 2.1: ranking (`me`, `isMe`, `returnPct` en %), historial con `nextCursor` opaco, `candleSymbols` después de A11    | P5, P6, P8 |
+| 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)      | P1         |
