@@ -128,6 +128,9 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - `DO UPDATE` solo de `open/high/low/close/volume`.
   - `open_time` como `Date`. Al leer, `NUMERIC` llega como texto: convertir a `number`.
   - Una vela rechazada por una regla CHECK se registra con la vela; el servicio no se cae.
+  - Mientras el `INSERT` no termina, la vela recién cerrada no está ni en el almacén ni como vela
+    en curso: un `GET /candles` en esa ventana no la ve. Cerrar ese hueco (por ejemplo, el
+    agregador la guarda hasta que se confirme). Hallazgo del `/code-review` del paso 1.
   - `SELECT symbol, tradable FROM instruments` cada 30 s. Si falla, se conserva la última lista y
     se registra al caer y al volver.
   - `symbolStatus()` recibe `enabled`; un cambio de `tradable` publica un `status` nuevo al

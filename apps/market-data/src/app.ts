@@ -152,9 +152,10 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
       );
     }
     if (closedCandles.length > 0) {
-      // Si el almacén falla, se registra y el servicio sigue repartiendo precios.
-      candleStore
-        .addClosed(closedCandles)
+      // Si el almacén falla (también si lanza sin devolver la promesa), se registra y el servicio
+      // sigue repartiendo precios.
+      Promise.resolve()
+        .then(() => candleStore.addClosed(closedCandles))
         .catch((error: unknown) =>
           server.log.error({ err: error, candles: closedCandles }, 'no se pudieron guardar velas'),
         );

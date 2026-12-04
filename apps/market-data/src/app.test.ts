@@ -86,11 +86,16 @@ describe('market-data', () => {
       ]);
     });
 
-    it('si el almacén falla, el tick igual llega a los clientes', async () => {
-      const failingStore: CandleStore = {
-        addClosed: () => Promise.reject(new Error('almacén caído')),
-        query: () => Promise.resolve([]),
-      };
+    it.each([
+      ['rechaza la promesa', () => Promise.reject(new Error('almacén caído'))],
+      [
+        'lanza sin devolver la promesa',
+        () => {
+          throw new Error('almacén caído');
+        },
+      ],
+    ])('si el almacén %s, el tick igual llega a los clientes', async (_, addClosed) => {
+      const failingStore: CandleStore = { addClosed, query: () => Promise.resolve([]) };
       app = await buildApp({ candleStore: failingStore });
       const client = await connect(app);
       client.send({ type: 'subscribe', symbols: ['BTCUSD'] });

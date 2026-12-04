@@ -16,7 +16,10 @@ export type CandleQuery = {
  * almacén de Postgres (paso 4 del plan) lo es.
  */
 export interface CandleStore {
-  /** Guarda velas terminadas. Una vela con el mismo símbolo, intervalo y `openTime` reemplaza a la anterior. */
+  /**
+   * Guarda velas terminadas. Una vela con el mismo símbolo, intervalo y `openTime` reemplaza a la
+   * anterior.
+   */
   addClosed(candles: readonly Candle[]): Promise<void>;
   /** Velas del rango en orden ascendente por `openTime`, sin repetir. */
   query(query: CandleQuery): Promise<Candle[]>;
