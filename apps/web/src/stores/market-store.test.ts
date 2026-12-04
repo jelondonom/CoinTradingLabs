@@ -8,7 +8,7 @@ function tick(last: number, symbol: Tick['symbol'] = 'BTCUSD'): Tick {
 
 describe('market-store', () => {
   beforeEach(() => {
-    useMarketStore.setState({ ticks: {}, directions: {}, stale: {}, connection: 'connecting' });
+    useMarketStore.setState(useMarketStore.getInitialState(), true);
   });
 
   it('guarda el último tick de cada símbolo', () => {
@@ -31,10 +31,34 @@ describe('market-store', () => {
   });
 
   it('marca y desmarca un símbolo sin datos recientes', () => {
-    const { setStale } = useMarketStore.getState();
-    setStale('NVDA', true);
+    const { setStatus } = useMarketStore.getState();
+    setStatus({ symbol: 'NVDA', stale: true, marketOpen: false });
     expect(useMarketStore.getState().stale.NVDA).toBe(true);
-    setStale('NVDA', false);
+    setStatus({ symbol: 'NVDA', stale: false, marketOpen: true });
     expect(useMarketStore.getState().stale.NVDA).toBe(false);
+  });
+
+  it('guarda marketOpen de cada status (D-05)', () => {
+    const { setStatus } = useMarketStore.getState();
+    expect(useMarketStore.getState().marketOpen.AAPL).toBeUndefined();
+    setStatus({ symbol: 'AAPL', stale: false, marketOpen: false });
+    expect(useMarketStore.getState().marketOpen.AAPL).toBe(false);
+    setStatus({ symbol: 'AAPL', stale: false, marketOpen: true });
+    expect(useMarketStore.getState().marketOpen.AAPL).toBe(true);
+  });
+
+  it('guarda la hora de llegada de cada tick con el reloj del cliente, no el ts del servidor', () => {
+    const { applyTicks } = useMarketStore.getState();
+    applyTicks([tick(100)], 5_000);
+    applyTicks([tick(50, 'AAPL')], 7_000);
+    const { receivedAt } = useMarketStore.getState();
+    expect(receivedAt.BTCUSD).toBe(5_000);
+    expect(receivedAt.AAPL).toBe(7_000);
+  });
+
+  it('el reloj solo cambia cuando se le pide', () => {
+    expect(useMarketStore.getState().clock).toBe(0);
+    useMarketStore.getState().setClock(42);
+    expect(useMarketStore.getState().clock).toBe(42);
   });
 });

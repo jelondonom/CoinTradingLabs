@@ -1,14 +1,14 @@
 import { INSTRUMENTS, type AssetClass, type Instrument } from '@coin/shared';
 import { memo, useMemo, useState } from 'react';
 import { PriceMove } from '../../components/price-move.js';
-import { t } from '../../i18n/index.js';
+import { t, type MessageKey } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
 import { dataValue } from '../../lib/data-value.js';
 import { formatPrice } from '../../lib/format.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
 import { filterInstruments, type AssetFilter } from './filter-instruments.js';
-import { symbolState } from './symbol-state.js';
+import { symbolState, type SymbolState } from './symbol-state.js';
 
 const FILTERS: readonly AssetFilter[] = ['all', 'crypto', 'stock', 'commodity', 'forex'];
 
@@ -20,14 +20,33 @@ const FILTER_LABEL: Record<AssetFilter, string> = {
   forex: t('symbols.forex'),
 } satisfies Record<AssetClass | 'all', string>;
 
+/** Aviso visible de cada estado; `live` y `no-price` no llevan aviso. */
+const STATE_NOTICE: Record<SymbolState, MessageKey | null> = {
+  live: null,
+  'no-price': null,
+  stale: 'symbols.stale',
+  unavailable: 'symbols.unavailable',
+};
+
 const SymbolRow = memo(function SymbolRow({ instrument }: { instrument: Instrument }) {
   const { symbol } = instrument;
   const last = useMarketStore((state) => state.ticks[symbol]?.last);
   const direction = useMarketStore((state) => state.directions[symbol] ?? 0);
-  const stale = useMarketStore((state) => state.stale[symbol] === true);
-  const active = useUiStore((state) => state.symbol === symbol);
-  const selectSymbol = useUiStore((state) => state.selectSymbol);
-  const state = symbolState({ hasTick: last !== undefined, stale });
+  // Un solo valor: la fila se vuelve a dibujar solo cuando cambia su estado, no con cada segundo
+  // del reloj sin conexión.
+  const state = useMarketStore((market) =>
+    symbolState({
+      symbol,
+      hasTick: market.ticks[symbol] !== undefined,
+      stale: market.stale[symbol] === true,
+      marketOpen: market.marketOpen[symbol] !== false,
+      connected: market.connection === 'live',
+      msSinceTick: market.clock - (market.receivedAt[symbol] ?? market.clock),
+    }),
+  );
+  const active = useUiStore((ui) => ui.symbol === symbol);
+  const selectSymbol = useUiStore((ui) => ui.selectSymbol);
+  const notice = STATE_NOTICE[state];
 
   return (
     <li>
@@ -50,14 +69,14 @@ const SymbolRow = memo(function SymbolRow({ instrument }: { instrument: Instrume
           data-testid={`symbol-status-${symbol}`}
           data-state={state}
           className={
-            stale
+            notice
               ? 'rounded-full border border-dashed border-muted px-2 py-0.5 text-xs text-muted'
               : 'hidden'
           }
         >
-          {stale && `⚠ ${t('symbols.stale')}`}
+          {notice && `⚠ ${t(notice)}`}
         </span>
-        <span className={cx('text-right tabular-nums', stale && 'text-muted')}>
+        <span className={cx('text-right tabular-nums', notice && 'text-muted')}>
           <span
             data-testid={`symbol-price-${symbol}`}
             data-value={dataValue(last)}
