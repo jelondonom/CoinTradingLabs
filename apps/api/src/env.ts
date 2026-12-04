@@ -7,6 +7,26 @@ const DEV_REDIS_URL = 'redis://localhost:6379';
 const DEV_AUTH_TOKEN_SECRET = 'solo-desarrollo-local-no-usar-en-produccion';
 /** Una entrada de `API_TRUST_PROXY`: la IP o la subred del proxy (Caddy). */
 const trustedProxyEntry = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
+/** Origen del frontend en desarrollo: Vite en el puerto 5173 hace de proxy del WS de cuenta. */
+export const DEV_ALLOWED_ORIGINS = ['http://localhost:5173'];
+
+/** `true` si el texto es un origen exacto (`https://dominio[:puerto]`), sin ruta ni barra final. */
+function isOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
+  } catch {
+    return false;
+  }
+}
+
+/** Lista separada por coma, sin espacios ni entradas vacías. */
+function splitList(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -31,6 +51,13 @@ const envSchema = z.object({
         value.split(',').every((entry) => trustedProxyEntry.safeParse(entry.trim()).success),
       'API_TRUST_PROXY debe ser una lista de IP o CIDR separadas por coma.',
     ),
+  API_ALLOWED_ORIGINS: z
+    .string()
+    .optional()
+    .refine(
+      (value) => splitList(value).every(isOrigin),
+      'API_ALLOWED_ORIGINS debe ser una lista de orígenes (https://dominio) separados por coma.',
+    ),
   RATE_LIMIT_LOGIN_FAILURES_PER_15_MIN: z.coerce.number().int().positive().default(2000),
   RATE_LIMIT_LOGIN_FAILURES_PER_DEVICE_PER_15_MIN: z.coerce.number().int().positive().default(10),
   RATE_LIMIT_ORDERS_PER_MINUTE: z.coerce.number().int().positive().default(30),
@@ -49,6 +76,8 @@ export type Env = {
   authTokenTtlMs: number;
   /** IP o CIDR del proxy en el que se confía, o `false` si no hay proxy. */
   trustProxy: string | false;
+  /** Orígenes que pueden abrir el WS de cuenta (cabecera `Origin`). */
+  allowedOrigins: string[];
   /** Límites de peticiones en login y órdenes (D-13). */
   rateLimits: RateLimitConfig;
 };
@@ -68,6 +97,10 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (env.NODE_ENV === 'production' && !env.AUTH_TOKEN_SECRET) {
     throw new Error('En producción AUTH_TOKEN_SECRET es obligatoria.');
   }
+  const allowedOrigins = splitList(env.API_ALLOWED_ORIGINS);
+  if (env.NODE_ENV === 'production' && allowedOrigins.length === 0) {
+    throw new Error('En producción API_ALLOWED_ORIGINS es obligatoria (https://<dominio>).');
+  }
 
   return {
     nodeEnv: env.NODE_ENV,
@@ -83,6 +116,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
           .map((entry) => entry.trim())
           .join(',')
       : false,
+    allowedOrigins: allowedOrigins.length > 0 ? allowedOrigins : DEV_ALLOWED_ORIGINS,
     rateLimits: {
       loginFailuresPer15Min: env.RATE_LIMIT_LOGIN_FAILURES_PER_15_MIN,
       loginFailuresPerDevicePer15Min: env.RATE_LIMIT_LOGIN_FAILURES_PER_DEVICE_PER_15_MIN,
