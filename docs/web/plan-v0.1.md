@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-03 · `main` revisado en `5ae0594` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-04 · `main` revisado en `72adb17` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -47,7 +47,7 @@ Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 | F2  | Cliente de API tipado (`apps/web/src/lib/api/`)                           | #31 | `de42884` | —                                           |
 | F3  | Mensajes de error en español; `formatMoney` con `USD`                     | #33 | `1b76839` | — (la base de la casilla de errores)        |
 | F4  | `/ingreso`, sesión en el cliente, Salir, ticket sin sesión                | #37 | `4923f3e` | Errores del servidor en español claro       |
-| P1  | `checkSession`: cualquier 2xx de `GET /account` es sesión                 | —   | —         | Pantalla de ingreso por código (D-04)       |
+| P1  | `checkSession`: cualquier 2xx de `GET /account` es sesión                 | #51 | `72adb17` | Pantalla de ingreso por código (D-04)       |
 
 Detalle técnico de lo hecho:
 
@@ -102,7 +102,16 @@ Plan original:
 
 - **Estimado:** 0,5 sesión.
 
-### P2. F9: dividir el bundle — se puede hacer ya
+### P2. F9: dividir el bundle — hecho (2026-12-04)
+
+- **Resultado:** `build.rolldownOptions.output.codeSplitting.groups` con `chart`
+  (`lightweight-charts` y `fancy-canvas`) y `react` (`react`, `react-dom` y `scheduler`). Antes, un
+  chunk de 524,88 kB; después, `index` 134,68 kB, `chart` 170,28 kB, `react` 218,74 kB y
+  `rolldown-runtime` 0,59 kB, sin el aviso de Vite. El total en gzip no cambia (164,24 kB): se gana
+  caché entre despliegues si Caddy sirve `/assets/*` con caché larga. Verificado con `vite preview`
+  y market-data real en 360×740 y 1280×800.
+
+Plan original:
 
 - **Objetivo:** ningún chunk mayor a 500 kB. Hoy hay uno solo de 523,42 kB.
 - **Archivos:** `apps/web/vite.config.ts` y, si conviene, `React.lazy` para `LoginScreen` o para la
@@ -188,6 +197,8 @@ Plan original:
   1280×800.
 - Si el E2E corre contra `vite preview` (puerto 4173), `API_ALLOWED_ORIGINS` debe incluir ese
   origen (B2).
+- Medir con la red lenta del navegador (4G) cuánto tardan en verse la lista y el ticket. Si pasa de
+  3 s, proponer `React.lazy` para la gráfica con esa medición como evidencia (Gerente, 2026-12-04).
 - **Estimado:** 1 sesión.
 
 ### P8. Ranking — al final (G1)
@@ -235,4 +246,6 @@ el G8.
 | 11-27    | Gerente    | Orden: P1 y P2 ya; P3 con la tarea 6; P4 a P6 según llegue cada pieza; ranking al final                                     | P1–P8      |
 | G5–G7    | Gerente    | D-29: pestaña "Ranking" en escritorio; `ticket-status` `ready`, `below-minimum` y `sending`; sin conexión, `stale`          | P4, P6, P8 |
 | A12–A14  | Arquitecto | Contrato 2.1: ranking (`me`, `isMe`, `returnPct` en %), historial con `nextCursor` opaco, `candleSymbols` después de A11    | P5, P6, P8 |
+| G8       | Gerente    | P2 ahora; P3 cuando la tarea 5 esté en `main` (el Gerente avisa con el número de PR)                                        | P2, P3     |
+| 12-04    | Gerente    | P2 aprobado: solo dividir; `React.lazy` para la gráfica solo si P7 mide más de 3 s en 4G                                    | P2, P7     |
 | 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)      | P1         |
