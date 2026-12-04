@@ -23,4 +23,18 @@ export default defineConfig({
       '/ws/market': { target: 'ws://localhost:3001', ws: true },
     },
   },
+  // Ningún chunk mayor a 500 kB (F9): la gráfica y React van aparte. Cambian poco entre
+  // despliegues, así que el navegador los reutiliza de la caché.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'chart', test: /[\\/]node_modules[\\/](lightweight-charts|fancy-canvas)[\\/]/ },
+            { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
 });
