@@ -46,8 +46,9 @@ export function createSessionActions(deps: SessionDeps) {
   };
 
   /**
-   * Pregunta al servidor si hay sesión (`GET /api/account`). Solo un 401 la da por cerrada. Sin red
-   * o con el servidor caído queda en `unknown` y se reintenta sola, sin mandar a nadie a `/ingreso`.
+   * Pregunta al servidor si hay sesión (`GET /api/account`). Cualquier 2xx la da por abierta y solo
+   * un 401 la da por cerrada. Sin red o con el servidor caído queda en `unknown` y se reintenta
+   * sola, sin mandar a nadie a `/ingreso`.
    */
   async function checkSession(): Promise<void> {
     cancelRetry?.();
@@ -63,6 +64,13 @@ export function createSessionActions(deps: SessionDeps) {
     }
     const { failure } = result;
     if (failure.kind === 'aborted') return;
+    // Un 2xx fuera de contrato también es sesión: la cookie valió (P1, Gerente 2026-11-27). Sin un
+    // cuerpo válido no hay `accountId` confiable; los datos de la cuenta llegan con P3.
+    if (failure.kind === 'invalid_response' && failure.status >= 200 && failure.status < 300) {
+      stopRetrying();
+      deps.store().authenticate(null);
+      return;
+    }
     if ((failure.kind === 'api' || failure.kind === 'http') && failure.status === 401) {
       stopRetrying();
       deps.store().setAnonymous();

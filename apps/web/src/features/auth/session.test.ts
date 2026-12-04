@@ -84,6 +84,29 @@ describe('checkSession', () => {
     expect(scheduled).toHaveLength(0);
   });
 
+  it('un 200 fuera de contrato también es sesión (P1)', async () => {
+    const { actions, store, navigate, scheduled } = setup({
+      getAccount: [fail({ kind: 'invalid_response', status: 200, url: '/api/account' })],
+    });
+    await actions.checkSession();
+    expect(store.authenticate).toHaveBeenCalledWith(null);
+    expect(store.setUnknown).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('un 200 fuera de contrato también corta los reintentos que venían de antes', async () => {
+    const { actions, store, scheduled, goOnline } = setup({
+      getAccount: [OFFLINE, fail({ kind: 'invalid_response', status: 200, url: '/api/account' })],
+    });
+    await actions.checkSession();
+    goOnline();
+    await flush();
+    expect(store.authenticate).toHaveBeenCalledWith(null);
+    expect(scheduled[0]?.cancelled).toBe(true);
+    expect(scheduled).toHaveLength(1);
+  });
+
   it('un 401 es sin sesión (ajuste 1: es el único caso)', async () => {
     const { actions, store, scheduled } = setup({ getAccount: [UNAUTHORIZED] });
     await actions.checkSession();
