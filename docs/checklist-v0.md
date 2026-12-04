@@ -101,7 +101,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [ ] Saldo y equity visibles.
 - [ ] Ranking simple con la posición del usuario resaltada.
 - [x] Errores del servidor en español claro — en `/ingreso`, contra la API real, un código inválido muestra "Ese código no es válido. Revísalo e intenta de nuevo." (`login-error` con `data-error-code="unauthorized"`). Con la API caída muestra "El servidor no está disponible en este momento" (`data-error-code="http"`). La tabla es exhaustiva para `API_ERROR_CODES` (`apps/web/src/lib/api/error-message.ts`, F3), y la prueba es del PR de `feat/web-login`.
-- [ ] Bundle dividido: ningún chunk mayor a 500 kB.
+- [x] Bundle dividido: ningún chunk mayor a 500 kB — `pnpm --filter @coin/web build` sin aviso: `index` 134,68 kB, `chart` 170,28 kB y `react` 218,74 kB (antes, uno de 524,88 kB). La app, igual con `vite preview` en 360×740 y 1280×800 (PR de `perf/web-bundle`).
 
 ## Agente QA + Seguridad
 
