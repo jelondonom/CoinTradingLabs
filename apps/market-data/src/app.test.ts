@@ -42,7 +42,10 @@ async function connect(target: MarketDataApp) {
         await new Promise<void>((resolve) => waiters.push(resolve));
       }
     },
-    /** Espera a que llegue todo lo enviado antes: el servidor responde los mensajes en orden. */
+    /**
+     * Espera a que llegue todo lo enviado antes: el servidor responde los mensajes en orden.
+     * No mezclar con un `ping` manual pendiente: su `pong` haría volver antes de tiempo.
+     */
     async sync() {
       const from = messages.length;
       socket.send(JSON.stringify({ type: 'ping' }));
