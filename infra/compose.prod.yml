@@ -1,0 +1,154 @@
+# Producción y staging en un solo servidor (ADR-0006). También corre en local para probarla.
+#
+#   COIN_ENV_FILE=/srv/coin/env/coin.env \
+#     docker compose --env-file "$COIN_ENV_FILE" -f infra/compose.prod.yml up -d --build --wait
+#
+# `COIN_ENV_FILE` es el archivo de secretos del servidor, fuera del repo: da los valores de esta
+# compose (`COIN_DOMAIN`, `POSTGRES_*`) y las variables de cada app (`AUTH_TOKEN_SECRET`, `FEED`,
+# límites…). Lo que va fijo aquí abajo, en `environment`, gana sobre ese archivo.
+# Migraciones antes de levantar la API (P6):
+#   docker compose --env-file "$COIN_ENV_FILE" -f infra/compose.prod.yml run --rm migrate
+
+name: coin-prod
+
+x-app: &app
+  restart: unless-stopped
+  env_file: ${COIN_ENV_FILE:?Define COIN_ENV_FILE con la ruta del archivo de secretos}
+  networks:
+    - coin
+
+services:
+  caddy:
+    build:
+      context: ..
+      dockerfile: infra/docker/caddy.Dockerfile
+    image: coin-caddy:${COIN_IMAGE_TAG:-local}
+    restart: unless-stopped
+    # Único servicio con puertos abiertos en el servidor.
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      COIN_DOMAIN: ${COIN_DOMAIN:?Define COIN_DOMAIN, por ejemplo localhost}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      coin:
+        # IP fija: es la única en la que confía la API (`API_TRUST_PROXY`).
+        ipv4_address: 172.30.0.10
+    depends_on:
+      api:
+        condition: service_healthy
+      market-data:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+      target: runtime
+    image: coin-api:${COIN_IMAGE_TAG:-local}
+    # Un solo contenedor: la cola por cuenta y los límites viven en este proceso y en Redis.
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: '3000'
+      DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
+      REDIS_URL: redis://redis:6379
+      API_TRUST_PROXY: 172.30.0.10
+      # Obligatoria en producción desde la tarea 5 del Backend; antes, la API la ignora.
+      API_ALLOWED_ORIGINS: https://${COIN_DOMAIN}
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Solo se corre a mano o desde deploy.sh (P6): `run --rm migrate`.
+  migrate:
+    <<: *app
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+      target: migrate
+    image: coin-api-migrate:${COIN_IMAGE_TAG:-local}
+    restart: 'no'
+    profiles: ['migrate']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  market-data:
+    <<: *app
+    build:
+      context: ..
+      dockerfile: infra/docker/market-data.Dockerfile
+    image: coin-market-data:${COIN_IMAGE_TAG:-local}
+    environment:
+      NODE_ENV: production
+      MARKET_DATA_HOST: 0.0.0.0
+      MARKET_DATA_PORT: '3001'
+      REDIS_URL: redis://redis:6379
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/health']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # La base y Redis no reciben el archivo de secretos: solo lo que necesitan.
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    networks:
+      - coin
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h localhost: el servidor temporal de inicialización no escucha por TCP.
+      test: ['CMD-SHELL', 'pg_isready -h localhost -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    networks:
+      - coin
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  coin:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:

@@ -1,0 +1,15 @@
+# syntax=docker/dockerfile:1
+# Caddy con el build de `apps/web` dentro (ADR-0006): cada commit es una imagen completa y el
+# rollback es volver a la imagen anterior. Contexto: la raíz del repo.
+
+FROM node:24.23-alpine AS web
+WORKDIR /repo
+RUN corepack enable
+COPY . .
+RUN pnpm install --frozen-lockfile \
+  && pnpm --filter @coin/shared build \
+  && pnpm --filter @coin/web build
+
+FROM caddy:2.11-alpine
+COPY infra/Caddyfile /etc/caddy/Caddyfile
+COPY --from=web /repo/apps/web/dist /srv/web
