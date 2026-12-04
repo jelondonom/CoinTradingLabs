@@ -72,5 +72,22 @@ export const leaderboardResponseSchema = z
   .refine((r) => r.rows.every((row) => row.isMe === (row.rank === r.me?.rank)), {
     message: 'En rows, isMe va solo en la fila con el puesto de me, y si me está en el top, va',
     path: ['rows'],
-  });
+  })
+  .refine(
+    (r) => {
+      const mine = r.rows.find((row) => row.isMe);
+      return (
+        mine === undefined ||
+        r.me === null ||
+        (mine.displayName === r.me.displayName &&
+          mine.returnPct === r.me.returnPct &&
+          mine.equity === r.me.equity)
+      );
+    },
+    {
+      message:
+        'Si me está en el top, su fila de rows tiene el mismo displayName, returnPct y equity',
+      path: ['me'],
+    },
+  );
 export type LeaderboardResponse = z.infer<typeof leaderboardResponseSchema>;

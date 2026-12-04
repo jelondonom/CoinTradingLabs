@@ -1,17 +1,20 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-01 (`main` en `b1abd56`). Fuentes: `docs/decisiones-gerente.md`, ADR-0004,
-`docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las órdenes del Gerente
-del 2026-11-27. Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
+Actualizado: 2026-12-03 (`main` en `9bc6a7a`). Fuentes: `docs/decisiones-gerente.md` (D-28),
+ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
+órdenes del Gerente del 2026-11-27 y del 2026-12-03. Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 Se pone al día en el PR de cada tarea que lo cambie.
 
 ## Reglas para cada paso
 
 - Rama `<tipo>/<tarea>` desde `origin/main`, en `C:\dev\ctl-datos-<tarea>`. Al fusionar se borran
   la rama remota y la carpeta.
-- Flujo: plan del paso → OK del Gerente → código y tests → `pnpm test` y `pnpm lint` en la raíz →
+- Flujo: plan del paso → OK del Gerente → código y tests → tests, `pnpm lint` y `pnpm build` →
   `/code-review` → PR con la plantilla llena → CI en verde con `main` al día. El merge lo hace el
   Gerente.
+- Tests: si el cambio no toca la base, basta `pnpm --filter @coin/market-data test` (Gerente,
+  2026-12-03, en G1). Si la toca (paso 4), avisar al Gerente antes de `pnpm test` en la raíz: la
+  base de pruebas se comparte con Backend y QA.
 - En el mismo PR: la casilla de `docs/checklist-v0.md` (solo con evidencia) y este plan al día.
 - Antes de empezar en una carpeta nueva: `pnpm install` y `pnpm build:shared`.
 
@@ -20,12 +23,25 @@ Se pone al día en el PR de cada tarea que lo cambie.
 - `apps/market-data/src/candle-aggregator.ts`: arma en memoria la vela en curso de cada símbolo
   e intervalo desde los ticks (`openTime = floor(ts / intervalMs) * intervalMs`). No guarda las
   velas terminadas.
-- `apps/market-data/src/app.ts:112`: por cada tick arma las 6 velas y manda por WS la del
-  intervalo que pidió cada cliente (`candleInterval` en `subscribe`).
+- `publishTick` en `apps/market-data/src/app.ts`: por cada tick arma las 6 velas y manda por WS
+  la del intervalo que pidió cada cliente (`candleInterval` en `subscribe`).
 - Contrato: `packages/shared/src/candle.ts` (`CANDLES_PATH = '/candles'`, `candlesQuerySchema`,
   `candlesResponseSchema`, `CANDLES_DEFAULT_LIMIT = 500`, `CANDLES_MAX_LIMIT = 1000`).
 - Enrutamiento: Vite ya manda `^/market/` a market-data quitando `/market`
   (`apps/web/vite.config.ts:17-20`). Caddy de producción: [SIN VERIFICAR], es del Arquitecto.
+
+## Antes del paso 1 — WS de mercado (orden G1 → A11 → paso 1, Gerente y Arquitecto, 2026-12-03)
+
+- **G1. Último tick al suscribirse (D-28) — HECHO en `feat/market-data-last-tick`.** En el
+  `subscribe`, después del `status` de cada símbolo, va su último `tick` si ya tuvo precio; también
+  si está obsoleto (el `status` ya dice `stale: true`; Gerente, P1). Sin precio, solo `status`.
+  Tests en `app.test.ts` ("último tick al suscribirse (D-28)").
+- **A11. `candleSymbols` en `subscribe` (contrato 2.1, ADR-0005) — SIGUIENTE.** Un `subscribe` con
+  `candleInterval` fija las velas: solo `candleSymbols` o, sin él, todos los suscritos (también
+  los que se sumen después). Sin `candleInterval`, las velas no cambian. `unsubscribe` quita el
+  símbolo de ticks y de `candleSymbols`. **A11.1** (Arquitecto, 2026-12-03): si `candleSymbols`
+  queda vacía, no llegan velas hasta otro `subscribe` con `candleInterval`; no vuelve a "todos".
+  Estimado: 0,25 sesiones.
 
 ## Paso 1 — `GET /candles` con almacén en memoria
 
@@ -109,7 +125,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
     se registra al caer y al volver.
   - `symbolStatus()` recibe `enabled`; un cambio de `tradable` publica un `status` nuevo al
     momento: `marketOpen: false` con `stale: false` si el precio está vigente (M3).
-- **Depende de:** pasos 1–3 y G4 (base de tests). Tabla en `main` (PR #20).
+- **Depende de:** pasos 1–3. Tabla en `main` (PR #20). Base de tests: ayudante propio en
+  `apps/market-data/src/testing/` (D-28).
 - **Tests:** integración con Postgres real (migraciones de `apps/api/prisma/migrations` en orden
   y un instrumento cargado): lote, upsert del hueco, vela repetida en el lote, lectura de rango;
   unitarios de `tradable-reader` (falla conserva la lista) y del `status` M3.
@@ -152,15 +169,17 @@ Se pone al día en el PR de cada tarea que lo cambie.
 - **Depende de:** paso 2 (y 4 para la tabla).
 - **Estimado:** 0,5 sesión.
 
-## Decisiones pendientes del Gerente
+## Decisiones del Gerente sobre este plan
 
-| ID  | Tema                       | Opciones                                    | Recomendación                       | Bloquea |
-| --- | -------------------------- | ------------------------------------------- | ----------------------------------- | ------- |
-| G1  | Último tick al suscribirse | Mandarlo tras el `status` / no              | Mandarlo; no cambia el contrato     | Nada    |
-| G2  | Minutos sin ticks          | Vela plana inventada / sin vela + historial | Sin vela en vivo; rellena el paso 2 | Paso 3  |
-| G3  | Volumen en vivo            | 0 en V0.1 / streams `kline_1m` ya           | 0 en V0.1; `kline_1m` en V0.2       | Nada    |
-| G4  | Base de tests del paso 4   | Ayudante propio / mover el de la API        | Ayudante propio en `src/testing/`   | Paso 4  |
+G1–G4 quedaron resueltas por D-28 (2026-12-02):
+
+| ID  | Tema                       | Decisión                                                        |
+| --- | -------------------------- | --------------------------------------------------------------- |
+| G1  | Último tick al suscribirse | Se envía después del `status`, también si el precio es obsoleto |
+| G2  | Minutos sin ticks          | Sin vela inventada en vivo; el historial del paso 2 rellena     |
+| G3  | Volumen en vivo            | 0 en V0.1; volumen real en V0.2                                 |
+| G4  | Base de tests del paso 4   | Ayudante propio en `apps/market-data/src/testing/`              |
 
 ## Fuera de V0.1
 
-- Volumen en vivo (G3), calendario de bolsa (D-05), carga con 500 clientes (QA).
+- Volumen en vivo (D-28), calendario de bolsa (D-05), carga con 500 clientes (QA).

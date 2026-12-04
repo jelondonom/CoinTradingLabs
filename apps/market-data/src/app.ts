@@ -46,6 +46,8 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     logger: options.logLevel ? { level: options.logLevel } : false,
   });
   const clients = new Map<WebSocket, Subscription>();
+  /** Último tick enviado de cada símbolo: llega a quien se suscribe después (D-28). */
+  const lastTicks = new Map<InstrumentSymbol, Tick>();
   const candles = new CandleAggregator();
   let lastTickAt = 0;
 
@@ -97,6 +99,9 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
       if (message.type === 'subscribe') {
         for (const symbol of new Set(message.symbols)) {
           send({ type: 'status', data: statusOf(symbol) });
+          // También si está obsoleto: es un precio real y el `status` anterior ya lo marca.
+          const lastTick = lastTicks.get(symbol);
+          if (lastTick) send({ type: 'tick', data: lastTick });
         }
       }
     });
@@ -107,6 +112,7 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
 
   function publishTick(tick: Tick): void {
     lastTickAt = Date.now();
+    lastTicks.set(tick.symbol, tick);
     const tickPayload = JSON.stringify({ type: 'tick', data: tick } satisfies MarketServerMessage);
     const candlePayloads = new Map<CandleInterval, string>();
     for (const interval of CANDLE_INTERVALS) {
