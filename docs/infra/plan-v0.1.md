@@ -12,8 +12,8 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 | Paso | Qué                           | Casilla de la checklist          | Depende de                      | ¿Se puede ya? | Sesiones |
 | ---- | ----------------------------- | -------------------------------- | ------------------------------- | ------------- | -------- |
 | P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | 2026-12-12 (D-30)               | No            | 0,5      |
-| P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | Sí            | 0,1      |
-| P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | Sí            | 0,5      |
+| P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | En PR         | 0,1      |
+| P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | En PR         | 0,5      |
 | P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | En PR         | 1        |
 | P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | Sí            | 1,5      |
 | P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | No            | 1        |
@@ -52,6 +52,7 @@ validate`.
 - **Depende de:** nada.
 - **Entregable:** PR `docs` que copia el alcance de D-21.
 - **Verificación:** `pnpm lint` (Prettier) y lectura contra `docs/decisiones-gerente.md`.
+- **Estado:** en PR (`docs/agents-md-d21`), aprobado por el Gerente el 2026-12-04.
 
 ## P3 — Opciones de hosting (D-06)
 
@@ -66,6 +67,10 @@ validate`.
   (`BINANCE_SPOT_WS_URL`, `BINANCE_FUTURES_WS_URL`).
 - **Entregable:** el documento con una recomendación.
 - **Verificación:** cada precio con su fuente oficial. Sin fuente se escribe [SIN VERIFICAR].
+- **Estado:** en PR (`docs/hosting-opciones`), plan aprobado el 2026-12-03 con dos agregados del
+  Gerente: un tamaño de 2 vCPU / 4 GB por proveedor y el nivel gratuito de Oracle en Bogotá.
+  Recomendación: Oracle Cloud Bogotá (Ampere A1); alternativa: Vultr Ciudad de México. La prueba
+  de salida a Binance es el primer paso de P9.
 
 ## P4 — Contrato 2.1
 
@@ -125,7 +130,9 @@ validate`.
   - un solo contenedor `api`;
   - `NODE_ENV=production`, que decide el `Secure` de las cookies `coin_session` y `coin_device`;
   - `FEED=live` en producción;
-  - `API_ALLOWED_ORIGINS` con el origen público cuando la tarea 5 del Backend la agregue;
+  - `API_ALLOWED_ORIGINS=https://<dominio>`, obligatoria en producción: sin ella la API no
+    arranca (aviso del Gerente, 2026-12-04). Llega con la tarea 5 del Backend, en curso: todavía
+    no está en `main`. Va en la compose de producción y en el `.env` del servidor;
   - secretos solo en el servidor, nunca en el repo.
 - **Depende de:** nada para correrlo en local. Caddy usa `tls internal` para `https://localhost`.
 - **Tests de aceptación (en local):**
@@ -166,6 +173,9 @@ validate`.
   - caída del feed: `status` obsoleto en todos los símbolos o `market-data` degradado;
   - caída de la base: la salud de la API en `degraded`;
   - caída del servidor: servidor nuevo, restauración del respaldo y DNS;
+  - **la API no arranca:** lo primero que se revisa es `API_ALLOWED_ORIGINS` en el `.env` del
+    servidor (obligatoria en producción, llega con la tarea 5 del Backend). También se nombra en
+    despliegue y en servidor nuevo;
   - **alerta del 50 %:** la API escribe `warn` con el mensaje "login: la IP pasó del 50 % de su
     techo de fallos" y el campo `ip`, una vez por IP y por ventana
     (`apps/api/src/modules/routes.ts`). Hay que avisar por el canal que elija el Gerente;
@@ -202,6 +212,9 @@ validate`.
   - el servidor creado por el Gerente, con acceso SSH que configura él;
   - un subdominio que apunte al servidor;
   - P5 y P6.
+- **Primer paso, antes del plan mensual** (Gerente, 2026-12-03): en una máquina por horas de la
+  región elegida, la prueba de salida a Binance de `docs/hosting-opciones.md`. Si falla, se cambia
+  de región antes de pagar nada más.
 - **Pasos:** Docker en el servidor; carpetas `/srv/coin/{env,backups,private}`; secretos solo
   ahí; `deploy.sh`; respaldo y restauración probados en un servidor limpio (`docs/qa/plan.md`
   §4.6).

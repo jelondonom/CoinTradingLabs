@@ -19,7 +19,16 @@ import { symbolStatus } from './gateway/stale-tracker.js';
 type Subscription = {
   symbols: Set<InstrumentSymbol>;
   candleInterval?: CandleInterval;
+  /**
+   * Símbolos con velas (contrato 2.1). Sin valor: todos los suscritos, también los que se sumen
+   * después. Vacía: ninguno, hasta otro `subscribe` con `candleInterval` (A11.1).
+   */
+  candleSymbols?: Set<InstrumentSymbol>;
 };
+
+function wantsCandles(subscription: Subscription, symbol: InstrumentSymbol): boolean {
+  return subscription.candleSymbols?.has(symbol) ?? true;
+}
 
 export type MarketDataApp = {
   server: FastifyInstance;
@@ -89,10 +98,17 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
           return;
         case 'subscribe':
           for (const symbol of message.symbols) subscription.symbols.add(symbol);
-          if (message.candleInterval) subscription.candleInterval = message.candleInterval;
+          // Un `subscribe` con intervalo fija de qué símbolos llegan velas; sin él, no las toca.
+          if (message.candleInterval) {
+            subscription.candleInterval = message.candleInterval;
+            subscription.candleSymbols = message.candleSymbols && new Set(message.candleSymbols);
+          }
           break;
         case 'unsubscribe':
-          for (const symbol of message.symbols) subscription.symbols.delete(symbol);
+          for (const symbol of message.symbols) {
+            subscription.symbols.delete(symbol);
+            subscription.candleSymbols?.delete(symbol);
+          }
           break;
       }
       send({ type: 'subscribed', symbols: [...subscription.symbols] });
@@ -126,8 +142,8 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     for (const [socket, subscription] of clients) {
       if (socket.readyState !== socket.OPEN || !subscription.symbols.has(tick.symbol)) continue;
       socket.send(tickPayload);
-      const candlePayload =
-        subscription.candleInterval && candlePayloads.get(subscription.candleInterval);
+      if (!subscription.candleInterval || !wantsCandles(subscription, tick.symbol)) continue;
+      const candlePayload = candlePayloads.get(subscription.candleInterval);
       if (candlePayload) socket.send(candlePayload);
     }
   }
