@@ -21,7 +21,8 @@ sigue en 2.
 - `rows`: top 50 (`LEADERBOARD_TOP_N`), con puestos seguidos desde 1. Cada fila: `rank`,
   `displayName`, `returnPct`, `equity` (nunca negativa) e `isMe`, que va solo en la fila propia.
 - `me`: la fila propia, siempre, esté o no en `rows` (la fila fija `ranking-me` de
-  `docs/qa/data-testid.md`). `null` solo si la cuenta no tiene puesto en ese corte.
+  `docs/qa/data-testid.md`). `null` solo si la cuenta no tiene puesto en ese corte. Si está en el
+  top, es igual a su fila de `rows` (mismo `displayName`, `returnPct` y `equity`; aclaración P4.1).
 - `returnPct`: porcentaje con 4 decimales, truncado hacia abajo, es decir hacia −∞ y en contra
   del participante como D-01: 5,12349 % viaja como `5.1234` y −5,12341 % como `-5.1235`.
 - Desempate, que calcula el Backend: mayor `returnPct`; luego menos órdenes ejecutadas (solo
@@ -42,7 +43,8 @@ mismo que trae `GET /account`, para quien no necesita la cuenta.
 símbolos. Exige `candleInterval` y cada símbolo debe estar en `symbols`. Cada `subscribe` con
 `candleInterval` fija de qué símbolos llegan velas: solo los de `candleSymbols` o, sin él, todos
 los suscritos en cada momento, como en v2. `unsubscribe` quita el símbolo también de
-`candleSymbols`.
+`candleSymbols`; si la lista queda vacía, no llegan velas hasta otro `subscribe` con
+`candleInterval` (no vuelve a "todos"; aclaración P4.1, pregunta A11.1 de Datos).
 
 ## Consecuencias
 
