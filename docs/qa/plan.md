@@ -258,7 +258,7 @@ Cada paso sigue el flujo de `docs/agents/qa-seguridad.md`: plan, OK del Gerente,
 `pnpm infra:up`, `pnpm test` (0 omitidos), `pnpm lint`, `/code-review` y PR. Una casilla del
 checklist se marca solo con su evidencia, en el mismo PR.
 
-### Paso 1 — Cierre de R17 y puesta al día (hecho en el PR `chore/qa-paso1-cierre-r17`)
+### Paso 1 — Cierre de R17 y puesta al día (en curso: rama `chore/qa-paso1-cierre-r17`)
 
 - **Objetivo:** dejar el estado de QA alineado con la tarea 4 (PR #40).
 - **Archivos:**
