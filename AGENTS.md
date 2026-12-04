@@ -73,8 +73,10 @@ Frontend: Lightweight Charts, Zustand y Tailwind CSS (ver `docs/adr/0003-libreri
   `docs/engine-rules.md` y avisa a QA. QA pone al día sus propiedades en su propio PR.
 - El PR del Backend no se fusiona hasta que el de QA esté listo. Si hace falta, el de QA entra
   antes, con `it.fails` en lo que todavía no cumple el motor.
-- Única excepción a escribir en carpeta ajena: el PR que arregla un defecto voltea su `it.fails`
-  en `tests/properties/engine-defects.test.ts`, y nada más de `tests/`.
+- Única excepción a escribir en carpeta ajena (D-21): quien corrige un defecto que QA marcó con
+  `it.fails` puede cambiar solo esa línea a `it`, en cualquier archivo de `tests/`, dentro del PR
+  que lo corrige, y lo dice en la descripción del PR. QA vuelve a probar y cierra el defecto en
+  `docs/qa/defectos.md`. Cualquier otro cambio en `tests/` sigue siendo de QA.
 
 ## Lo que no se hace
 
