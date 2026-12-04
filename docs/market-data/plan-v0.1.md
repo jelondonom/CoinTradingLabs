@@ -1,6 +1,6 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-04 (`main` en `72adb17`). Fuentes: `docs/decisiones-gerente.md` (D-28),
+Actualizado: 2026-12-04 (`main` en `9a878b2`). Fuentes: `docs/decisiones-gerente.md` (D-28),
 ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
 órdenes del Gerente del 2026-11-27, 2026-12-03 y 2026-12-04. Si este plan choca con
 `decisiones-gerente.md`, manda `decisiones-gerente.md`.
@@ -22,8 +22,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
 ## Lo que ya existe y sirve de base
 
 - `apps/market-data/src/candle-aggregator.ts`: arma en memoria la vela en curso de cada símbolo
-  e intervalo desde los ticks (`openTime = floor(ts / intervalMs) * intervalMs`). No guarda las
-  velas terminadas.
+  e intervalo desde los ticks (`openTime = floor(ts / intervalMs) * intervalMs`) y devuelve la
+  que se termina, que va al `CandleStore` (paso 1).
 - `publishTick` en `apps/market-data/src/app.ts`: por cada tick arma las 6 velas y manda por WS
   la del intervalo que pidió cada cliente (`candleInterval` en `subscribe`), solo de sus
   `candleSymbols` si los indicó (A11).
@@ -38,36 +38,40 @@ Se pone al día en el PR de cada tarea que lo cambie.
   `subscribe`, después del `status` de cada símbolo, va su último `tick` si ya tuvo precio; también
   si está obsoleto (el `status` ya dice `stale: true`; Gerente, P1). Sin precio, solo `status`.
   Tests en `app.test.ts` ("último tick al suscribirse (D-28)").
-- **A11. `candleSymbols` en `subscribe` (contrato 2.1, ADR-0005) — HECHO en
-  `feat/market-data-candle-symbols`.** Un `subscribe` con
+- **A11. `candleSymbols` en `subscribe` (contrato 2.1, ADR-0005) — HECHO (PR #52).** Un `subscribe` con
   `candleInterval` fija las velas: solo `candleSymbols` o, sin él, todos los suscritos (también
   los que se sumen después). Sin `candleInterval`, las velas no cambian. `unsubscribe` quita el
   símbolo de ticks y de `candleSymbols`. **A11.1** (Arquitecto, 2026-12-03): si `candleSymbols`
   queda vacía, no llegan velas hasta otro `subscribe` con `candleInterval`; no vuelve a "todos".
   Tests en `app.test.ts` ("candleSymbols en subscribe (contrato 2.1)").
 
-## Paso 1 — `GET /candles` con almacén en memoria
+## Paso 1 — `GET /candles` con almacén en memoria — HECHO en `feat/market-data-candles-rest`
 
-- **Objetivo:** el Frontend pide velas pasadas de los 6 intervalos. Destraba 15m, 4h y 1d.
-- **Archivos:** `apps/market-data/src/candles/candle-store.ts` (interfaz `CandleStore`:
-  `addClosed(candles)`, `query({ symbol, interval, from, to, limit })`),
-  `apps/market-data/src/candles/memory-candle-store.ts`, `apps/market-data/src/gateway/candles-route.ts`,
-  cambios en `candle-aggregator.ts` (devolver la vela que se cierra) y en `app.ts`.
+- **Objetivo:** el Frontend pide velas pasadas de los 6 intervalos (`GET /market/candles`).
+- **Archivos:** `candles/candle-store.ts` (interfaz asíncrona `CandleStore`, Gerente P1),
+  `candles/memory-candle-store.ts`, `gateway/candles-route.ts` y cambios en `candle-aggregator.ts`
+  (`update()` devuelve `{ candle, closed }`; `currentCandle()`) y `app.ts` (`buildApp` recibe
+  `candleStore`; en memoria por defecto). Todo en `apps/market-data/src/`.
 - **Comportamiento:**
-  - La query se valida con `candlesQuerySchema`. Si falla: HTTP 400 con
-    `{ error: { code: 'validation_error', message } }` (`apiErrorSchema`, `api-error.ts`).
+  - La query se valida con `candlesQuerySchema`; si falla, HTTP 400
+    `{ error: { code: 'validation_error', message } }`.
   - Devuelve las últimas `limit` velas con `openTime` entre `from` y `to` (incluidos), en orden
     ascendente y sin repetir. La vela en curso va al final si cae en el rango.
-  - La respuesta cumple `candlesResponseSchema`.
-  - Memoria acotada: un tope de velas por símbolo e intervalo (propuesta: `CANDLES_MAX_LIMIT`).
-- **Depende de:** nada.
-- **Entregable verificable:** `curl "http://127.0.0.1:3001/candles?symbol=BTCUSD&interval=1m"`
-  devuelve JSON válido con `FEED=mock` tras unos minutos.
-- **Tests:** `candles-route.test.ts` con `server.inject` (válido, sin parámetros opcionales,
-  `limit` vacío usa 500, `from > to` da 400, símbolo inválido da 400, orden y sin duplicados,
-  vela en curso al final); `memory-candle-store.test.ts` (rango, `limit`, tope de memoria).
-- **Cómo se verifica:** tests en verde y el `curl` de arriba validado con `candlesResponseSchema`.
-- **Estimado:** 1 sesión.
+  - Una vela con el mismo `openTime` reemplaza a la guardada (lo usará el historial del paso 2).
+  - Tope de `CANDLES_MAX_LIMIT` (1000) velas por símbolo e intervalo; se borran las más viejas.
+  - Si el almacén falla al guardar, se registra y el servicio sigue repartiendo precios.
+  - Un tick de un intervalo ya terminado (reloj que retrocede) no reabre ni pisa una vela.
+- **Tests:** `memory-candle-store.test.ts`, `candle-aggregator.test.ts`, `gateway/candles-route.test.ts`
+  (`server.inject`) y "GET /candles con las velas de los ticks" en `app.test.ts`.
+- **Verificado (2026-12-04, `FEED=live`):** `GET /candles` de 1m, 5m y 1d para BTCUSD, AAPL y
+  XAUUSD cumple `candlesResponseSchema`, con velas consecutivas y alineadas; `limit=1001` da 400.
+- **Memoria medida (`process.memoryUsage`, Windows, Node 24):**
+  - Proceso en vivo, `node dist/index.js`, 130 s, almacén casi vacío: RSS 132–133 MB, heap usado
+    25–33 MB. Con `tsx`: RSS 103–122 MB.
+  - Almacén lleno (31 × 6 × 1000 = 186.000 velas), medido aparte: +28,8 MB de heap y +56 MB de RSS.
+  - Peor caso proyectado (no medido): ~190 MB de RSS. Se alcanza cuando el historial del paso 2
+    llene el almacén. Avisado al Gerente (límite pedido: 150 MB).
+- **Sin historial (paso 2), la gráfica solo ve las velas desde que arrancó el servicio.**
 
 ## Paso 2 — Historial desde Binance al arrancar y al reconectar
 
