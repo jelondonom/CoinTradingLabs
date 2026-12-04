@@ -29,14 +29,17 @@ un paso.
 - Solo Caddy publica puertos: 80, 443 y 443/udp. La API, la base y Redis no se abren en el
   servidor.
 - Los secretos viven en un archivo del servidor (`COIN_ENV_FILE`, `/srv/coin/env/coin.env`), nunca
-  en el repo. La base y Redis no lo reciben.
+  en el repo. Solo la API lo recibe entero; market-data, `migrate`, la base y Redis reciben solo
+  sus variables (market-data no ve `AUTH_TOKEN_SECRET`).
+- `POSTGRES_PASSWORD` solo lleva letras y números: va dentro de `DATABASE_URL` sin codificar.
 - La compose fija lo que no debe cambiar entre entornos: `NODE_ENV=production` (decide el `Secure`
   de `coin_session` y `coin_device`), las URL internas y `API_TRUST_PROXY`.
 - `API_ALLOWED_ORIGINS=https://<COIN_DOMAIN>` va desde ya. Es obligatoria en producción cuando
   entre la tarea 5 del Backend; antes, la API la ignora.
 
-**Caddy** (`infra/Caddyfile`) replica la tabla de ADR-0004 y sirve la web con `index.html` en toda
-ruta que no sea `/api/*`, `/market/*` ni `/ws/*`. El dominio sale de `COIN_DOMAIN` (un subdominio
+**Caddy** (`infra/Caddyfile`) replica la tabla de ADR-0004 y sirve la web con `index.html` (sin
+caché) en toda ruta que no sea `/api/*`, `/market/*`, `/ws/*` ni `/assets/*`. `/assets/*` tiene
+caché larga y da 404 si el archivo no existe, para que una página vieja no reciba HTML como JS. El dominio sale de `COIN_DOMAIN` (un subdominio
 por entorno, D-32). Con `localhost`, Caddy usa su CA interna; con un dominio real, pide el
 certificado solo.
 

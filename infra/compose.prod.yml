@@ -4,8 +4,9 @@
 #     docker compose --env-file "$COIN_ENV_FILE" -f infra/compose.prod.yml up -d --build --wait
 #
 # `COIN_ENV_FILE` es el archivo de secretos del servidor, fuera del repo: da los valores de esta
-# compose (`COIN_DOMAIN`, `POSTGRES_*`) y las variables de cada app (`AUTH_TOKEN_SECRET`, `FEED`,
-# límites…). Lo que va fijo aquí abajo, en `environment`, gana sobre ese archivo.
+# compose (`COIN_DOMAIN`, `POSTGRES_*`, `FEED`…) y las variables de la API (`AUTH_TOKEN_SECRET`,
+# límites…). Solo la API lo recibe entero; lo que va fijo en su `environment` gana sobre el archivo.
+# market-data, migrate, la base y Redis reciben solo lo que necesitan (mínimo privilegio).
 # Migraciones antes de levantar la API (P6):
 #   docker compose --env-file "$COIN_ENV_FILE" -f infra/compose.prod.yml run --rm migrate
 
@@ -13,7 +14,6 @@ name: coin-prod
 
 x-app: &app
   restart: unless-stopped
-  env_file: ${COIN_ENV_FILE:?Define COIN_ENV_FILE con la ruta del archivo de secretos}
   networks:
     - coin
 
@@ -46,6 +46,7 @@ services:
 
   api:
     <<: *app
+    env_file: ${COIN_ENV_FILE:?Define COIN_ENV_FILE con la ruta del archivo de secretos}
     build:
       context: ..
       dockerfile: infra/docker/api.Dockerfile
@@ -95,11 +96,16 @@ services:
       context: ..
       dockerfile: infra/docker/market-data.Dockerfile
     image: coin-market-data:${COIN_IMAGE_TAG:-local}
+    # Sin el archivo de secretos: no necesita AUTH_TOKEN_SECRET ni la clave de la base.
     environment:
       NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       MARKET_DATA_HOST: 0.0.0.0
       MARKET_DATA_PORT: '3001'
       REDIS_URL: redis://redis:6379
+      FEED: ${FEED:-live}
+      ALLOW_MOCK_FEED_IN_PRODUCTION: ${ALLOW_MOCK_FEED_IN_PRODUCTION:-false}
+      MAX_TICKS_PER_SECOND: ${MAX_TICKS_PER_SECOND:-4}
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/health']
       interval: 5s

@@ -4,8 +4,11 @@
 FROM node:24.23-alpine AS build
 WORKDIR /repo
 RUN corepack enable
+# Capa de dependencias: solo cambia con el lockfile, así un cambio de código no las descarga otra vez.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm fetch
 COPY . .
-RUN pnpm install --frozen-lockfile \
+RUN pnpm install --offline --frozen-lockfile \
   && pnpm --filter @coin/shared build \
   && pnpm --filter @coin/market-data build \
   && pnpm --filter @coin/market-data deploy --prod /out \

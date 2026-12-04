@@ -6,10 +6,13 @@
 FROM node:24.23-alpine AS build
 WORKDIR /repo
 RUN corepack enable
+# Capa de dependencias: solo cambia con el lockfile, así un cambio de código no las descarga otra vez.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm fetch
 COPY . .
 # `pnpm install` corre `prisma generate` (postinstall de @coin/api) y `tsc` compila el cliente a
 # `dist`. `deploy` va con `--ignore-scripts`: sin el CLI de Prisma, el postinstall fallaría.
-RUN pnpm install --frozen-lockfile \
+RUN pnpm install --offline --frozen-lockfile \
   && pnpm --filter @coin/shared build \
   && pnpm --filter @coin/api build \
   && pnpm --filter @coin/api deploy --prod --ignore-scripts /out \
