@@ -2,7 +2,8 @@
 
 - Responsable: Agente QA + Seguridad. Reporta al Gerente General.
 - Versión: 1, del 2026-11-16. Escrito sobre la rama `feat/api-engine-v0` (commit `9dc48f8`).
-  Actualizado el 2026-11-18 con el cierre de DEF-001 y DEF-002.
+  Actualizado el 2026-11-18 con el cierre de DEF-001 y DEF-002, y el 2026-12-03 con el cierre de
+  R17 (PR #40) y las decisiones D-23 a D-32.
 - Documentos hermanos: [`defectos.md`](defectos.md) y
   [`reglamento-anti-trampa.md`](reglamento-anti-trampa.md).
 
@@ -29,25 +30,25 @@ sean correctos y que el ranking sea justo. El evento dura dos días y no hay seg
 Prioridad = impacto × probabilidad. P0 bloquea el Go; P1 se cierra antes del simulacro; P2 antes
 del congreso.
 
-| N.º | Riesgo                                                                               | Prioridad | Cómo se prueba                        | Estado                                                                                         |
-| --- | ------------------------------------------------------------------------------------ | --------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| R1  | Dinero creado o perdido por redondeo                                                 | P0        | Propiedades sobre el motor            | DEF-001 cerrado (D-01)                                                                         |
-| R2  | El saldo no coincide con el libro contable                                           | P0        | Propiedades; SQL sobre Postgres       | Motor en verde; base pendiente                                                                 |
-| R3  | El ranking mostrado no coincide con el reconstruido                                  | P0        | `pnpm audit:leaderboard`              | Sin ranking todavía                                                                            |
-| R4  | Órdenes ejecutadas a un precio obsoleto o que nadie publicó                          | P0        | Propiedades; resiliencia del feed     | DEF-002 cerrado; feed pendiente                                                                |
-| R5  | Una cuenta lee o modifica datos de otra                                              | P0        | `tests/security/`                     | Pendiente                                                                                      |
-| R6  | Órdenes duplicadas por reintentos o concurrencia                                     | P0        | Integración con Postgres; ráfagas k6  | Pendiente                                                                                      |
-| R7  | Caída o degradación con 500 usuarios                                                 | P0        | k6: WebSocket y ráfagas de órdenes    | WS local pasa; falta staging                                                                   |
-| R8  | Multicuentas y cuentas coordinadas                                                   | P0        | Señales en `tests/audit/`; reglamento | Reglamento en borrador                                                                         |
-| R17 | Bloqueo masivo del login por IP compartida (wifi del evento o proxy mal configurado) | P0        | `tests/security/`; ráfaga en staging  | Decidido (Gerente, 2026-11-24 y 2026-11-25); tests con `it.fails` hasta la tarea 4 del Backend |
-| R9  | Límite de peticiones en login y órdenes que no frena el abuso                        | P1        | `tests/security/`; k6                 | Límite en `main` (PR #17); números de D-13 validados (Gerente, 2026-11-25)                     |
-| R10 | Caída del feed: la pantalla y el motor se contradicen                                | P1        | Resiliencia con feed simulado         | Pendiente                                                                                      |
-| R11 | Pérdida de datos al reiniciar la API o restaurar la base                             | P1        | Simulacro de restauración             | Sin respaldos todavía                                                                          |
-| R12 | Sesión robada o compartida: token de 7 días sin revocación                           | P1        | `tests/security/`                     | Riesgo residual parcial, aceptado para V0.1 (Gerente, 2026-11-25)                              |
-| R13 | Explotar el gap al abrir la ventana de la competencia                                | P1        | Propiedades con reloj controlado      | Parcial (R2 de las propiedades)                                                                |
-| R14 | Flujo completo roto en móvil                                                         | P1        | Playwright con emulación de móvil     | Sin flujo de órdenes en la web                                                                 |
-| R15 | Dependencias vulnerables                                                             | P2        | `pnpm audit`                          | 0 altas; 1 moderada, solo dev                                                                  |
-| R16 | Cabeceras, CORS y TLS mal configurados                                               | P2        | OWASP ZAP contra staging              | Sin staging                                                                                    |
+| N.º | Riesgo                                                                               | Prioridad | Cómo se prueba                        | Estado                                                                                           |
+| --- | ------------------------------------------------------------------------------------ | --------- | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| R1  | Dinero creado o perdido por redondeo                                                 | P0        | Propiedades sobre el motor            | DEF-001 cerrado (D-01)                                                                           |
+| R2  | El saldo no coincide con el libro contable                                           | P0        | Propiedades; SQL sobre Postgres       | Motor en verde; base pendiente                                                                   |
+| R3  | El ranking mostrado no coincide con el reconstruido                                  | P0        | `pnpm audit:leaderboard`              | Sin ranking todavía                                                                              |
+| R4  | Órdenes ejecutadas a un precio obsoleto o que nadie publicó                          | P0        | Propiedades; resiliencia del feed     | DEF-002 cerrado; feed pendiente                                                                  |
+| R5  | Una cuenta lee o modifica datos de otra                                              | P0        | `tests/security/`                     | Pendiente                                                                                        |
+| R6  | Órdenes duplicadas por reintentos o concurrencia                                     | P0        | Integración con Postgres; ráfagas k6  | Pendiente                                                                                        |
+| R7  | Caída o degradación con 500 usuarios                                                 | P0        | k6: WebSocket y ráfagas de órdenes    | WS local pasa; falta staging                                                                     |
+| R8  | Multicuentas y cuentas coordinadas                                                   | P0        | Señales en `tests/audit/`; reglamento | Reglamento en borrador                                                                           |
+| R17 | Bloqueo masivo del login por IP compartida (wifi del evento o proxy mal configurado) | P0        | `tests/security/`; ráfaga en staging  | Cerrado en local (D-23, PR #40): 5 casos en verde como `it`; falta la ráfaga en staging (paso 5) |
+| R9  | Límite de peticiones en login y órdenes que no frena el abuso                        | P1        | `tests/security/`; k6                 | Límite en `main` (PR #17); números de D-13 validados (Gerente, 2026-11-25)                       |
+| R10 | Caída del feed: la pantalla y el motor se contradicen                                | P1        | Resiliencia con feed simulado         | Pendiente                                                                                        |
+| R11 | Pérdida de datos al reiniciar la API o restaurar la base                             | P1        | Simulacro de restauración             | Sin respaldos todavía                                                                            |
+| R12 | Sesión robada o compartida: token de 7 días sin revocación                           | P1        | `tests/security/`                     | Riesgo residual parcial, aceptado para V0.1 (D-24)                                               |
+| R13 | Explotar el gap al abrir la ventana de la competencia                                | P1        | Propiedades con reloj controlado      | Parcial (R2 de las propiedades)                                                                  |
+| R14 | Flujo completo roto en móvil                                                         | P1        | Playwright con emulación de móvil     | Sin flujo de órdenes en la web                                                                   |
+| R15 | Dependencias vulnerables                                                             | P2        | `pnpm audit`                          | 1 crítica, 1 alta y 2 moderadas, solo dev (2026-12-03); override desde el 2026-12-12 (D-30)      |
+| R16 | Cabeceras, CORS y TLS mal configurados                                               | P2        | OWASP ZAP contra staging              | Sin staging                                                                                      |
 
 ### Riesgos vistos al leer el código, todavía sin probar
 
@@ -85,9 +86,9 @@ del bloqueo de la fila.
 
 - Autorización: un token nunca accede a otra cuenta; token vencido, alterado o firmado con otro
   secreto se rechaza.
-- **Sesión robada o compartida (R12).** Con la tarea 4 del Backend, cerrar sesión revoca la cookie
-  (lista negra en Redis). El Gerente aceptó el 2026-11-25 lo que queda como riesgo residual parcial
-  de V0.1:
+- **Sesión robada o compartida (R12).** Desde la tarea 4 del Backend (PR #40), cerrar sesión revoca
+  la cookie (lista negra en Redis). El Gerente aceptó lo que queda como riesgo residual parcial de
+  V0.1 (D-24):
   - un token robado sigue sirviendo hasta 7 días si su dueño no cierra sesión;
   - un login nuevo no revoca los tokens anteriores;
   - con Redis caído, una cookie revocada vuelve a pasar (G2).
@@ -107,11 +108,11 @@ del bloqueo de la fila.
   2026-11-21, que entró con el PR #26. Lo cubre V4 en `payloads-v2.test.ts`. El mismo caso contra
   la API llega cuando Datos de Mercado publique `GET /candles`.
 - Abuso: fuerza bruta de códigos de inscripción, ráfagas de órdenes, rutas de administración.
-- **Login con IP compartida (R17, D-13).** Hoy el límite cuenta 100 fallos por IP cada 15 minutos y,
-  agotado, esa IP recibe 429 aunque el código sea válido. En el wifi del evento, cientos de
-  asistentes salen por una sola IP pública: los errores de tipeo de todos juntos pueden bloquear el
-  ingreso de todos a la vez. Detrás de Caddy, si falta `API_TRUST_PROXY`, todas las peticiones
-  llegan con la IP de Caddy y pasa lo mismo fuera del evento.
+- **Login con IP compartida (R17, D-13, D-23).** Antes del PR #40 el límite contaba 100 fallos por
+  IP cada 15 minutos y, agotado, esa IP recibía 429 aunque el código fuera válido. En el wifi del
+  evento, cientos de asistentes salen por una sola IP pública: los errores de tipeo de todos juntos
+  podían bloquear el ingreso de todos a la vez. Detrás de Caddy, si falta `API_TRUST_PROXY`, todas
+  las peticiones llegan con la IP de Caddy y el techo por IP se comparte entre todos.
   - **Decisión del Gerente (2026-11-24)**, con la tarea 4 del Backend:
     - límite por dispositivo con la cookie `coin_device` (`httpOnly`, `Secure`, `SameSite=Lax`): 10
       fallos cada 15 minutos;
@@ -131,7 +132,7 @@ del bloqueo de la fila.
       el techo de una IP pase del 50 %. Los dos van en el runbook del Arquitecto. No hay ingreso
       antes del evento: los códigos se entregan en la entrada (G3b).
   - **Automático** (`tests/security/login-device.integration.test.ts`, con Postgres): cinco
-    casos con `it.fails` hasta la tarea 4, más un caso de control:
+    casos, escritos con `it.fails` y volteados a `it` por el PR #40 (D-21), más un caso de control:
     1. un dispositivo con 10 fallos se bloquea; otro de la misma IP sigue entrando;
     2. con 150 fallos repartidos entre 30 dispositivos de una IP, un código válido no recibe 429;
     3. con el techo de la IP agotado, un dispositivo conocido entra y uno nuevo no;
@@ -139,9 +140,13 @@ del bloqueo de la fila.
     5. con 5 dispositivos conocidos en una cuenta, el sexto entra, pero con el techo agotado recibe
        429 (G-A).
 
-    El PR del Backend que lo implemente voltea esas líneas (D-21); QA confirma y cierra R17. Los
-    tests suponen que la API pone `coin_device` en la respuesta de `POST /auth/login` cuando el
-    navegador no la trae.
+    QA leyó el diff del PR #40 (`87dad59`): solo volteó esas líneas. R17 queda cerrado en local.
+    La API pone `coin_device` en la respuesta de `POST /auth/login` cuando el navegador no la trae.
+
+  - **Señal del 50 % (G-B, D-23):** `routes.ts:74` escribe un `warn` con la IP cuando una IP pasa
+    del 50 % de su techo de fallos, uno por IP y por ventana. La prueba a nivel de ruta es del
+    Backend (D-27). La alerta sobre ese `warn` y el plan B para subir el techo son del runbook del
+    Arquitecto; QA los mide en la ráfaga hostil de staging.
 
   - **Staging y simulacro** (fase 2):
     - por el proxy, el `request.ip` del log es la IP del cliente, no la de Caddy;
@@ -195,19 +200,19 @@ del bloqueo de la fila.
 Al 2026-12-02. QA no le pide nada directamente a otro agente: cada fila llega al Gerente en un
 mensaje `G<n>` y el Gerente la asigna.
 
-| De               | Qué                                                                                                                                                          | Para         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| Arquitecto       | Lockfile con `cross-spawn` ≥ 7.1.0: cierra la alerta crítica (GHSA-ghv9-86vm-4v8m, vía `eslint` y `prisma`, solo dev); el override debe cubrir las dos rutas | R15          |
-| Arquitecto       | `typescript-eslint` con `minimatch` ≥ 11.0.8: cierra las dos alertas moderadas (GHSA-g3hv-75wg-m249 y GHSA-c859-jr93-m5j4)                                   | R15          |
-| Arquitecto       | Con 0 altas y 0 críticas, agregar `pnpm audit --audit-level high` al CI                                                                                      | R15          |
-| Arquitecto       | Entorno de staging con datos sintéticos, k6 disponible y respaldos (depende de D-06)                                                                         | R7, R11, R16 |
-| Arquitecto       | `API_TRUST_PROXY` con la IP o la subred de Caddy en staging y producción                                                                                     | R17          |
-| Arquitecto       | Runbook: alerta sobre el `warn` del 50 % del techo por IP y plan B para subir el techo por variable (G-B)                                                    | R17          |
-| Backend          | Tareas 5 a 9: WS de cuenta (5), `GET /account` con `accountView` (6), orden por monto (7, D-09), cierre (8) y ranking (9)                                    | R3, R14      |
-| Backend          | Con D-09, guardar una orden por monto rechazada con `quantity = 0` sin violar el `CHECK`                                                                     | R1           |
-| Datos de Mercado | `GET /candles` en `apps/market-data` (QA repite V1–V4 contra la ruta)                                                                                        | R4           |
-| Datos de Mercado | Escritura de `last:{symbol}` en Redis y umbral de obsolescencia en una sola fuente                                                                           | R4, R10      |
-| Frontend         | P3 a P8 de `docs/web/plan-v0.1.md` (F5 a F8, integración real y ranking) con los `data-testid` de `docs/qa/data-testid.md`; ranking en escritorio (G6)       | R14          |
+| De               | Qué                                                                                                                                                                                           | Para         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Arquitecto       | Override de `cross-spawn` ≥ 7.1.0 desde el 2026-12-12 (D-30): cierra la crítica y la alta (GHSA-ghv9-86vm-4v8m y GHSA-m6qr-m48x-3xhh, vía `eslint` y `prisma`, solo dev); cubre las dos rutas | R15          |
+| Arquitecto       | `typescript-eslint` con `minimatch` ≥ 11.0.8: cierra las dos alertas moderadas (GHSA-g3hv-75wg-m249 y GHSA-c859-jr93-m5j4)                                                                    | R15          |
+| Arquitecto       | Con 0 altas y 0 críticas, agregar `pnpm audit --audit-level high` al CI                                                                                                                       | R15          |
+| Arquitecto       | Entorno de staging con datos sintéticos, k6 disponible y respaldos (depende de D-06)                                                                                                          | R7, R11, R16 |
+| Arquitecto       | `API_TRUST_PROXY` con la IP o la subred de Caddy en staging y producción                                                                                                                      | R17          |
+| Arquitecto       | Runbook: alerta sobre el `warn` del 50 % del techo por IP y plan B para subir el techo por variable (G-B)                                                                                     | R17          |
+| Backend          | Tareas 5, 7, 8 y 9: WS de cuenta (5), orden por monto (7, D-09), cierre (8) y ranking (9); `GET /orders` y `GET /positions` del contrato 2.1                                                  | R3, R14      |
+| Backend          | Con D-09, guardar una orden por monto rechazada con `quantity = 0` sin violar el `CHECK`                                                                                                      | R1           |
+| Datos de Mercado | `GET /candles` en `apps/market-data` (QA repite V1–V4 contra la ruta)                                                                                                                         | R4           |
+| Datos de Mercado | Escritura de `last:{symbol}` en Redis y umbral de obsolescencia en una sola fuente                                                                                                            | R4, R10      |
+| Frontend         | P3 a P8 de `docs/web/plan-v0.1.md` (F5 a F8, integración real y ranking) con los `data-testid` de `docs/qa/data-testid.md`; pestaña "Ranking" en escritorio (D-29)                            | R14          |
 
 Resueltos: Postgres y Redis en el CI, que además falla si un test queda omitido (PR #14); límite
 de peticiones en login y órdenes (PR #17); división del ítem de `tests/security/` del checklist
@@ -218,8 +223,9 @@ con el override del PR #30; `limit=` vacío en `GET /candles` usa 500 (PR #26); 
 hacia afuera y DEF-004 corregidos por el Backend en el PR #34 (Tarea 3), y DEF-004 cerrado por
 QA; sesión por cookie, logout, límite de login por dispositivo con techo por IP, tope de G-A,
 `coin_device` de 90 días y el `warn` del 50 % (G-B), en el PR #40 (tarea 4), que volteó los 5
-`it.fails` de R17. Falta una prueba de la API que confirme el umbral por símbolo: las propiedades
-no lo ven, porque el arnés ya le da al motor el umbral de cada símbolo.
+`it.fails` de R17; `GET /account` v2 con `accountResponseSchema` (PR #48, tarea 6); contrato 2.1
+con ranking, historial y posiciones (PR #46). Falta una prueba de la API que confirme el umbral por
+símbolo: las propiedades no lo ven, porque el arnés ya le da al motor el umbral de cada símbolo.
 
 ## 7. Decisiones del Gerente
 
@@ -229,8 +235,8 @@ para la aprobación del ranking). Siguen abiertas:
 1. Sanciones y proceso de descargos del reglamento.
 2. Cómo se verifica una persona por cuenta.
 3. Fecha y participantes del simulacro general, al menos dos semanas antes del congreso.
-4. Agregar a D-01 la excepción de cierre total por menos de 10 USD, que hoy solo consta en
-   `docs/engine-rules.md`.
+
+Resuelto: la excepción de cierre total por menos de 10 USD quedó en D-31.
 
 ## 8. Reglas de trabajo de QA
 
@@ -252,7 +258,7 @@ Cada paso sigue el flujo de `docs/agents/qa-seguridad.md`: plan, OK del Gerente,
 `pnpm infra:up`, `pnpm test` (0 omitidos), `pnpm lint`, `/code-review` y PR. Una casilla del
 checklist se marca solo con su evidencia, en el mismo PR.
 
-### Paso 1 — Cierre de R17 y puesta al día (se puede hacer ya; 0,5 sesiones)
+### Paso 1 — Cierre de R17 y puesta al día (hecho en el PR `chore/qa-paso1-cierre-r17`)
 
 - **Objetivo:** dejar el estado de QA alineado con la tarea 4 (PR #40).
 - **Archivos:**
@@ -260,7 +266,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - `tests/security/api-harness.ts` y `tests/security/README.md`: `sessionHeaders` manda solo la
     cookie `coin_session`;
   - `docs/qa/audit-v0.1.md` y la casilla de audit del checklist.
-- **Depende de:** nada. Para la casilla de audit, de G1 (alerta crítica de `cross-spawn`).
+- **Depende de:** nada. La casilla de audit queda desmarcada hasta el override de D-30.
 - **Tests:** A1, DEF-003 y R17 siguen en verde solo con la cookie.
 - **Verificación:** `pnpm --filter @coin/qa test` con 52 o más pasando y 0 omitidos;
   `pnpm audit --json` citado con fecha y commit.
@@ -277,6 +283,9 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - cookie revocada después de `POST /auth/logout` (204) → 401;
   - solo Bearer, sin cookie → 401;
   - control: cookie válida → 200.
+- **Fuera de este paso (G2 del Gerente, 2026-12-03):** el 401 sin cookie de `GET /leaderboard`,
+  `GET /orders` y `GET /positions`, y el cursor manipulado o de otra cuenta, esperan a que existan
+  las rutas. Una ruta que falta no es un defecto.
 - **Nota:** la lista negra usa el `CounterStore` de `TradingRateLimits`, así que el arnés en
   memoria sirve sin Redis.
 - **Verificación:** los casos fallan si se quita la comprobación (lección 3 del archivo del
@@ -305,7 +314,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - un script para crear cuentas sintéticas, con los códigos en un `*.cuentas.csv` que no se sube
     (`.gitignore`);
   - `docs/qa/k6-rafagas-local.md` y `tests/load/README.md`.
-- **Depende de:** nada para correrlo. Para marcar la casilla con evidencia local, de G2.
+- **Depende de:** nada. D-30 dividió la casilla en local y staging.
 - **Criterios:**
   - p95 de confirmación de orden menor a 200 ms;
   - 0 órdenes duplicadas;

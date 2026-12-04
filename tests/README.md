@@ -3,13 +3,13 @@
 Carpeta del **Agente QA + Seguridad**. Paquete `@coin/qa` del monorepo. Ningún otro agente
 escribe aquí sin avisar a QA; QA no escribe en `apps/` ni en `packages/`.
 
-| Carpeta       | Contenido                                               | Herramienta         | Estado                        |
-| ------------- | ------------------------------------------------------- | ------------------- | ----------------------------- |
-| `properties/` | Invariantes contables del motor                         | Vitest y fast-check | 16 propiedades                |
-| `load/`       | Escenarios de carga                                     | k6                  | 1 escenario, sin ejecutar     |
-| `e2e/`        | Flujos completos en navegador, escritorio y móvil       | Playwright          | Vacía                         |
-| `security/`   | Autorización, validación de entradas y abuso            | Vitest y fast-check | Payloads v2; sesión pendiente |
-| `audit/`      | Consultas y scripts de auditoría del ranking y el libro | SQL sobre Postgres  | Vacía                         |
+| Carpeta       | Contenido                                               | Herramienta         | Estado                                        |
+| ------------- | ------------------------------------------------------- | ------------------- | --------------------------------------------- |
+| `properties/` | Invariantes contables del motor                         | Vitest y fast-check | 16 propiedades                                |
+| `load/`       | Escenarios de carga                                     | k6                  | `ws-market-500.js`, corrido en local (PR #25) |
+| `e2e/`        | Flujos completos en navegador, escritorio y móvil       | Playwright          | Vacía                                         |
+| `security/`   | Autorización, validación de entradas y abuso            | Vitest y fast-check | Payloads v2 y R17; sesión pendiente           |
+| `audit/`      | Consultas y scripts de auditoría del ranking y el libro | SQL sobre Postgres  | Vacía                                         |
 
 Los reportes viven en `docs/qa/`: plan de pruebas, defectos y reglamento anti-trampa.
 
