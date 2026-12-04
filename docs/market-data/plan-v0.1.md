@@ -70,7 +70,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
     25–33 MB. Con `tsx`: RSS 103–122 MB.
   - Almacén lleno (31 × 6 × 1000 = 186.000 velas), medido aparte: +28,8 MB de heap y +56 MB de RSS.
   - Peor caso proyectado (no medido): ~190 MB de RSS. Se alcanza cuando el historial del paso 2
-    llene el almacén. Avisado al Gerente (límite pedido: 150 MB).
+    llene el almacén. Aceptado por el Gerente (G3, opción A, 2026-12-04): los ~130 MB de partida ya
+    los usa el proceso sin este cambio; el paso 1 suma ~29 MB de heap.
 - **Sin historial (paso 2), la gráfica solo ve las velas desde que arrancó el servicio.**
 
 ## Paso 2 — Historial desde Binance al arrancar y al reconectar
