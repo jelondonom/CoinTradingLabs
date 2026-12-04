@@ -3,6 +3,7 @@ import {
   WS_MARKET_PATH,
   marketClientMessageSchema,
   parseWsMessage,
+  type Candle,
   type CandleInterval,
   type HealthResponse,
   type InstrumentSymbol,
@@ -14,6 +15,9 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { CandleAggregator } from './candle-aggregator.js';
+import type { CandleStore } from './candles/candle-store.js';
+import { MemoryCandleStore } from './candles/memory-candle-store.js';
+import { registerCandlesRoute } from './gateway/candles-route.js';
 import { symbolStatus } from './gateway/stale-tracker.js';
 
 type Subscription = {
@@ -43,6 +47,8 @@ export type MarketDataAppOptions = {
   logLevel?: string;
   /** Chequeos extra para `/health`. Si alguno falla, el servicio se reporta `degraded`. */
   checks?: Record<string, () => Promise<boolean>>;
+  /** Dónde se guardan las velas terminadas. Por defecto, en memoria. */
+  candleStore?: CandleStore;
 };
 
 export async function buildApp(options: MarketDataAppOptions = {}): Promise<MarketDataApp> {
@@ -58,9 +64,14 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   /** Último tick enviado de cada símbolo: llega a quien se suscribe después (D-28). */
   const lastTicks = new Map<InstrumentSymbol, Tick>();
   const candles = new CandleAggregator();
+  const candleStore = options.candleStore ?? new MemoryCandleStore();
   let lastTickAt = 0;
 
   await server.register(websocket);
+  registerCandlesRoute(server, {
+    store: candleStore,
+    currentCandle: (symbol, interval) => candles.currentCandle(symbol, interval),
+  });
 
   server.get('/health', async () => {
     const checks: HealthResponse['checks'] = {
@@ -131,12 +142,22 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     lastTicks.set(tick.symbol, tick);
     const tickPayload = JSON.stringify({ type: 'tick', data: tick } satisfies MarketServerMessage);
     const candlePayloads = new Map<CandleInterval, string>();
+    const closedCandles: Candle[] = [];
     for (const interval of CANDLE_INTERVALS) {
-      const candle = candles.update(tick, interval);
+      const { candle, closed } = candles.update(tick, interval);
+      if (closed) closedCandles.push(closed);
       candlePayloads.set(
         interval,
         JSON.stringify({ type: 'candle', data: candle } satisfies MarketServerMessage),
       );
+    }
+    if (closedCandles.length > 0) {
+      // Si el almacén falla, se registra y el servicio sigue repartiendo precios.
+      candleStore
+        .addClosed(closedCandles)
+        .catch((error: unknown) =>
+          server.log.error({ err: error, candles: closedCandles }, 'no se pudieron guardar velas'),
+        );
     }
 
     for (const [socket, subscription] of clients) {
