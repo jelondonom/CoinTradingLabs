@@ -198,8 +198,9 @@ archivos.
 
 El contrato v2 (PR #11, `CONTRACT_VERSION = 2`) cumple también las solicitudes 1, 2, 4 y 7. La API
 ya adopta la 1 (`stale_price` y `below_minimum` salen tal cual en `rejectReason`), la 2 y la 4.
-De la 7 ya usa `loginRequestSchema` y el formato de error; faltan la cookie de sesión (tarea 4) y
-`GET /account` con `accountResponseSchema` (tarea 6). El cierre de esta sección es la tarea 11.
+La 7 ya está adoptada completa: `loginRequestSchema`, el formato de error, la cookie de sesión
+(tarea 4, PR #40) y `GET /account` con `accountResponseSchema` (tarea 6). El cierre de esta sección
+es la tarea 11.
 
 ## 11. API REST V0
 
@@ -221,7 +222,13 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
 | `POST /auth/login`  | No     | Recibe `loginRequestSchema`; responde `loginResponseSchema` y la cookie `coin_session` |
 | `POST /auth/logout` | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                 |
 | `POST /orders`      | Sí     | Recibe `placeOrderRequestSchema` y devuelve la orden (`orderSchema`)                   |
-| `GET /account`      | Sí     | Devuelve `{ account, positions }` con las posiciones abiertas                          |
+| `GET /account`      | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)     |
+
+- **`GET /account`** (tarea 6): `account` trae además `realizedPnl` (suma de `realized_pnl` de
+  todas las posiciones de la cuenta, abiertas y cerradas) y `unrealizedPnl` (suma de las abiertas,
+  valoradas al `bid`, §7). Saldo, posiciones y P&L realizado se leen en una sola transacción de
+  solo lectura con `RepeatableRead` (Gerente, 2026-12-02), así que se cumple el invariante 4 de §9
+  al centavo aunque una orden se ejecute en medio.
 
 - **Ingreso**: un código de inscripción por asistente, sin contraseña (aprobado por
   el Gerente el 2026-11-16). El código se recorta antes de medir su largo (de 4 a 64, DEF-004) y

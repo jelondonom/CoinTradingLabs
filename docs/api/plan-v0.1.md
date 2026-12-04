@@ -1,9 +1,9 @@
 # Plan del Agente Backend Motor de Trading — V0.1
 
-Actualizado: 2026-12-01, sobre `main` `b1abd56`. Fuentes:
+Actualizado: 2026-12-02, sobre `main` `9bc6a7a`. Fuentes:
 
-- `docs/decisiones-gerente.md` (D-01 a D-22);
-- ADR-0004 (contrato v2);
+- `docs/decisiones-gerente.md` (D-01 a D-32);
+- ADR-0004 (contrato v2) y ADR-0005 (contrato 2.1);
 - `docs/engine-rules.md`;
 - `docs/checklist-v0.md`;
 - las decisiones del Gerente G1–G8, G-A, G-B y G-C, y las respuestas del Arquitecto y de QA (al
@@ -27,6 +27,9 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
   5. Traer `main` y repetir los tests.
   6. Push y PR con la plantilla llena.
   7. El merge lo hace el Gerente.
+- **Base de pruebas compartida** (Gerente, 2026-12-02): Backend y QA usan la misma base
+  `coin_api_test`. Antes de correr tests de integración (`pnpm test`) se avisa al Gerente y se
+  espera su OK; nunca a la vez que QA. `pnpm lint` y `pnpm build` no tocan la base.
 - **Una sola voz:** lo que haga falta de otro agente se le pide al Gerente en un mensaje G<n>, con
   opciones y recomendación. Nunca directamente a otro agente.
 - **Reglas del motor:** si una tarea cambia una regla, actualiza `docs/engine-rules.md` y avisa a QA
@@ -53,6 +56,7 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Alerta alta de `effect`                                              | PR #30 del Arquitecto, verificado; QA lo cerró en Q10 |
 | Tarea 3: errores del contrato, `stale_price` hacia afuera y DEF-004  | PR #34                                                |
 | Tarea 4: sesión por cookie, logout y límite de login por dispositivo | PR #40                                                |
+| Tarea 6: `GET /account` con `accountResponseSchema`                  | PR de `feat/api-account-v2`                           |
 
 Con la tarea 4 están hechos:
 
@@ -61,32 +65,23 @@ Con la tarea 4 están hechos:
   techo;
 - G-A, G-B, G-C y los 5 casos de QA en `tests/security/login-device.integration.test.ts`.
 
-## Orden (Gerente, 2026-11-27)
+## Orden (Gerente, 2026-12-02, G10)
 
-6 → 5 → 7 → 8. Después, la 9 (ranking) y los GET de posiciones, órdenes e historial, cuando el
-contrato 2.1 esté en `main`. La 10 (scripts) se puede hacer con datos inventados, y la 11 va al
-final.
+6 → 5 → listas (`GET /orders` y `GET /positions`) → 7 → 8 → 9. La 10 (scripts) se puede hacer
+con datos inventados, y la 11 va al final. Motivo: el Frontend necesita primero el WS de cuenta
+(saldo y equity en vivo); las listas, después, para posiciones e historial, que va tras la tarea 7.
 
-## Paso 1 — Tarea 6: `GET /account` con `accountResponseSchema`
+## Paso 1 — Tarea 6: `GET /account` con `accountResponseSchema` (hecho)
 
-- **Objetivo:** que `GET /account` responda `{ account: accountView, positions }`, con
-  `realizedPnl` y `unrealizedPnl`.
-- **Archivos:** `apps/api/src/modules/accounts/get-account.ts`, `routes.ts` y
-  `trading.integration.test.ts`.
-- **Cálculo:**
-  - `realizedPnl`: suma de `positions.realized_pnl` de la cuenta, abiertas y cerradas;
-  - `unrealizedPnl`: `marketValue(quantity, bid) − costBasis` de las abiertas;
-  - invariante: `equity − initialBalance = realizedPnl + unrealizedPnl`, al centavo.
-
-  Se borra el tipo local `AccountView` y se usa `AccountResponse` del contrato.
-
-- **Depende de:** nada.
-- **Tests:**
-  - la respuesta pasa `accountResponseSchema.parse`;
-  - el invariante se cumple después de comprar, vender en parte y cerrar;
-  - una posición sin tick se valora a su precio de entrada.
-- **Se verifica:** `pnpm --filter @coin/api test` en verde con 0 skipped.
-- **Estimado:** 0,5 sesiones. La misma vista sirve para el WS (paso 2).
+- `get-account.ts` responde `AccountResponse` del contrato; se borró el tipo local `AccountView`.
+- `realizedPnl`: suma de `positions.realized_pnl` de la cuenta, abiertas y cerradas.
+  `unrealizedPnl`: suma de `marketValue(quantity, bid) − costBasis` de las abiertas.
+- Saldo, posiciones y P&L realizado se leen en una transacción de solo lectura con
+  `RepeatableRead` (B1, Gerente, 2026-12-02): el invariante
+  `equity − initialBalance = realizedPnl + unrealizedPnl` se cumple al centavo.
+- Tests "GET /account v2" de `trading.integration.test.ts`: `accountResponseSchema.parse`, el
+  invariante en cuenta nueva, compra, venta parcial y cierre, y una posición sin tick valorada a su
+  precio de entrada. La misma vista sirve para el snapshot del WS (paso 2).
 
 ## Paso 2 — Tarea 5: WS de cuenta
 
@@ -103,18 +98,41 @@ final.
     `order.rejected`, `position.update` o `position.closed`, y `account.update`.
   - Eventos por memoria detrás de una interfaz `AccountEvents` (un solo proceso, A2). Se publican
     después del commit, nunca dentro de la transacción.
-- **Depende de:** decisión del Gerente sobre cuántas órdenes trae el snapshot (recomiendo 50).
+  - `account.snapshot` trae las últimas 50 órdenes (D-27), con `ORDERS_DEFAULT_LIMIT` de
+    `@coin/shared`, sin copiar el número.
+- **Depende de:** nada (D-27 resolvió el snapshot).
 - **Tests:**
   - `Origin` malo → 403;
   - sin cookie, vencida o revocada → 4401;
   - el snapshot llega primero;
   - una orden produce los tres eventos en orden;
-  - el vencimiento con el WS abierto da 4401 (reloj falso).
+  - el vencimiento con el WS abierto da 4401 (reloj falso);
+  - el `warn` de D-23 (G-B) también a nivel de ruta (D-27).
 - **Se verifica:** tests en verde. Marca las casillas "Login con cookie… y WS de cuenta
   autenticado (D-04)" y "Eventos del WS de cuenta".
 - **Estimado:** 1,5 sesiones.
 
-## Paso 3 — Tarea 7: orden por monto (D-09)
+## Paso 3 — Listas: `GET /orders` y `GET /positions` (contrato 2.1)
+
+- **Objetivo:** las listas de ADR-0005, en su propio PR (G10).
+- **`GET /orders`** (`ORDERS_PATH`, la misma ruta del `POST`): query con `ordersQuerySchema`
+  (`limit` 50 por defecto, 100 como máximo) y respuesta `ordersResponseSchema`
+  (`{ orders, nextCursor }`), de la más nueva a la más antigua.
+  - Cursor (A9): `base64url("<createdAt en ms>:<id>")`. Orden `createdAt DESC, id DESC`; la página
+    siguiente trae las órdenes con `(createdAt, id) < cursor`, así que una orden nueva no corre las
+    páginas. Usa el índice `orders (account_id, created_at)`.
+  - Un cursor que no se decodifica, sin los dos campos o con un `id` que no es UUID → 400
+    `validation_error`. En la última página, `nextCursor: null`.
+- **`GET /positions`** (`POSITIONS_PATH`): `positionsResponseSchema`, solo las abiertas, con la
+  misma valoración de `GET /account` (A10).
+- **Archivos:** `routes.ts`, un módulo nuevo en `modules/orders/` para el cursor y
+  `trading.integration.test.ts`.
+- **Tests:** esquemas del contrato, paginación sin saltos ni repetidos con una orden nueva en medio,
+  cursor inválido → 400, otra cuenta no ve las órdenes y sin sesión → 401.
+- **Se verifica:** marca la casilla "`GET` de posiciones, órdenes e historial".
+- **Estimado:** 1 sesión.
+
+## Paso 4 — Tarea 7: orden por monto (D-09)
 
 - **Objetivo:** aceptar `amountUsd` y guardar `Order.amountUsd`.
 - **Archivos:** `engine/market-order.ts` o un helper nuevo en `engine/`, `place-order.ts`,
@@ -137,49 +155,49 @@ final.
     monto que no cabe.
 - **Estimado:** 1 sesión.
 
-## Paso 4 — Tarea 8: `POST /positions/:id/close`
+## Paso 5 — Tarea 8: `POST /positions/:id/close`
 
 - **Objetivo:** con `closePositionRequestSchema` (`{ clientOrderId }`), vender la posición completa
-  al `bid`, con la exención de cierre de D-01.
+  al `bid`, aunque valga menos de 10 USD (D-31).
 - **Archivos:** `routes.ts`, `place-order.ts` (refactor para recibir lado, símbolo y cantidad ya
   resueltos) y `trading.integration.test.ts`.
 - **Comportamiento:**
   - 201 si es nueva, 200 si repite el `clientOrderId`;
-  - posición ajena o ya cerrada → 404;
+  - posición ajena o ya cerrada → 404 sin revelar si existe (D-27);
   - `:id` que no es UUID → 400;
   - sin precio → orden rechazada guardada;
   - cuenta en el límite D-13 de órdenes.
-- **Depende de:** decisión del Gerente sobre el 404 (recomiendo 404 sin revelar si la posición
-  existe).
+- **Depende de:** nada (D-27 resolvió el 404).
 - **Tests:** cierre, repetición, otra cuenta, posición ya cerrada, tick obsoleto y dos cierres a la
   vez.
 - **Se verifica:** marca la casilla "Orden por monto (D-09) y `POST /positions/:id/close`".
 - **Estimado:** 1 sesión.
 
-## Paso 5 — Tarea 9: ranking (D-12)
+## Paso 6 — Tarea 9: ranking (D-25)
 
-- **Objetivo:** `GET /leaderboard?cutoff=live|two_day|thirty_day` (A7), con caché, desempate D-12
-  y la foto inmutable del día 2.
+- **Objetivo:** `GET /leaderboard?cutoff=live|two_day|thirty_day` (`LEADERBOARD_PATH`), con caché,
+  el desempate de D-25 y las fotos inmutables del día 2 y del día 30.
 - **Comportamiento:**
   - una sola competencia que termina a los 30 días, más un corte al final del día 2 (G5);
-  - el enum `leaderboard_cutoff` ya tiene `two_day` y `thirty_day`;
-  - foto con trigger append-only y una sola por corte, tomada en una transacción a la hora del
-    corte;
-  - el ranking en vivo se calcula cada pocos segundos, nunca en cada petición;
-  - una foto que todavía no existe → 404.
-- **Depende de:**
-  - el contrato 2.1 con `leaderboard.ts` (Arquitecto);
-  - la fecha del corte del día 2 (Gerente);
-  - G9 (Gerente).
-- **Tests:** foto inmutable, una por corte, orden de D-12 con empates armados a mano y coincidencia
-  con `audit:leaderboard` de QA (D-19).
+  - exige sesión (401); query `leaderboardQuerySchema` y respuesta `leaderboardResponseSchema`,
+    top `LEADERBOARD_TOP_N`, con los valores importados de `@coin/shared`;
+  - `live` no se guarda: se calcula en memoria con caché de pocos segundos, nunca en cada petición
+    (A8). El enum `leaderboard_cutoff` se queda con `two_day` y `thirty_day`;
+  - una foto por corte y por cuenta, con trigger que no deja cambiar ni borrar filas, tomada en una
+    transacción a la hora del corte. Migración: la llave única deja de incluir `taken_at`;
+  - `return_pct` sigue como fracción en `DECIMAL(12,6)`: se trunca hacia −∞ antes de guardar y se
+    multiplica por 100 solo al armar la respuesta (5,12349 % → `5.1234`; −5,12341 % → `-5.1235`);
+  - desempate D-25: mayor retorno; luego menos fills; luego la hora más temprana del último fill
+    (sin fills, la creación de la cuenta). Puestos seguidos desde 1;
+  - `me` va siempre (también dentro del top, con `isMe` en esa fila); `null` solo si la cuenta no
+    tiene puesto en ese corte;
+  - una foto que todavía no existe → 404 `not_found`.
+- **Depende de:** la fecha del corte del día 2 (Gerente), solo para producción; los tests usan
+  fechas inventadas.
+- **Tests:** foto inmutable, una por corte, truncado con negativos, orden de D-25 con empates
+  armados a mano, la respuesta pasa el esquema y coincidencia con `audit:leaderboard` de QA (D-19).
+- **Se verifica:** marca la casilla "Ranking por retorno con caché y desempate".
 - **Estimado:** 1,5 sesiones.
-
-## Paso 6 — GET de posiciones, órdenes e historial
-
-- **Objetivo:** las rutas que defina el contrato 2.1.
-- **Depende de:** el contrato 2.1 (Arquitecto).
-- **Estimado:** 1 sesión.
 
 ## Paso 7 — Tarea 10: script de competencia y script de cuentas (D-20)
 
@@ -215,37 +233,10 @@ dist/scripts/import-accounts.js /private/asistentes.csv /private/asistentes.code
 
 ## Decisiones pendientes del Gerente
 
-**G9. Desempate del ranking (D-12): tres aclaraciones antes de la tarea 9**
-
-- **Contexto.** D-12 (provisional) dice: "retorno con 4 decimales; si empatan, menos órdenes; si
-  siguen empatados, quien llegó primero a ese retorno". Para programarlo sin ambigüedad faltan tres
-  definiciones. La base guarda el retorno como fracción en `leaderboard_snapshots.return_pct`
-  (`DECIMAL(12,6)`).
-- **a. ¿Qué son "4 decimales"?**
-  - Opción 1: porcentaje con 4 decimales (5,1234 %), que distingue diferencias de 0,10 USD sobre
-    100.000.
-  - Opción 2: fracción con 4 decimales (0,0512), que solo distingue 10 USD y produce más empates.
-  - **Recomiendo** la opción 1, truncando hacia abajo, en la línea de D-01: nadie sube por
-    redondeo.
-- **b. ¿Qué cuenta como "orden"?**
-  - Opción 1: solo las ejecutadas (fills).
-  - Opción 2: todas, también las rechazadas.
-  - **Recomiendo** solo las ejecutadas: un rechazo por precio obsoleto no depende del participante.
-- **c. ¿Qué es "llegar primero a ese retorno"?** Con posiciones abiertas, el retorno cambia en cada
-  tick y no hay un momento claro.
-  - **Recomiendo** usar la hora del último fill de la cuenta: el momento en que fijó su cartera
-    final. Sin fills, la hora de creación de la cuenta. Es determinista y QA lo puede reconstruir
-    desde la base.
-- **Bloquea:** la tarea 9 (ranking). No bloquea las tareas 6, 5, 7, 8 ni 10.
-
-Otras decisiones pendientes:
-
 - Fechas de inicio y fin de la competencia y del corte del día 2, y quién entrega la lista de
-  asistentes y cuándo (G3c). Solo hacen falta para correr los scripts en producción.
-- Cuántas órdenes trae `account.snapshot` (paso 2). Recomiendo 50.
-- Si el 404 vale para una posición ajena o ya cerrada (paso 4). Recomiendo que sí.
-- Un test de la ruta para el `warn` de G-B. Hoy está probado solo en el limitador; recomiendo
-  agregarlo en el paso 2, que ya toca los logs.
+  asistentes y cuándo (G3c). Solo hacen falta para correr los scripts y el ranking en producción.
+
+G9 (desempate) quedó resuelto por D-25; el snapshot, el 404 y el `warn` en la ruta, por D-27.
 
 ## Decisiones y respuestas
 
@@ -268,7 +259,19 @@ Otras decisiones pendientes:
   - D-21 (regla de `it.fails`).
 - **Gerente, 2026-11-27:**
   - el dispositivo conocido NO renueva sus 30 días con cada ingreso;
-  - orden 6 → 5 → 7 → 8, y después 9, GET de historial, 10 y 11.
+  - orden 6 → 5 → 7 → 8, y después 9, GET de historial, 10 y 11 (reemplazado el 2026-12-02).
+- **Gerente, 2026-12-02:**
+  - D-23 a D-32 (`docs/decisiones-gerente.md`); para el Backend: D-25 (ranking), D-27 (snapshot de
+    50 órdenes, 404 sin revelar y `warn` en la ruta) y D-31 (cierre por menos de 10 USD);
+  - G10: las listas van en su propio PR, después de la tarea 5 y antes de la 7;
+  - plan de la tarea 6 aprobado; B1: lectura en transacción de solo lectura con `RepeatableRead`;
+  - de acuerdo con las notas del Backend a A8–A10 del Arquitecto;
+  - base de pruebas `coin_api_test` compartida con QA: avisar antes de correr tests de integración.
+- **Arquitecto, 2026-12-02 (contrato 2.1, PR #46, ADR-0005):**
+  - A8: `GET /leaderboard` (`live` en memoria, porcentaje truncado hacia −∞, puestos seguidos,
+    `me` siempre);
+  - A9: `GET /orders` con cursor opaco del Backend;
+  - A10: `GET /positions`, solo las abiertas.
 - **Arquitecto, 2026-11-22:**
   - A1: staging con `NODE_ENV=production`;
   - A2: un proceso de API;
@@ -277,7 +280,7 @@ Otras decisiones pendientes:
   - A5: comando del script y carpeta `/srv/coin/private/`;
   - A6: `*.cuentas.csv` en `.gitignore` y dos borrados en el runbook;
   - A7: `GET /leaderboard?cutoff=…`;
-  - A8: override de `effect`.
+  - A8 (2026-11-22, no confundir con el A8 del 2026-12-02): override de `effect`.
 - **QA:**
   - Q1–Q6: arnés, DEF-003 y umbral por símbolo;
   - Q10: alerta de `effect` cerrada;
