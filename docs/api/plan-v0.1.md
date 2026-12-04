@@ -56,7 +56,8 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Alerta alta de `effect`                                              | PR #30 del Arquitecto, verificado; QA lo cerró en Q10 |
 | Tarea 3: errores del contrato, `stale_price` hacia afuera y DEF-004  | PR #34                                                |
 | Tarea 4: sesión por cookie, logout y límite de login por dispositivo | PR #40                                                |
-| Tarea 6: `GET /account` con `accountResponseSchema`                  | PR de `feat/api-account-v2`                           |
+| Tarea 6: `GET /account` con `accountResponseSchema`                  | PR #48                                                |
+| Tarea 5: WS de cuenta con cookie, `Origin`, 4401, snapshot y eventos | PR de `feat/api-ws-account`                           |
 
 Con la tarea 4 están hechos:
 
@@ -83,34 +84,23 @@ con datos inventados, y la 11 va al final. Motivo: el Frontend necesita primero 
   invariante en cuenta nueva, compra, venta parcial y cierre, y una posición sin tick valorada a su
   precio de entrada. La misma vista sirve para el snapshot del WS (paso 2).
 
-## Paso 2 — Tarea 5: WS de cuenta
+## Paso 2 — Tarea 5: WS de cuenta (hecho)
 
-- **Objetivo:** `/ws/account` autenticado con la cookie, que revisa `Origin`, cierra con 4401 y
-  manda los eventos del contrato `ws-account`.
-- **Archivos:** `app.ts` (o `apps/api/src/ws/`), `env.ts`, `.env.example`, `place-order.ts` y
-  tests nuevos con `app.injectWS`.
-- **Comportamiento:**
-  - `API_ALLOWED_ORIGINS` (obligatoria en producción con `https://<dominio>`). Un `Origin` fuera de
-    la lista → 403 en el handshake, sin 4401.
-  - Sin sesión válida → 4401 al conectar. También cuando la sesión vence (`expiresAt`) o se revoca
-    con logout. No se manda un mensaje `error` antes del 4401.
-  - `account.snapshot` al conectar. Después de cada ejecución, en orden: `order.filled` u
-    `order.rejected`, `position.update` o `position.closed`, y `account.update`.
-  - Eventos por memoria detrás de una interfaz `AccountEvents` (un solo proceso, A2). Se publican
-    después del commit, nunca dentro de la transacción.
-  - `account.snapshot` trae las últimas 50 órdenes (D-27), con `ORDERS_DEFAULT_LIMIT` de
-    `@coin/shared`, sin copiar el número.
-- **Depende de:** nada (D-27 resolvió el snapshot).
-- **Tests:**
-  - `Origin` malo → 403;
-  - sin cookie, vencida o revocada → 4401;
-  - el snapshot llega primero;
-  - una orden produce los tres eventos en orden;
-  - el vencimiento con el WS abierto da 4401 (reloj falso);
-  - el `warn` de D-23 (G-B) también a nivel de ruta (D-27).
-- **Se verifica:** tests en verde. Marca las casillas "Login con cookie… y WS de cuenta
-  autenticado (D-04)" y "Eventos del WS de cuenta".
-- **Estimado:** 1,5 sesiones.
+Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/engine-rules.md`
+§11 ("WS de cuenta").
+
+- `apps/api/src/ws/account-ws.ts`: `Origin` contra `API_ALLOWED_ORIGINS` (403, también sin
+  `Origin`, B3), sesión con la misma `readSession` que REST (`modules/auth/session.ts`), 4401 al
+  conectar sin sesión, al vencer y al hacer logout con ese token, snapshot en la cola de la cuenta
+  con las últimas `ORDERS_DEFAULT_LIMIT` órdenes (D-27), `ping`/`pong`.
+- `apps/api/src/ws/account-events.ts`: `AccountEvents` en memoria (A2), opcional en `TradingDeps`;
+  `buildApp` pone uno si falta, así el arnés de QA no cambia.
+- `place-order.ts` publica después del commit y dentro de la cola: `order.filled`,
+  `position.update` o `position.closed` y `account.update`; un rechazo solo `order.rejected` (B2).
+- `API_ALLOWED_ORIGINS` en `env.ts` y `.env.example`, obligatoria en producción.
+- Tests: `ws/account-ws.integration.test.ts` (base `coin_api_test_ws`), `ws/account-events.test.ts`,
+  `env.test.ts` y el `warn` de G-B en la ruta (D-27) en `trading.integration.test.ts`, con
+  `logStream` de `buildApp`.
 
 ## Paso 3 — Listas: `GET /orders` y `GET /positions` (contrato 2.1)
 
@@ -267,6 +257,9 @@ G9 (desempate) quedó resuelto por D-25; el snapshot, el 404 y el `warn` en la r
   - plan de la tarea 6 aprobado; B1: lectura en transacción de solo lectura con `RepeatableRead`;
   - de acuerdo con las notas del Backend a A8–A10 del Arquitecto;
   - base de pruebas `coin_api_test` compartida con QA: avisar antes de correr tests de integración.
+- **Gerente, 2026-12-04:**
+  - plan de la tarea 5 aprobado. B2 (un rechazo solo manda `order.rejected`) y B3 (sin `Origin` → 403) se aprobaron con el plan sin marcar opción: se aplicó la recomendación del Backend en los
+    dos.
 - **Arquitecto, 2026-12-02 (contrato 2.1, PR #46, ADR-0005):**
   - A8: `GET /leaderboard` (`live` en memoria, porcentaje truncado hacia −∞, puestos seguidos,
     `me` siempre);
