@@ -1,8 +1,9 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-03 (`main` en `9bc6a7a`). Fuentes: `docs/decisiones-gerente.md` (D-28),
+Actualizado: 2026-12-04 (`main` en `72adb17`). Fuentes: `docs/decisiones-gerente.md` (D-28),
 ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
-órdenes del Gerente del 2026-11-27 y del 2026-12-03. Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
+órdenes del Gerente del 2026-11-27, 2026-12-03 y 2026-12-04. Si este plan choca con
+`decisiones-gerente.md`, manda `decisiones-gerente.md`.
 Se pone al día en el PR de cada tarea que lo cambie.
 
 ## Reglas para cada paso
@@ -24,7 +25,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
   e intervalo desde los ticks (`openTime = floor(ts / intervalMs) * intervalMs`). No guarda las
   velas terminadas.
 - `publishTick` en `apps/market-data/src/app.ts`: por cada tick arma las 6 velas y manda por WS
-  la del intervalo que pidió cada cliente (`candleInterval` en `subscribe`).
+  la del intervalo que pidió cada cliente (`candleInterval` en `subscribe`), solo de sus
+  `candleSymbols` si los indicó (A11).
 - Contrato: `packages/shared/src/candle.ts` (`CANDLES_PATH = '/candles'`, `candlesQuerySchema`,
   `candlesResponseSchema`, `CANDLES_DEFAULT_LIMIT = 500`, `CANDLES_MAX_LIMIT = 1000`).
 - Enrutamiento: Vite ya manda `^/market/` a market-data quitando `/market`
@@ -32,16 +34,17 @@ Se pone al día en el PR de cada tarea que lo cambie.
 
 ## Antes del paso 1 — WS de mercado (orden G1 → A11 → paso 1, Gerente y Arquitecto, 2026-12-03)
 
-- **G1. Último tick al suscribirse (D-28) — HECHO en `feat/market-data-last-tick`.** En el
+- **G1. Último tick al suscribirse (D-28) — HECHO (PR #49).** En el
   `subscribe`, después del `status` de cada símbolo, va su último `tick` si ya tuvo precio; también
   si está obsoleto (el `status` ya dice `stale: true`; Gerente, P1). Sin precio, solo `status`.
   Tests en `app.test.ts` ("último tick al suscribirse (D-28)").
-- **A11. `candleSymbols` en `subscribe` (contrato 2.1, ADR-0005) — SIGUIENTE.** Un `subscribe` con
+- **A11. `candleSymbols` en `subscribe` (contrato 2.1, ADR-0005) — HECHO en
+  `feat/market-data-candle-symbols`.** Un `subscribe` con
   `candleInterval` fija las velas: solo `candleSymbols` o, sin él, todos los suscritos (también
   los que se sumen después). Sin `candleInterval`, las velas no cambian. `unsubscribe` quita el
   símbolo de ticks y de `candleSymbols`. **A11.1** (Arquitecto, 2026-12-03): si `candleSymbols`
   queda vacía, no llegan velas hasta otro `subscribe` con `candleInterval`; no vuelve a "todos".
-  Estimado: 0,25 sesiones.
+  Tests en `app.test.ts` ("candleSymbols en subscribe (contrato 2.1)").
 
 ## Paso 1 — `GET /candles` con almacén en memoria
 
