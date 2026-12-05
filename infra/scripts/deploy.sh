@@ -79,8 +79,8 @@ fail() {
   if [ -n "$incompatible" ]; then
     # Corren las imágenes de este commit: el estado lo dice, para que rollback.sh vuelva bien.
     save_state
-    record "deploy $tag fallido, sin revertir: migración no compatible ($incompatible)"
-    log "no se revierte solo: la migración ($incompatible) no es compatible hacia atrás"
+    record "deploy $tag fallido, sin revertir: migración no compatible: $incompatible"
+    log "no se revierte solo: migración no compatible hacia atrás: $incompatible"
     log "para volver a $previous, en este orden:"
     log "  1. $BIN_DIR/rollback.sh --force"
     log "  2. $BIN_DIR/db-restore.sh ${backup:-<respaldo pre-deploy>} --yes"

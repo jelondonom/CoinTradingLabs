@@ -54,13 +54,15 @@ CA interna; con un dominio real, pide el certificado solo.
 **Operación (P6, `infra/scripts/`):** `deploy.sh <commit>` respalda, construye las imágenes del
 commit, migra, levanta y revisa la salud por Caddy; `rollback.sh` vuelve al commit anterior sin
 build ni tocar la base; `db-backup.sh` guarda 72 respaldos; `db-restore.sh` restaura y reconcilia
-cada saldo con `ledger_entries`.
+cada saldo con `ledger_entries`. Un candado común deja correr un solo script a la vez: el cron de
+respaldos se salta su turno si hay un deploy o una restauración en curso.
 
 **Regla fija de migraciones (Gerente, 2026-12-05):** toda migración es compatible hacia atrás: el
 código del commit anterior debe funcionar con la base ya migrada. Así, si la salud falla, el deploy
 vuelve solo a las imágenes anteriores sin tocar la base. Una migración que no cumple (borrar o
-renombrar tablas o columnas, cambiar un tipo, `SET NOT NULL`) se hace en dos despliegues, o se
-marca con `-- coin:incompatible`. Si el deploy ve una así, no revierte solo: se detiene y dice cómo
+renombrar tablas o columnas, cambiar un tipo, `SET NOT NULL`, columna `NOT NULL` sin `DEFAULT`,
+quitar un `DEFAULT`, `UNIQUE` o `CHECK` en una tabla existente) se hace en dos despliegues, o se
+marca con `-- coin:incompatible`; `deploy.sh` revisa cada sentencia de las migraciones nuevas. Si el deploy ve una así, no revierte solo: se detiene y dice cómo
 volver (`rollback.sh --force` y `db-restore.sh` con el respaldo `pre-deploy`).
 
 ## Consecuencias

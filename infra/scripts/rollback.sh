@@ -28,7 +28,7 @@ done
 if [ -n "$current" ] && [ -z "$force" ]; then
   incompatible="$(incompatible_migrations "$release" "$RELEASES_DIR/$current")"
   if [ -n "$incompatible" ]; then
-    log "la migración ($incompatible) de $current no es compatible hacia atrás"
+    log "$current trae una migración no compatible hacia atrás: $incompatible"
     log "repite con --force y después restaura el respaldo pre-deploy-$current con db-restore.sh"
     exit 1
   fi

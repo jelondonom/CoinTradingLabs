@@ -169,9 +169,10 @@ validate`.
 - **Tests:** en local con la compose de producción: a) respaldo → borrar el volumen → restaurar →
   reconciliar; b) un saldo alterado hace fallar la reconciliación; c) dos commits y rollback
   cronometrado; d) salud rota → vuelta automática; e) migración no compatible y salud rota → se
-  detiene sin revertir. Revisión con shellcheck (imagen Docker, solo local).
-- **Estado:** en PR (`feat/infra-scripts`). Pruebas del 2026-12-05, todas bien: rollback en 11 s,
-  vuelta automática en 8 s, restauración en 12 s.
+  detiene sin revertir; además, el candado frena un respaldo y un deploy durante una restauración.
+  Revisión con shellcheck (imagen Docker, solo local).
+- **Estado:** en PR (`feat/infra-scripts`). Pruebas del 2026-12-05, todas bien: rollback en 10 s,
+  vuelta automática en 9 s, restauración en 11 s.
 - **Entregable:** PR con los scripts y la salida de esas pruebas.
 
 ## P7 — Runbook en borrador
