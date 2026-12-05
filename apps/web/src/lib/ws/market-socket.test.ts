@@ -111,6 +111,24 @@ describe('createMarketSocket', () => {
     ]);
   });
 
+  it('envía candleSymbols y lo repite al reconectar (contrato 2.1)', () => {
+    const { client, sockets } = setup();
+    client.subscribe(['BTCUSD', 'AAPL'], '5m', ['AAPL']);
+    sockets[0]?.open();
+    const expected = {
+      type: 'subscribe',
+      symbols: ['BTCUSD', 'AAPL'],
+      candleInterval: '5m',
+      candleSymbols: ['AAPL'],
+    };
+    expect(sockets[0]?.sent).toEqual([expected]);
+
+    sockets[0]?.close();
+    vi.advanceTimersByTime(500);
+    sockets[1]?.open();
+    expect(sockets[1]?.sent).toEqual([expected]);
+  });
+
   it('cierra la conexión si el servidor queda en silencio', () => {
     const { sockets, states } = setup();
     sockets[0]?.open();
