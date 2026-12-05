@@ -119,5 +119,5 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [ ] k6 de 500 conexiones WebSocket en staging, 2 horas (fase 2, depende de D-06).
 - [ ] k6 de ráfagas contra `POST /orders` y ráfaga de apertura del login, en local (D-30).
 - [ ] k6 de ráfagas contra `POST /orders` y ráfaga de apertura del login, en staging (D-30; depende de D-06).
-- [ ] `pnpm audit` sin vulnerabilidades altas — desmarcada por D-30: el 2026-12-03, sobre `main` en `5ae0594`, `cross-spawn` 7.0.6 da 1 crítica y 1 alta, solo de desarrollo (`docs/qa/audit-v0.1.md`). Se vuelve a marcar con el override de D-30 (desde el 2026-12-12) y `pnpm audit` sin críticas ni altas.
+- [ ] `pnpm audit` sin vulnerabilidades altas — desmarcada por D-30: el 2026-12-05, sobre `main` en `1c5df4c`, `cross-spawn` 7.0.6 da 1 crítica y 2 altas, solo de desarrollo (`docs/qa/audit-v0.1.md`). Se vuelve a marcar con el override de D-30 (desde el 2026-12-12) y `pnpm audit` sin críticas ni altas.
 - [ ] Reporte Go/No-Go de V0.1 — `docs/qa/go-no-go-v0.1.md`.
