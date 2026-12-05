@@ -40,6 +40,18 @@ describe('loadEnv', () => {
     expect(env.redisUrl).toBe('redis://redis:6379');
   });
 
+  it('usa las APIs REST públicas de Binance por defecto y valida las URL', () => {
+    const env = loadEnv({});
+    expect(env.binanceSpotRestUrl).toBe('https://api.binance.com');
+    expect(env.binanceFuturesRestUrl).toBe('https://fapi.binance.com');
+    expect(loadEnv({ BINANCE_SPOT_REST_URL: 'http://127.0.0.1:9999' }).binanceSpotRestUrl).toBe(
+      'http://127.0.0.1:9999',
+    );
+    expect(() => loadEnv({ BINANCE_FUTURES_REST_URL: 'wss://fstream.binance.com' })).toThrow(
+      'Variables de entorno inválidas',
+    );
+  });
+
   it('en desarrollo usa el Redis local por defecto', () => {
     expect(loadEnv({}).redisUrl).toBe('redis://localhost:6379');
   });

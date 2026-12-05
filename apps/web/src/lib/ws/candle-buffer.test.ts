@@ -41,12 +41,78 @@ describe('CandleBuffer', () => {
     expect(buffer.get('ETHUSD')).toEqual([]);
   });
 
-  it('descarta las velas al cambiar de temporalidad', () => {
+  it('reset fija la temporalidad y descarta todas las velas', () => {
     const buffer = new CandleBuffer('1m');
     buffer.push(candle(60_000, 101));
-    expect(buffer.setInterval('1m')).toBe(false);
-    expect(buffer.setInterval('5m')).toBe(true);
+    buffer.push(candle(60_000, 5, { symbol: 'AAPL' }));
+    buffer.reset('5m');
+    expect(buffer.getInterval()).toBe('5m');
     expect(buffer.get('BTCUSD')).toEqual([]);
+    expect(buffer.get('AAPL')).toEqual([]);
+  });
+
+  describe('replaceHistory', () => {
+    it('pone el historial antes de las velas en vivo que llegaron mientras tanto', () => {
+      const buffer = new CandleBuffer('1m');
+      buffer.push(candle(180_000, 103));
+      buffer.replaceHistory('BTCUSD', [candle(60_000, 101), candle(120_000, 102)]);
+      expect(buffer.get('BTCUSD').map((c) => c.close)).toEqual([101, 102, 103]);
+    });
+
+    it('en la última vela del historial gana la de mayor volumen; si empatan, la del WebSocket', () => {
+      const buffer = new CandleBuffer('1m');
+      buffer.push(candle(120_000, 200, { volume: 5 }));
+      buffer.replaceHistory('BTCUSD', [candle(60_000, 101), candle(120_000, 102, { volume: 9 })]);
+      expect(buffer.get('BTCUSD').map((c) => c.close)).toEqual([101, 102]);
+
+      buffer.push(candle(120_000, 300, { volume: 9 }));
+      buffer.replaceHistory('BTCUSD', [candle(60_000, 101), candle(120_000, 102, { volume: 9 })]);
+      expect(buffer.get('BTCUSD').map((c) => c.close)).toEqual([101, 300]);
+    });
+
+    it('al reconectar, el historial llena el hueco y corrige las velas viejas en vivo', () => {
+      const buffer = new CandleBuffer('1m');
+      buffer.push(candle(60_000, 1));
+      buffer.push(candle(120_000, 2));
+      // Hueco: la conexión se cayó y volvió en la vela de 300_000.
+      buffer.push(candle(300_000, 5));
+      buffer.replaceHistory('BTCUSD', [
+        candle(60_000, 11),
+        candle(120_000, 12),
+        candle(180_000, 13),
+        candle(240_000, 14),
+      ]);
+      expect(buffer.get('BTCUSD').map((c) => c.close)).toEqual([11, 12, 13, 14, 5]);
+    });
+
+    it('ignora velas de otro símbolo u otra temporalidad, y un historial vacío', () => {
+      const buffer = new CandleBuffer('1m');
+      buffer.push(candle(60_000, 101));
+      buffer.replaceHistory('BTCUSD', []);
+      buffer.replaceHistory('BTCUSD', [
+        candle(0, 1, { symbol: 'AAPL' }),
+        candle(0, 2, { interval: '5m' }),
+      ]);
+      expect(buffer.get('BTCUSD').map((c) => c.close)).toEqual([101]);
+    });
+
+    it('guarda como mucho 1000 velas, las más recientes', () => {
+      const buffer = new CandleBuffer('1m');
+      const history = Array.from({ length: 1000 }, (_, i) => candle(i * 60_000, i));
+      buffer.push(candle(1000 * 60_000, 1000));
+      buffer.replaceHistory('BTCUSD', history);
+      const stored = buffer.get('BTCUSD');
+      expect(stored).toHaveLength(1000);
+      expect(stored[0]?.close).toBe(1);
+      expect(stored.at(-1)?.close).toBe(1000);
+    });
+
+    it('después del historial, push sigue actualizando la vela en curso', () => {
+      const buffer = new CandleBuffer('1m');
+      buffer.replaceHistory('BTCUSD', [candle(60_000, 101), candle(120_000, 102)]);
+      expect(buffer.push(candle(120_000, 103))).toBe(true);
+      expect(buffer.get('BTCUSD').map((c) => c.close)).toEqual([101, 103]);
+    });
   });
 
   it('avisa a los suscriptores hasta que se dan de baja', () => {

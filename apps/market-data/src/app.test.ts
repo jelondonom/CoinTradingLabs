@@ -66,6 +66,37 @@ describe('market-data', () => {
     const tickAt = (last: number, ts: number) =>
       ({ symbol: 'BTCUSD', bid: last - 1, ask: last + 1, last, ts }) satisfies Tick;
 
+    it('el historial de Binance pisa las velas en vivo del mismo minuto, sin repetir, y siembra la vela en curso', async () => {
+      app = await buildApp();
+      app.publishTick(tickAt(100, start + 30_000));
+      app.publishTick(tickAt(110, start + minute + 1_000));
+      const binance = (index: number, open: number) => ({
+        symbol: 'BTCUSD' as const,
+        interval: '1m' as const,
+        openTime: start + index * minute,
+        open,
+        high: open + 5,
+        low: open - 5,
+        close: open,
+        volume: 3,
+      });
+
+      await app.applyHistory([binance(-1, 90), binance(0, 95)], binance(1, 108));
+      expect(await app.lastClosedOpenTime('BTCUSD', '1m')).toBe(start);
+
+      const response = await app.server.inject({
+        method: 'GET',
+        url: '/candles?symbol=BTCUSD&interval=1m',
+      });
+      const { candles } = candlesResponseSchema.parse(response.json());
+      expect(candles.map((c) => [(c.openTime - start) / minute, c.open, c.volume])).toEqual([
+        [-1, 90, 3],
+        [0, 95, 3],
+        [1, 108, 0],
+      ]);
+      expect(candles.at(-1)).toMatchObject({ high: 113, low: 103, close: 110 });
+    });
+
     it('devuelve las velas terminadas y la vela en curso al final', async () => {
       app = await buildApp();
       app.publishTick(tickAt(100, start + 1_000));

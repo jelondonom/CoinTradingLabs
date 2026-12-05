@@ -5,6 +5,8 @@ import { loadEnv } from './env.js';
 import { RedisTickPublisher } from './gateway/redis-tick-publisher.js';
 import { StaleTracker } from './gateway/stale-tracker.js';
 import { TickConflator } from './gateway/tick-conflator.js';
+import { HistoryBackfill } from './history/backfill.js';
+import { BinanceKlinesClient } from './history/binance-klines.js';
 
 const env = loadEnv();
 const redis = new Redis(env.redisUrl, {
@@ -61,18 +63,37 @@ try {
   if (feed.simulated) {
     log.warn({ feed: feed.name }, 'precios SIMULADOS: no hay proveedor real conectado');
   }
+  // Historial real solo con precios reales: con el feed simulado no coincidiría (paso 2).
+  const backfill =
+    env.feed === 'live'
+      ? new HistoryBackfill({
+          client: new BinanceKlinesClient({
+            spotUrl: env.binanceSpotRestUrl,
+            futuresUrl: env.binanceFuturesRestUrl,
+          }),
+          target: app,
+          logger: {
+            info: (details, message) => log.info(details, message),
+            warn: (details, message) => log.warn(details, message),
+          },
+        })
+      : undefined;
   await app.server.listen({ host: env.host, port: env.port });
   conflator.start();
   staleTracker.start();
   const feedName = feed.name;
+  // Al arrancar y cada vez que el feed vuelve a conectarse: rellena lo que falte.
+  backfill?.schedule();
   await feed.start({
     onTick: (tick) => {
       staleTracker.recordTick(tick.symbol);
       conflator.push(tick);
     },
     onStatus: (status) => {
-      if (status === 'connected') log.info({ feed: feedName }, 'feed conectado');
-      else if (!closing) log.warn({ feed: feedName }, 'feed desconectado');
+      if (status === 'connected') {
+        log.info({ feed: feedName }, 'feed conectado');
+        backfill?.schedule();
+      } else if (!closing) log.warn({ feed: feedName }, 'feed desconectado');
     },
   });
 } catch (error) {

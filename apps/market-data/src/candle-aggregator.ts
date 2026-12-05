@@ -54,6 +54,29 @@ export class CandleAggregator {
     return previous ? { candle, closed: previous } : { candle };
   }
 
+  /**
+   * Siembra la vela en curso con la de Binance (paso 2), para que la vela del arranque o de después
+   * de una caída tenga su open, high y low reales. Más nueva que la actual: la reemplaza sin darla
+   * por terminada (la versión terminada llega con el mismo historial). Misma vela: open de
+   * Binance, high y low extremos de las dos, close del último tick. Más vieja: se ignora. El
+   * volumen sigue en 0 (D-28).
+   */
+  seed(candle: Candle): void {
+    const k = key(candle.symbol, candle.interval);
+    const current = this.current.get(k);
+    if (!current || candle.openTime > current.openTime) {
+      this.current.set(k, { ...candle, volume: 0 });
+      return;
+    }
+    if (candle.openTime < current.openTime) return;
+    this.current.set(k, {
+      ...current,
+      open: candle.open,
+      high: Math.max(current.high, candle.high, candle.open),
+      low: Math.min(current.low, candle.low, candle.open),
+    });
+  }
+
   /** Vela en curso del símbolo e intervalo, si ya hubo ticks. */
   currentCandle(symbol: InstrumentSymbol, interval: CandleInterval): Candle | undefined {
     return this.current.get(key(symbol, interval));

@@ -19,6 +19,7 @@ import type { CandleStore } from './candles/candle-store.js';
 import { MemoryCandleStore } from './candles/memory-candle-store.js';
 import { registerCandlesRoute } from './gateway/candles-route.js';
 import { symbolStatus } from './gateway/stale-tracker.js';
+import type { HistoryTarget } from './history/backfill.js';
 
 type Subscription = {
   symbols: Set<InstrumentSymbol>;
@@ -34,7 +35,7 @@ function wantsCandles(subscription: Subscription, symbol: InstrumentSymbol): boo
   return subscription.candleSymbols?.has(symbol) ?? true;
 }
 
-export type MarketDataApp = {
+export type MarketDataApp = HistoryTarget & {
   server: FastifyInstance;
   /** Envía el tick, y la vela que le corresponde, a los clientes suscritos al símbolo. */
   publishTick: (tick: Tick) => void;
@@ -152,13 +153,16 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
       );
     }
     if (closedCandles.length > 0) {
-      // Si el almacén falla (también si lanza sin devolver la promesa), se registra y el servicio
-      // sigue repartiendo precios.
-      Promise.resolve()
-        .then(() => candleStore.addClosed(closedCandles))
-        .catch((error: unknown) =>
-          server.log.error({ err: error, candles: closedCandles }, 'no se pudieron guardar velas'),
-        );
+      // Se llama en el acto para guardar en orden: una vela cerrada en vivo no debe pisar
+      // después al historial de Binance del mismo minuto. Si el almacén falla (también si lanza
+      // sin devolver la promesa), se registra y el servicio sigue repartiendo precios.
+      const logFailure = (error: unknown) =>
+        server.log.error({ err: error, candles: closedCandles }, 'no se pudieron guardar velas');
+      try {
+        candleStore.addClosed(closedCandles).catch(logFailure);
+      } catch (error) {
+        logFailure(error);
+      }
     }
 
     for (const [socket, subscription] of clients) {
@@ -179,5 +183,23 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     }
   }
 
-  return { server, publishTick, publishStatus, clientCount: () => clients.size };
+  /** Historial de Binance (paso 2): velas terminadas al almacén y la vela en curso al agregador. */
+  async function applyHistory(closed: readonly Candle[], current: Candle | undefined) {
+    if (closed.length > 0) await candleStore.addClosed(closed);
+    if (current) candles.seed(current);
+  }
+
+  async function lastClosedOpenTime(symbol: InstrumentSymbol, interval: CandleInterval) {
+    const [last] = await candleStore.query({ symbol, interval, limit: 1 });
+    return last?.openTime;
+  }
+
+  return {
+    server,
+    publishTick,
+    publishStatus,
+    clientCount: () => clients.size,
+    applyHistory,
+    lastClosedOpenTime,
+  };
 }

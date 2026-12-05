@@ -2,10 +2,12 @@ import {
   SYMBOLS,
   WS_MARKET_PATH,
   type CandleInterval,
+  type InstrumentSymbol,
   type MarketServerMessage,
   type Tick,
 } from '@coin/shared';
 import { useMarketStore } from '../../stores/market-store.js';
+import { useUiStore } from '../../stores/ui-store.js';
 import { CandleBuffer } from './candle-buffer.js';
 import { createMarketSocket, type MarketSocket } from './market-socket.js';
 
@@ -14,10 +16,12 @@ const TICK_FLUSH_MS = 250;
 /** Cada cuánto avanza el reloj sin conexión: basta para notar un umbral de 30 s. */
 export const OFFLINE_CLOCK_MS = 1_000;
 
-/** Velas en vivo de la temporalidad activa. La gráfica las lee sin pasar por React. */
+/** Velas en vivo de la gráfica (símbolo y temporalidad activos). La gráfica las lee sin React. */
 export const candleBuffer = new CandleBuffer('1m');
 
 let socket: MarketSocket | undefined;
+/** Símbolo de la gráfica. Antes de que la gráfica lo fije, el de la interfaz. */
+let chartSymbol: InstrumentSymbol | undefined;
 
 /** Atiende un mensaje del servidor. Los ticks quedan en `pending` hasta el próximo lote. */
 export function handleMarketMessage(
@@ -82,7 +86,8 @@ export function startMarketFeed(): () => void {
     },
   });
   socket = current;
-  current.subscribe(SYMBOLS, candleBuffer.getInterval());
+  chartSymbol ??= useUiStore.getState().symbol;
+  current.subscribe(SYMBOLS, candleBuffer.getInterval(), [chartSymbol]);
 
   const flushTimer = window.setInterval(() => {
     if (pending.size === 0) return;
@@ -98,7 +103,14 @@ export function startMarketFeed(): () => void {
   };
 }
 
-/** Cambia la temporalidad de las velas que envía el servidor. */
-export function setCandleInterval(interval: CandleInterval): void {
-  if (candleBuffer.setInterval(interval)) socket?.subscribe(SYMBOLS, interval);
+/**
+ * Fija de qué símbolo y temporalidad llegan velas (contrato 2.1): solo las del símbolo de la
+ * gráfica. Los ticks siguen llegando de los 31 símbolos. Al cambiar, se descartan las velas en
+ * vivo anteriores: el historial nuevo llega por REST.
+ */
+export function setChartSubscription(symbol: InstrumentSymbol, interval: CandleInterval): void {
+  if (symbol === chartSymbol && interval === candleBuffer.getInterval()) return;
+  chartSymbol = symbol;
+  candleBuffer.reset(interval);
+  socket?.subscribe(SYMBOLS, interval, [symbol]);
 }
