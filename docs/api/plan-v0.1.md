@@ -37,7 +37,11 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 - **D-21:** el PR que arregla un defecto voltea solo su `it.fails`, en cualquier archivo de
   `tests/`, y lo dice en la descripción. Nada más de `tests/`.
 - **Migraciones:** nunca `prisma migrate dev`; se generan con `prisma migrate diff` más SQL a mano,
-  y se revisa que no quede drift.
+  y se revisa que no quede drift. Toda migración es compatible hacia atrás (Gerente, 2026-12-05):
+  la versión anterior del código funciona con la base ya migrada, porque el deploy revierte la
+  imagen si la salud falla, pero no la base. Agregar columnas, tablas o índices, o relajar un
+  CHECK, sí; borrar o renombrar en el mismo deploy, no. Si hace falta romperla, se avisa en el plan
+  y se despliega en dos pasos. Cada plan con migración dice si es compatible y por qué.
 - **Dependencias:** solo con OK del Gerente; la versión exacta se confirma en npm y va en el PR.
 - **Arnés de QA:** construye `TradingRateLimits` con `loadEnv({}).rateLimits` y arma `TradingDeps`
   a mano. Una variable o dependencia nueva necesita default o ser opcional.
@@ -136,7 +140,10 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
     (A4);
   - se quita el bloqueo temporal de `place-order.ts`.
 - **Migración:** columna `orders.amount_usd`. El CHECK `orders_quantity_positive` pasa a
-  `quantity > 0 OR (status = 'rejected' AND amount_usd IS NOT NULL)`.
+  `quantity > 0 OR (status = 'rejected' AND amount_usd IS NOT NULL)`. Compatible hacia atrás: la
+  columna es nueva y admite nulos, el CHECK solo se relaja (el código viejo siempre guarda
+  `quantity > 0`) y el código viejo puede leer una orden con `quantity = 0`, porque `orderSchema`
+  acepta `quantity` no negativa.
 - **Depende de:** QA, que pone al día sus propiedades en su propio PR antes de fusionar, porque
   cambia una regla del motor.
 - **Tests:**
@@ -174,7 +181,9 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
   - `live` no se guarda: se calcula en memoria con caché de pocos segundos, nunca en cada petición
     (A8). El enum `leaderboard_cutoff` se queda con `two_day` y `thirty_day`;
   - una foto por corte y por cuenta, con trigger que no deja cambiar ni borrar filas, tomada en una
-    transacción a la hora del corte. Migración: la llave única deja de incluir `taken_at`;
+    transacción a la hora del corte. Migración: la llave única deja de incluir `taken_at`.
+    Compatible hacia atrás: ningún código anterior lee ni escribe `leaderboard_snapshots`, así
+    que cambiar su llave y agregar el trigger no afecta a la versión anterior;
   - `return_pct` sigue como fracción en `DECIMAL(12,6)`: se trunca hacia −∞ antes de guardar y se
     multiplica por 100 solo al armar la respuesta (5,12349 % → `5.1234`; −5,12341 % → `-5.1235`);
   - desempate D-25: mayor retorno; luego menos fills; luego la hora más temprana del último fill
