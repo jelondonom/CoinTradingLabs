@@ -8,7 +8,7 @@ import {
   type AccountServerMessage,
 } from '@coin/shared';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { createDb, type Db } from '../db/prisma.js';
 import { seedInstruments } from '../db/seed-instruments.js';
@@ -56,12 +56,20 @@ describe.skipIf(!databaseUrl)('WS de cuenta contra Postgres', () => {
   let now = START;
   const ticks = new MemoryTickSource();
   const apps: FastifyInstance[] = [];
+  /** Líneas de log de nivel `error` de todas las apps del archivo: ningún test debe dejar una. */
+  const errorLogs: string[] = [];
+
+  afterEach(() => {
+    expect(errorLogs.splice(0)).toEqual([]);
+  });
 
   /** App con su propio hub de eventos, para poder revisar que no quedan oyentes. */
   async function newApp(tokenTtlMs = 60 * 60 * 1000) {
     const events = new MemoryAccountEvents();
     const app = await buildApp({
       checks: {},
+      logLevel: 'error',
+      logStream: { write: (line) => void errorLogs.push(line) },
       trading: {
         db,
         ticks,
@@ -284,8 +292,15 @@ describe.skipIf(!databaseUrl)('WS de cuenta contra Postgres', () => {
     expect(update).toMatchObject({ type: 'account.update', data: { balance: 69995 } });
 
     ticks.set('BTCUSD', { bid: '62000.00', ask: '62010.00', ts: now });
-    await order(main.app, cookie, { symbol: 'BTCUSD', side: 'sell', quantity: 0.2 });
-    const afterPartial = await drain(client, client.messages.length);
+    // La marca va antes de la orden: los eventos llegan antes de que responda el POST.
+    const beforePartial = client.messages.length;
+    const partial = await order(main.app, cookie, {
+      symbol: 'BTCUSD',
+      side: 'sell',
+      quantity: 0.2,
+    });
+    expect(partial.json().status).toBe('filled');
+    const afterPartial = await drain(client, beforePartial);
     expect(afterPartial.map((message) => message.type)).toEqual([
       'order.filled',
       'position.update',
@@ -296,8 +311,10 @@ describe.skipIf(!databaseUrl)('WS de cuenta contra Postgres', () => {
       data: { balance: 82395, equity: 100995, realizedPnl: 398, unrealizedPnl: 597 },
     });
 
-    await order(main.app, cookie, { symbol: 'BTCUSD', side: 'sell', quantity: 0.3 });
-    const afterClose = await drain(client, client.messages.length);
+    const beforeClose = client.messages.length;
+    const close = await order(main.app, cookie, { symbol: 'BTCUSD', side: 'sell', quantity: 0.3 });
+    expect(close.json().status).toBe('filled');
+    const afterClose = await drain(client, beforeClose);
     expect(afterClose.map((message) => message.type)).toEqual([
       'order.filled',
       'position.closed',
@@ -329,6 +346,7 @@ describe.skipIf(!databaseUrl)('WS de cuenta contra Postgres', () => {
     const events = await drain(client, 1);
     expect(events).toEqual([{ type: 'order.rejected', data: rejected.json() }]);
 
+    const beforeReplay = client.messages.length;
     const replay = await order(main.app, cookie, {
       symbol: 'BTCUSD',
       side: 'buy',
@@ -336,7 +354,7 @@ describe.skipIf(!databaseUrl)('WS de cuenta contra Postgres', () => {
       clientOrderId,
     });
     expect(replay.statusCode).toBe(200);
-    expect(await drain(client, client.messages.length)).toEqual([]);
+    expect(await drain(client, beforeReplay)).toEqual([]);
     client.ws.terminate();
   });
 

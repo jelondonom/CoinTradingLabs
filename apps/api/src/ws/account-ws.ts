@@ -49,27 +49,31 @@ export function registerAccountWs(app: FastifyInstance, deps: AccountWsDeps): vo
     },
     (socket, request) => {
       const cleanups: Array<() => void> = [];
+      /** `true` desde que el servidor decide cerrar o el cliente cierra: ya no se manda nada. */
       let closed = false;
-      let socketClosed = false;
+      const runCleanups = (): void => {
+        closed = true;
+        for (const cleanup of cleanups.splice(0)) cleanup();
+      };
       /** Registra una limpieza; si el socket ya se cerró, la corre en el acto (nada queda colgado). */
       const addCleanup = (cleanup: () => void): void => {
-        if (socketClosed) cleanup();
+        if (closed) cleanup();
         else cleanups.push(cleanup);
       };
 
       const send = (message: AccountServerMessage): void => {
         if (!closed) socket.send(JSON.stringify(message));
       };
+      /**
+       * Cierra desde el servidor. Limpia en el acto, sin esperar el evento `close`, que solo llega
+       * cuando el cliente responde al cierre y la conexión termina.
+       */
       const close = (code: number, reason: string): void => {
         if (closed) return;
-        closed = true;
+        runCleanups();
         socket.close(code, reason);
       };
-      socket.on('close', () => {
-        closed = true;
-        socketClosed = true;
-        for (const cleanup of cleanups.splice(0)) cleanup();
-      });
+      socket.on('close', runCleanups);
 
       // Los mensajes que lleguen antes del snapshot esperan a que salga: el snapshot siempre es
       // lo primero que recibe el cliente.
