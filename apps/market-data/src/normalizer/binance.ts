@@ -18,7 +18,8 @@ export type RejectReason = 'invalid_json' | 'invalid_shape' | 'unknown_symbol' |
 
 export type NormalizeResult = { ok: true; tick: Tick } | { ok: false; reason: RejectReason };
 
-function roundTo(value: number, decimals: number): number {
+/** Redondea a `decimals` decimales. Lo usan el normalizador y el historial de klines. */
+export function roundTo(value: number, decimals: number): number {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
 }

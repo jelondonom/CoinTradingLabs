@@ -1,0 +1,54 @@
+# Un solo origen (ADR-0004, ADR-0006). `COIN_DOMAIN` es el subdominio del entorno (D-32); sin él
+# es `localhost`, con certificado de la CA interna de Caddy, para la prueba local.
+#
+# IP real del cliente (D-23): Caddy reemplaza `X-Forwarded-For` por la IP que ve y no confía en la
+# cabecera que mande el cliente (sin `trusted_proxies`). La API solo confía en la IP fija de Caddy
+# (`API_TRUST_PROXY=172.30.0.10`). Si algún día hay una CDN delante, aquí hará falta
+# `trusted_proxies`.
+
+{$COIN_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Login, órdenes, cuenta, posiciones y ranking: `api` sin el prefijo `/api`.
+	handle_path /api/* {
+		reverse_proxy api:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	# Velas REST: `market-data` sin el prefijo `/market`.
+	handle_path /market/* {
+		reverse_proxy market-data:3001 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	# WebSocket privado de cuenta y público de mercado, con la misma ruta.
+	handle /ws/account {
+		reverse_proxy api:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle /ws/market {
+		reverse_proxy market-data:3001 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	# Archivos con hash de Vite: caché larga y 404 si no existen. Tras un despliegue o un rollback,
+	# una página vieja que pide un chunk borrado recibe 404, no `index.html` como si fuera JS.
+	handle /assets/* {
+		root * /srv/web
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# La web: archivo estático o `index.html`, para que recargar `/ingreso` funcione. Sin caché,
+	# para que cada despliegue llegue al recargar.
+	handle {
+		root * /srv/web
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

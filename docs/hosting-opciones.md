@@ -43,16 +43,22 @@ Sobre el tamaño: QA dirá con la prueba de carga si basta 2/4. Mi propuesta es 
   API (spot y futuros USDⓈ-M) no listan países ni el código 451. El estado de Colombia, México,
   Finlandia y Brasil queda [SIN VERIFICAR].
 - Por eso la prueba real es el **primer paso de P9** (aprobado por el Gerente el 2026-12-03): una
-  máquina por horas en la región elegida corre estos dos comandos antes de contratar el plan
-  mensual. Los hosts son los de `.env.example`.
+  máquina por horas en la región elegida corre estos comandos antes de contratar el plan mensual.
+  Comprueba los dos WebSocket del feed (hosts de `.env.example`) y los dos REST de velas que
+  market-data pide al arrancar (paso 2 de Datos, aviso del Gerente del 2026-12-05).
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://fapi.binance.com/fapi/v1/ping
-docker run --rm node:24-alpine node -e "const w=new WebSocket('wss://fstream.binance.com/ws/btcusdt@bookTicker');w.onmessage=e=>{console.log('ok',String(e.data).slice(0,60));process.exit(0)};w.onerror=()=>{console.log('error');process.exit(1)};setTimeout(()=>{console.log('timeout');process.exit(1)},10000)"
+curl -s -o /dev/null -w 'spot klines %{http_code}\n' 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1'
+curl -s -o /dev/null -w 'futuros klines %{http_code}\n' 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=1'
+for u in wss://stream.binance.com:9443/ws/btcusdt@bookTicker wss://fstream.binance.com/ws/btcusdt@bookTicker; do
+  docker run --rm node:24-alpine node -e "const w=new WebSocket(process.argv[1]);w.onmessage=e=>{console.log('ok',process.argv[1].split('/')[2]);process.exit(0)};w.onerror=()=>{console.log('error',process.argv[1]);process.exit(1)};setTimeout(()=>{console.log('timeout',process.argv[1]);process.exit(1)},10000)" "$u"
+done
 ```
 
-Resultado bueno: `200` y luego `ok {…}`. Un `451`, un `403`, un `error` o un `timeout` quieren
-decir que esa región no sirve.
+Resultado bueno: `spot klines 200`, `futuros klines 200`, `ok stream.binance.com:9443` y
+`ok fstream.binance.com`. Un `451`, un `403`, un `error` o un `timeout` en cualquiera de los cuatro
+quieren decir que esa región no sirve. Desde la conexión local del Gerente, el 2026-12-05, los
+cuatro dan bien.
 
 ## Opción 1 — Oracle Cloud Infrastructure, Bogotá
 

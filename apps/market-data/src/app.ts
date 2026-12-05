@@ -3,6 +3,7 @@ import {
   WS_MARKET_PATH,
   marketClientMessageSchema,
   parseWsMessage,
+  type Candle,
   type CandleInterval,
   type HealthResponse,
   type InstrumentSymbol,
@@ -14,7 +15,11 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { CandleAggregator } from './candle-aggregator.js';
+import type { CandleStore } from './candles/candle-store.js';
+import { MemoryCandleStore } from './candles/memory-candle-store.js';
+import { registerCandlesRoute } from './gateway/candles-route.js';
 import { symbolStatus } from './gateway/stale-tracker.js';
+import type { HistoryTarget } from './history/backfill.js';
 
 type Subscription = {
   symbols: Set<InstrumentSymbol>;
@@ -30,7 +35,7 @@ function wantsCandles(subscription: Subscription, symbol: InstrumentSymbol): boo
   return subscription.candleSymbols?.has(symbol) ?? true;
 }
 
-export type MarketDataApp = {
+export type MarketDataApp = HistoryTarget & {
   server: FastifyInstance;
   /** Envía el tick, y la vela que le corresponde, a los clientes suscritos al símbolo. */
   publishTick: (tick: Tick) => void;
@@ -43,6 +48,8 @@ export type MarketDataAppOptions = {
   logLevel?: string;
   /** Chequeos extra para `/health`. Si alguno falla, el servicio se reporta `degraded`. */
   checks?: Record<string, () => Promise<boolean>>;
+  /** Dónde se guardan las velas terminadas. Por defecto, en memoria. */
+  candleStore?: CandleStore;
 };
 
 export async function buildApp(options: MarketDataAppOptions = {}): Promise<MarketDataApp> {
@@ -58,9 +65,14 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   /** Último tick enviado de cada símbolo: llega a quien se suscribe después (D-28). */
   const lastTicks = new Map<InstrumentSymbol, Tick>();
   const candles = new CandleAggregator();
+  const candleStore = options.candleStore ?? new MemoryCandleStore();
   let lastTickAt = 0;
 
   await server.register(websocket);
+  registerCandlesRoute(server, {
+    store: candleStore,
+    currentCandle: (symbol, interval) => candles.currentCandle(symbol, interval),
+  });
 
   server.get('/health', async () => {
     const checks: HealthResponse['checks'] = {
@@ -131,12 +143,26 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     lastTicks.set(tick.symbol, tick);
     const tickPayload = JSON.stringify({ type: 'tick', data: tick } satisfies MarketServerMessage);
     const candlePayloads = new Map<CandleInterval, string>();
+    const closedCandles: Candle[] = [];
     for (const interval of CANDLE_INTERVALS) {
-      const candle = candles.update(tick, interval);
+      const { candle, closed } = candles.update(tick, interval);
+      if (closed) closedCandles.push(closed);
       candlePayloads.set(
         interval,
         JSON.stringify({ type: 'candle', data: candle } satisfies MarketServerMessage),
       );
+    }
+    if (closedCandles.length > 0) {
+      // Se llama en el acto para guardar en orden: una vela cerrada en vivo no debe pisar
+      // después al historial de Binance del mismo minuto. Si el almacén falla (también si lanza
+      // sin devolver la promesa), se registra y el servicio sigue repartiendo precios.
+      const logFailure = (error: unknown) =>
+        server.log.error({ err: error, candles: closedCandles }, 'no se pudieron guardar velas');
+      try {
+        candleStore.addClosed(closedCandles).catch(logFailure);
+      } catch (error) {
+        logFailure(error);
+      }
     }
 
     for (const [socket, subscription] of clients) {
@@ -157,5 +183,23 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     }
   }
 
-  return { server, publishTick, publishStatus, clientCount: () => clients.size };
+  /** Historial de Binance (paso 2): velas terminadas al almacén y la vela en curso al agregador. */
+  async function applyHistory(closed: readonly Candle[], current: Candle | undefined) {
+    if (closed.length > 0) await candleStore.addClosed(closed);
+    if (current) candles.seed(current);
+  }
+
+  async function lastClosedOpenTime(symbol: InstrumentSymbol, interval: CandleInterval) {
+    const [last] = await candleStore.query({ symbol, interval, limit: 1 });
+    return last?.openTime;
+  }
+
+  return {
+    server,
+    publishTick,
+    publishStatus,
+    clientCount: () => clients.size,
+    applyHistory,
+    lastClosedOpenTime,
+  };
 }

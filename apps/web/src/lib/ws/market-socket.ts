@@ -28,8 +28,15 @@ export type MarketSocketOptions = {
 };
 
 export type MarketSocket = {
-  /** Fija la suscripción deseada. Se reenvía sola después de cada reconexión. */
-  subscribe: (symbols: readonly InstrumentSymbol[], candleInterval: CandleInterval) => void;
+  /**
+   * Fija la suscripción deseada. Se reenvía sola después de cada reconexión. Con `candleSymbols`
+   * (contrato 2.1) llegan velas solo de esos símbolos; deben estar en `symbols`.
+   */
+  subscribe: (
+    symbols: readonly InstrumentSymbol[],
+    candleInterval: CandleInterval,
+    candleSymbols?: readonly InstrumentSymbol[],
+  ) => void;
   close: () => void;
 };
 
@@ -108,8 +115,13 @@ export function createMarketSocket(options: MarketSocketOptions): MarketSocket {
   connect();
 
   return {
-    subscribe(symbols, candleInterval) {
-      subscription = { type: 'subscribe', symbols: [...symbols], candleInterval };
+    subscribe(symbols, candleInterval, candleSymbols) {
+      subscription = {
+        type: 'subscribe',
+        symbols: [...symbols],
+        candleInterval,
+        ...(candleSymbols ? { candleSymbols: [...candleSymbols] } : {}),
+      };
       send(subscription);
     },
     close() {

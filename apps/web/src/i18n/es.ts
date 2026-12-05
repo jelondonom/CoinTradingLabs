@@ -26,6 +26,7 @@ export const es = {
   'symbols.forex': 'Divisas',
   'symbols.empty': 'Ningún símbolo coincide con la búsqueda.',
   'symbols.stale': 'Sin datos recientes',
+  'symbols.unavailable': 'No disponible',
   'symbols.change': 'Cambiar símbolo',
   'symbols.up': 'sube',
   'symbols.down': 'baja',
