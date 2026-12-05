@@ -74,10 +74,10 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] DEF-003: una cantidad que no cabe en `orders.quantity` responde 422 `invalid_quantity`, sin orden y auditada — `tests/security/def-003.integration.test.ts` (ya `it`) y el test DEF-003 de `trading.integration.test.ts` en verde; QA cierra el defecto.
 - [x] Límite de peticiones en login y órdenes (D-13) — tests de `rate-limiter.test.ts`, `counter-store.integration.test.ts` y `trading.integration.test.ts` (límites D-13) en verde; QA valida los números.
 - [x] Tabla de velas (D-18) — migración `20261121000000_candles`; tests de `candles.integration.test.ts` en verde; contrato con Datos en `apps/api/prisma/README.md`.
-- [ ] Login con cookie `httpOnly` y WS de cuenta autenticado (D-04).
+- [x] Login con cookie `httpOnly` y WS de cuenta autenticado (D-04) — cookie en el PR #40; WS en la tarea 5: tests de `apps/api/src/ws/account-ws.integration.test.ts` ("Origin fuera de la lista o ausente → 403", "sin cookie, con cookie falsa, vencida o revocada → 4401", "logout con el WS abierto…" y "la sesión vence con el WS abierto…"), en verde con Postgres.
 - [ ] Orden por monto (D-09) y `POST /positions/:id/close`.
 - [ ] `GET` de posiciones, órdenes e historial.
-- [ ] Eventos del WS de cuenta: orden, posición y saldo.
+- [x] Eventos del WS de cuenta: orden, posición y saldo — tests "el snapshot llega primero…", "compra, venta parcial y cierre…" y "una orden rechazada solo produce order.rejected…" de `apps/api/src/ws/account-ws.integration.test.ts`, en verde con Postgres; el de orden falla si se cambia el orden de los eventos.
 - [x] Umbral obsoleto por símbolo desde `shared`; `stale_price` hacia afuera — PR #23 (test "umbral obsoleto por símbolo desde @coin/shared (D-11)") y test "rechazos" de `trading.integration.test.ts` (`stale_price` tal cual); `toPublicRejectReason` borrado.
 - [x] Errores con el formato `apiError` del contrato v2 — `AppError` toma el estado de `API_ERROR_HTTP_STATUS`; tests "errores del contrato (apiErrorSchema)" de `app.test.ts` y `app-error.test.ts` en verde; DEF-004 de QA ya `it` en `api-conformance.test.ts`.
 - [ ] Ranking por retorno con caché y desempate D-12.

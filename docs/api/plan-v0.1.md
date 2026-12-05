@@ -27,9 +27,10 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
   5. Traer `main` y repetir los tests.
   6. Push y PR con la plantilla llena.
   7. El merge lo hace el Gerente.
-- **Base de pruebas compartida** (Gerente, 2026-12-02): Backend y QA usan la misma base
-  `coin_api_test`. Antes de correr tests de integración (`pnpm test`) se avisa al Gerente y se
-  espera su OK; nunca a la vez que QA. `pnpm lint` y `pnpm build` no tocan la base.
+- **Base de pruebas** (Gerente, 2026-12-05; reemplaza la regla del 2026-12-02): la base local
+  (`coin_api_test` y las demás `coin_api_test_*`) es del Backend, que corre `pnpm test` sin pedir
+  permiso. QA valida sus cambios en el CI, salvo cuando escribe tests de integración nuevos: ahí
+  el Gerente avisa al Backend, que no corre tests de integración hasta que la base quede libre.
 - **Una sola voz:** lo que haga falta de otro agente se le pide al Gerente en un mensaje G<n>, con
   opciones y recomendación. Nunca directamente a otro agente.
 - **Reglas del motor:** si una tarea cambia una regla, actualiza `docs/engine-rules.md` y avisa a QA
