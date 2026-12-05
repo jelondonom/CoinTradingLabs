@@ -1,6 +1,11 @@
 import { CANDLE_INTERVAL_MS, candleSchema } from '@coin/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { BinanceHttpError, BinanceKlinesClient, parseKlines } from './binance-klines.js';
+import {
+  BinanceHttpError,
+  BinanceKlinesClient,
+  CLOCK_SKEW_MS,
+  parseKlines,
+} from './binance-klines.js';
 
 const minute = CANDLE_INTERVAL_MS['1m'];
 const start = 30_000_000 * minute;
@@ -43,6 +48,14 @@ describe('parseKlines', () => {
 
   it('solo la última fila puede ser la vela en curso', () => {
     const result = parseKlines('BTCUSD', '1m', [row(0), row(1)], start);
+    expect(result.closed.map((c) => c.openTime)).toEqual([start]);
+    expect(result.current?.openTime).toBe(start + minute);
+  });
+
+  it('con el reloj local adelantado, la última fila recién cerrada sigue siendo la vela en curso', () => {
+    // closeTime de la fila 1 = start + 2 min - 1; el reloj local va casi CLOCK_SKEW_MS adelante.
+    const justClosed = start + 2 * minute - 1 + CLOCK_SKEW_MS - 1;
+    const result = parseKlines('BTCUSD', '1m', [row(0), row(1)], justClosed);
     expect(result.closed.map((c) => c.openTime)).toEqual([start]);
     expect(result.current?.openTime).toBe(start + minute);
   });
@@ -94,10 +107,9 @@ describe('BinanceKlinesClient', () => {
     expect(spot.closed).toHaveLength(2);
   });
 
-  it('un error HTTP lanza BinanceHttpError con Retry-After en milisegundos', async () => {
-    const fetchMock = vi.fn(() =>
-      Promise.resolve(new Response('{}', { status: 429, headers: { 'retry-after': '3' } })),
-    );
+  it('un error HTTP lanza BinanceHttpError con Retry-After en milisegundos y suelta el cuerpo', async () => {
+    const response = new Response('{}', { status: 429, headers: { 'retry-after': '3' } });
+    const fetchMock = vi.fn(() => Promise.resolve(response));
     const client = new BinanceKlinesClient({ ...options, fetch: fetchMock });
 
     const error = await client
@@ -105,6 +117,7 @@ describe('BinanceKlinesClient', () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(BinanceHttpError);
     expect(error).toMatchObject({ status: 429, retryAfterMs: 3000 });
+    expect(response.bodyUsed).toBe(true);
   });
 
   it('una respuesta que no es una lista es un error', async () => {

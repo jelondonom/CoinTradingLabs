@@ -22,6 +22,12 @@ const KLINES_PATH: Record<BinanceMarket, string> = {
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
+/**
+ * Margen de reloj: si el reloj local va adelantado, la última fila de Binance puede seguir en curso
+ * aunque su `closeTime` ya haya pasado aquí. Dentro de este margen no se guarda como terminada.
+ */
+export const CLOCK_SKEW_MS = 5_000;
+
 const decimalString = z.string().regex(/^\d+(\.\d+)?$/);
 
 /** Fila de kline: [openTime, open, high, low, close, volume, closeTime, …]. */
@@ -102,6 +108,8 @@ export class BinanceKlinesClient {
 
     const response = await this.fetchFn(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     if (!response.ok) {
+      // Sin leer ni cancelar el cuerpo, la conexión queda ocupada hasta el recolector de basura.
+      await response.body?.cancel().catch(() => undefined);
       const retryAfter = Number(response.headers.get('retry-after'));
       throw new BinanceHttpError(
         response.status,
@@ -122,7 +130,7 @@ export class BinanceKlinesClient {
 
 /**
  * Convierte filas de Binance en velas del contrato. La última fila es la vela en curso si su
- * `closeTime` aún no pasó; las demás son velas terminadas. Nunca se inventan ni se completan
+ * `closeTime` aún no pasó (con `CLOCK_SKEW_MS` de margen); las demás son velas terminadas. Nunca se inventan ni se completan
  * velas: una fila inválida se descarta.
  */
 export function parseKlines(
@@ -144,7 +152,7 @@ export function parseKlines(
       return;
     }
     const [openTime, open, high, low, close, volume, closeTime] = parsed.data;
-    const isCurrent = index === rows.length - 1 && closeTime > now;
+    const isCurrent = index === rows.length - 1 && closeTime > now - CLOCK_SKEW_MS;
     const candle = candleSchema.safeParse({
       symbol,
       interval,

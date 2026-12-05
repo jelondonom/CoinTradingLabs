@@ -97,18 +97,19 @@ Se pone al día en el PR de cada tarea que lo cambie.
     las últimas 1000. Los 6 intervalos, hasta el paso 3 (Gerente, P2). Si ya corre un relleno,
     queda uno solo pendiente.
   - Una vela de Binance con el mismo `openTime` pisa la guardada en vivo; no se repiten velas.
-  - La última fila con `closeTime` > ahora es la vela en curso: siembra la del agregador con el
-    OHLC de Binance y volumen 0 (Gerente, P1; D-28). Nunca se guarda como terminada.
+  - La última fila con `closeTime` > ahora − 5 s (margen por si el reloj local va adelantado) es
+    la vela en curso: siembra la del agregador con el OHLC de Binance y volumen 0 (Gerente, P1;
+    D-28). Nunca se guarda como terminada.
   - Precios redondeados a `pricePrecision`; volumen de las terminadas = campo `[5]`.
   - Cada fila se valida con Zod y `candleSchema`; una inválida o desalineada se descarta y se
     registra.
   - Reintentos (4 intentos, backoff de 1 s a 30 s) ante red caída, 5xx, 429 y 418; un 429/418
     respeta `Retry-After` y frena a todas las series. Un 4xx distinto no se reintenta. Una serie
     que falla se registra y no frena a las demás: queda con velas en vivo hasta la siguiente
-    reconexión.
-- **Tests:** `binance-klines.test.ts` (7), `backfill.test.ts` (6), `seed` en
+    reconexión. Un error dentro del relleno se registra y no tumba el proceso.
+- **Tests:** `binance-klines.test.ts` (8), `backfill.test.ts` (8), `seed` en
   `candle-aggregator.test.ts` (4), "el historial de Binance pisa las velas en vivo…" en
-  `app.test.ts` y `env.test.ts`. 119 tests de market-data en verde.
+  `app.test.ts` y `env.test.ts`. 122 tests de market-data en verde.
 - **Verificado al arrancar (2026-12-05, `FEED=live`, `node dist/index.js`):**
   - Relleno del arranque: 186 series, 0 fallidas, 170.920 velas, 14,3 s, peso máximo 600 de
     2400/min (futuros).

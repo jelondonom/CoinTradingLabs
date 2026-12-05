@@ -184,6 +184,50 @@ describe('HistoryBackfill', () => {
     expect(report).toMatchObject({ series: 3, failed: 2, candles: 1 });
   });
 
+  it('si no puede leer la última vela guardada, esa serie falla y las demás siguen', async () => {
+    const client = okClient();
+    const { target, applied } = memoryTarget();
+    const backfill = new HistoryBackfill({
+      client,
+      target: {
+        ...target,
+        lastClosedOpenTime: (symbol, interval) =>
+          symbol === 'AAPL'
+            ? Promise.reject(new Error('base caída'))
+            : target.lastClosedOpenTime(symbol, interval),
+      },
+      symbols: ['AAPL', 'BTCUSD'],
+      intervals: ['1m'],
+      ...fakeClock(),
+    });
+
+    const report = await backfill.run();
+    expect(client.requests.map((r) => r.symbol)).toEqual(['BTCUSD']);
+    expect(applied).toHaveLength(1);
+    expect(report).toMatchObject({ series: 2, failed: 1 });
+  });
+
+  it('un error dentro del relleno programado se registra y no queda una promesa rechazada', async () => {
+    const warnings: string[] = [];
+    const backfill = new HistoryBackfill({
+      client: okClient(),
+      target: memoryTarget().target,
+      logger: {
+        info: () => {
+          throw new Error('logger roto');
+        },
+        warn: (_details, message) => warnings.push(message),
+      },
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...fakeClock(),
+    });
+
+    backfill.schedule();
+    await expect(backfill.idle()).resolves.toBeUndefined();
+    expect(warnings).toEqual(['binance: el relleno del historial falló']);
+  });
+
   it('schedule junta los pedidos que llegan mientras corre en uno solo más', async () => {
     const client = okClient();
     const backfill = new HistoryBackfill({

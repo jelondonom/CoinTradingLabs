@@ -131,13 +131,23 @@ export class HistoryBackfill {
         const report = await this.run();
         this.logger.info(report, 'binance: historial de velas al día');
       } while (this.pending);
+    } catch (error) {
+      // Nadie espera esta promesa: un error suelto tumbaría el proceso y los precios.
+      this.logger.warn({ err: error }, 'binance: el relleno del historial falló');
     } finally {
       this.running = undefined;
     }
   }
 
   private async syncSeries(series: Series, report: BackfillReport): Promise<void> {
-    const request = await this.requestFor(series);
+    let request: KlinesRequest;
+    try {
+      request = await this.requestFor(series);
+    } catch (error) {
+      report.failed += 1;
+      this.logger.warn({ ...series, err: error }, 'no se pudo leer la última vela guardada');
+      return;
+    }
     const result = await this.fetchWithRetry(request);
     if (!result) {
       report.failed += 1;
