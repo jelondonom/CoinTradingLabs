@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const booleanFlag = z.enum(['true', 'false']).default('false');
 const webSocketUrl = z.string().regex(/^wss?:\/\/\S+$/, 'debe empezar por ws:// o wss://');
+const httpUrl = z.string().regex(/^https?:\/\/\S+$/, 'debe empezar por http:// o https://');
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -14,6 +15,8 @@ const envSchema = z.object({
   TICK_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
   BINANCE_SPOT_WS_URL: webSocketUrl.default('wss://stream.binance.com:9443'),
   BINANCE_FUTURES_WS_URL: webSocketUrl.default('wss://fstream.binance.com'),
+  BINANCE_SPOT_REST_URL: httpUrl.default('https://api.binance.com'),
+  BINANCE_FUTURES_REST_URL: httpUrl.default('https://fapi.binance.com'),
   MAX_TICKS_PER_SECOND: z.coerce.number().int().min(1).max(20).default(4),
   REDIS_URL: z.url().optional(),
 });
@@ -34,6 +37,9 @@ export type Env = {
   tickIntervalMs: number;
   binanceSpotWsUrl: string;
   binanceFuturesWsUrl: string;
+  /** APIs REST de Binance para el historial de velas (klines). */
+  binanceSpotRestUrl: string;
+  binanceFuturesRestUrl: string;
   /** Máximo de ticks por segundo y símbolo que se envían a los clientes. */
   maxTicksPerSecond: number;
   /** Redis donde se publica el último precio para el motor de trading. */
@@ -71,6 +77,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     tickIntervalMs: env.TICK_INTERVAL_MS,
     binanceSpotWsUrl: env.BINANCE_SPOT_WS_URL,
     binanceFuturesWsUrl: env.BINANCE_FUTURES_WS_URL,
+    binanceSpotRestUrl: env.BINANCE_SPOT_REST_URL,
+    binanceFuturesRestUrl: env.BINANCE_FUTURES_REST_URL,
     maxTicksPerSecond: env.MAX_TICKS_PER_SECOND,
     redisUrl: env.REDIS_URL ?? DEV_REDIS_URL,
   };
