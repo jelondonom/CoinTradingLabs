@@ -39,9 +39,9 @@ un paso.
 
 **Caddy** (`infra/Caddyfile`) replica la tabla de ADR-0004 y sirve la web con `index.html` (sin
 caché) en toda ruta que no sea `/api/*`, `/market/*`, `/ws/*` ni `/assets/*`. `/assets/*` tiene
-caché larga y da 404 si el archivo no existe, para que una página vieja no reciba HTML como JS. El dominio sale de `COIN_DOMAIN` (un subdominio
-por entorno, D-32). Con `localhost`, Caddy usa su CA interna; con un dominio real, pide el
-certificado solo.
+caché larga y da 404 si el archivo no existe, para que una página vieja no reciba HTML como JS.
+El dominio sale de `COIN_DOMAIN` (un subdominio por entorno, D-32). Con `localhost`, Caddy usa su
+CA interna; con un dominio real, pide el certificado solo.
 
 **IP real del cliente (D-23):**
 
@@ -50,6 +50,20 @@ certificado solo.
   no confía en la cabecera del cliente: no tiene `trusted_proxies`.
 - La API confía solo en esa IP (`API_TRUST_PROXY=172.30.0.10`).
 - Si algún día se pone una CDN delante, Caddy necesitará `trusted_proxies` con sus rangos.
+
+**Operación (P6, `infra/scripts/`):** `deploy.sh <commit>` respalda, construye las imágenes del
+commit, migra, levanta y revisa la salud por Caddy; `rollback.sh` vuelve al commit anterior sin
+build ni tocar la base; `db-backup.sh` guarda 72 respaldos; `db-restore.sh` restaura y reconcilia
+cada saldo con `ledger_entries`. Un candado común deja correr un solo script a la vez: el cron de
+respaldos se salta su turno si hay un deploy o una restauración en curso.
+
+**Regla fija de migraciones (Gerente, 2026-12-05):** toda migración es compatible hacia atrás: el
+código del commit anterior debe funcionar con la base ya migrada. Así, si la salud falla, el deploy
+vuelve solo a las imágenes anteriores sin tocar la base. Una migración que no cumple (borrar o
+renombrar tablas o columnas, cambiar un tipo, `SET NOT NULL`, columna `NOT NULL` sin `DEFAULT`,
+quitar un `DEFAULT`, `UNIQUE` o `CHECK` en una tabla existente) se hace en dos despliegues, o se
+marca con `-- coin:incompatible`; `deploy.sh` revisa cada sentencia de las migraciones nuevas. Si el deploy ve una así, no revierte solo: se detiene y dice cómo
+volver (`rollback.sh --force` y `db-restore.sh` con el respaldo `pre-deploy`).
 
 ## Consecuencias
 
