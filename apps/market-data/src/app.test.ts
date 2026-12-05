@@ -1,5 +1,6 @@
 import {
   WS_MARKET_PATH,
+  candlesResponseSchema,
   healthResponseSchema,
   marketServerMessageSchema,
   type InstrumentSymbol,
@@ -10,6 +11,7 @@ import {
 } from '@coin/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp, type MarketDataApp } from './app.js';
+import type { CandleStore } from './candles/candle-store.js';
 
 let app: MarketDataApp | undefined;
 
@@ -58,6 +60,58 @@ async function connect(target: MarketDataApp) {
 }
 
 describe('market-data', () => {
+  describe('GET /candles con las velas de los ticks', () => {
+    const minute = 60_000;
+    const start = 30_000_000 * minute;
+    const tickAt = (last: number, ts: number) =>
+      ({ symbol: 'BTCUSD', bid: last - 1, ask: last + 1, last, ts }) satisfies Tick;
+
+    it('devuelve las velas terminadas y la vela en curso al final', async () => {
+      app = await buildApp();
+      app.publishTick(tickAt(100, start + 1_000));
+      app.publishTick(tickAt(105, start + 30_000));
+      app.publishTick(tickAt(110, start + minute + 1_000));
+      app.publishTick(tickAt(120, start + 2 * minute + 1_000));
+
+      const response = await app.server.inject({
+        method: 'GET',
+        url: '/candles?symbol=BTCUSD&interval=1m',
+      });
+      expect(response.statusCode).toBe(200);
+      const { candles } = candlesResponseSchema.parse(response.json());
+      expect(candles.map((c) => [c.openTime - start, c.open, c.high, c.close])).toEqual([
+        [0, 100, 105, 105],
+        [minute, 110, 110, 110],
+        [2 * minute, 120, 120, 120],
+      ]);
+    });
+
+    it.each([
+      ['rechaza la promesa', () => Promise.reject(new Error('almacén caído'))],
+      [
+        'lanza sin devolver la promesa',
+        () => {
+          throw new Error('almacén caído');
+        },
+      ],
+    ])('si el almacén %s, el tick igual llega a los clientes', async (_, addClosed) => {
+      const failingStore: CandleStore = { addClosed, query: () => Promise.resolve([]) };
+      app = await buildApp({ candleStore: failingStore });
+      const client = await connect(app);
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      await client.waitFor(2);
+
+      app.publishTick(tickAt(100, start + 1_000));
+      app.publishTick(tickAt(110, start + minute + 1_000));
+      await client.waitFor(4);
+      expect(client.messages.slice(2)).toMatchObject([
+        { type: 'tick', data: { last: 100 } },
+        { type: 'tick', data: { last: 110 } },
+      ]);
+      client.close();
+    });
+  });
+
   it('GET /health cumple el contrato', async () => {
     app = await buildApp();
     const response = await app.server.inject({ method: 'GET', url: '/health' });

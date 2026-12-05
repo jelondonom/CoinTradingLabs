@@ -57,7 +57,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [ ] Velas de 1m persistidas en la tabla del Backend (D-18).
 - [ ] Velas derivadas: 5m, 15m, 1h, 4h y 1d.
 - [ ] Historial desde Binance al arrancar y tras reconectar, sin huecos.
-- [ ] REST de velas según el contrato v2.
+- [x] REST de velas según el contrato v2 — `GET /candles` (`gateway/candles-route.ts`): tests de `candles-route.test.ts` (rango, `limit`, 400 `validation_error`, vela en curso al final) en verde; con `FEED=live`, 1m, 5m y 1d cumplen `candlesResponseSchema`. El historial de Binance es otra casilla.
 - [ ] Feed de repetición (`adapters/replay.ts`) con mensajes grabados.
 - [ ] Prueba de reconexión cortando la red.
 
