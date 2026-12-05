@@ -77,8 +77,11 @@ compose_in() {
 }
 
 # Id del contenedor de un servicio de la compose de producción, o vacío si no corre.
+# container_of <servicio> --all: también si está parado.
 container_of() {
-  docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" \
+  local all=()
+  if [ "${2:-}" = --all ]; then all=(--all); fi
+  docker ps -q "${all[@]}" --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" \
     --filter "label=com.docker.compose.service=$1"
 }
 

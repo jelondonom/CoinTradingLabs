@@ -28,17 +28,24 @@ if [ -n "$current" ] && [ -z "$force" ]; then
   incompatible="$(incompatible_migrations "$release" "$RELEASES_DIR/$current")"
   if [ -n "$incompatible" ]; then
     log "la migración ($incompatible) de $current no es compatible hacia atrás"
-    log "restaura el respaldo pre-deploy-$current con db-restore.sh y repite con --force"
+    log "repite con --force y después restaura el respaldo pre-deploy-$current con db-restore.sh"
     exit 1
   fi
 fi
 
 log "volviendo de ${current:-?} a $previous"
-compose_in "$release" up -d --wait --no-build --remove-orphans
-check_health || die "la salud de $previous no responde ok"
-
+healthy=true
+compose_in "$release" up -d --wait --no-build --remove-orphans || healthy=false
+# Ya corren las imágenes de $previous: el estado lo dice aunque la salud falle.
 printf '%s\n' "$previous" >"$STATE_DIR/current"
 printf '%s\n' "$current" >"$STATE_DIR/previous"
 record "rollback a $previous (antes $current)"
 install_scripts "$release"
-log "rollback a $previous en $((SECONDS - started)) s"
+if [ "$healthy" = true ] && check_health; then
+  log "rollback a $previous en $((SECONDS - started)) s"
+  exit 0
+fi
+if [ -n "$force" ]; then
+  die "la salud de $previous no responde ok: si vienes de una migración no compatible, sigue con db-restore.sh y el respaldo pre-deploy-$current"
+fi
+die "la salud de $previous no responde ok"

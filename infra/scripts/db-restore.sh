@@ -28,9 +28,10 @@ log "1/5 respaldo de seguridad de la base actual"
 "$(dirname "$0")/db-backup.sh" pre-restore >/dev/null
 
 log "2/5 parando api y market-data"
+# También los ya parados (por ejemplo, tras una restauración fallida): al final se arrancan.
 apps=()
 for service in api market-data; do
-  id="$(container_of "$service")"
+  id="$(container_of "$service" --all)"
   if [ -n "$id" ]; then
     docker stop "$id" >/dev/null
     apps+=("$id")

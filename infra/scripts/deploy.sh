@@ -58,8 +58,14 @@ fi
 
 restore_hint() {
   if [ -n "$backup" ]; then
-    log "para volver: $BIN_DIR/db-restore.sh $backup --yes y después $BIN_DIR/rollback.sh --force"
+    log "para restaurar la base de antes del despliegue: $BIN_DIR/db-restore.sh $backup --yes"
   fi
+}
+
+save_state() {
+  mkdir -p "$STATE_DIR"
+  [ -z "$previous" ] || printf '%s\n' "$previous" >"$STATE_DIR/previous"
+  printf '%s\n' "$tag" >"$STATE_DIR/current"
 }
 
 # Sin la salud de este commit: revierte a las imágenes anteriores o se detiene.
@@ -69,8 +75,13 @@ fail() {
     die "primer despliegue fallido: no hay versión anterior a la que volver"
   fi
   if [ -n "$incompatible" ]; then
+    # Corren las imágenes de este commit: el estado lo dice, para que rollback.sh vuelva bien.
+    save_state
+    record "deploy $tag fallido, sin revertir: migración no compatible ($incompatible)"
     log "no se revierte solo: la migración ($incompatible) no es compatible hacia atrás"
-    restore_hint
+    log "para volver a $previous, en este orden:"
+    log "  1. $BIN_DIR/rollback.sh --force"
+    log "  2. $BIN_DIR/db-restore.sh ${backup:-<respaldo pre-deploy>} --yes"
     exit 1
   fi
   log "revirtiendo a $previous"
@@ -83,7 +94,7 @@ fail() {
 }
 
 log "4/5 migraciones y arranque"
-if ! compose_in "$release" --profile migrate run --rm migrate; then
+if ! compose_in "$release" --profile migrate run --rm -e PRISMA_HIDE_UPDATE_MESSAGE=1 migrate; then
   log "ERROR: las migraciones de $tag fallaron; los contenedores siguen en ${previous:-ninguno}"
   restore_hint
   exit 1
@@ -93,9 +104,7 @@ compose_in "$release" up -d --wait --remove-orphans || fail "los contenedores de
 log "5/5 salud"
 check_health || fail "la salud de $tag no responde ok"
 
-mkdir -p "$STATE_DIR"
-[ -z "$previous" ] || printf '%s\n' "$previous" >"$STATE_DIR/previous"
-printf '%s\n' "$tag" >"$STATE_DIR/current"
+save_state
 record "deploy $tag (antes ${previous:-ninguno})"
 install_scripts "$release"
 log "desplegado $tag en $((SECONDS - started)) s (anterior: ${previous:-ninguno})"
