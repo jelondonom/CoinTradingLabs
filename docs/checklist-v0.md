@@ -94,7 +94,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] `vite` actualizado (D-15) y archivos sin uso borrados — `vite` 8.3.8 ya es la última versión y `pnpm audit` no reporta `picomatch`, así que se cierra sin cambio (G2; salida en el PR de `chore/web-vite-testids`). `use-market-feed.ts` y `use-api-health.ts`, borrados.
 - [x] `data-testid` acordados con QA — `docs/qa/data-testid.md` (PR #24). Los de lo que ya existe están aplicados en `chore/web-vite-testids`, con una sola copia por nombre, probada en `apps/web/src/app.test.tsx`.
 - [x] Pantalla de ingreso por código (D-04) — `/ingreso` (PR #37) con la cookie real del Backend (PR #40) y el arreglo de `checkSession` (P1, PR de `fix/web-check-session`). Contra la API real, en 360×740 y 1280×800: `DEMO1-AAAAA` entra con `coin_session` `HttpOnly; SameSite=Strict`, que `document.cookie` no ve; al recargar sigue la sesión (`GET /api/account` 200); Salir responde 204 y al recargar queda en `/ingreso` (401).
-- [ ] Historial de velas y temporalidades 1m, 5m y 1h verificadas.
+- [x] Historial de velas y temporalidades 1m, 5m y 1h verificadas — la gráfica pide `GET /market/candles` y se suscribe con `candleSymbols` solo del símbolo activo (P6, PR #59). Con el historial de Binance (PR #58, `FEED=live`, 186 series al día), en 360×740 y 1280×800: 1m, 5m y 1h salen `data-state="ready"` con 500 velas desde la carga, en BTCUSD, AAPL, XAUUSD y EURUSD; sin scroll horizontal ni `data-testid` repetidos. Capturas en el PR de `docs/web-velas-casilla`.
 - [ ] Estado del símbolo: en vivo, sin precio o no disponible (D-05).
 - [ ] Ticket por monto conectado a `POST /orders`, con confirmación y mínimo de 10 USD.
 - [ ] Posiciones con P&L vivo y botón Cerrar.
