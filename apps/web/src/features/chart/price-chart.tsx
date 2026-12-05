@@ -8,10 +8,13 @@ import {
 } from 'lightweight-charts';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n/index.js';
+import { api } from '../../lib/api/index.js';
 import { formatPrice } from '../../lib/format.js';
-import { candleBuffer, setCandleInterval } from '../../lib/ws/market-feed.js';
+import { candleBuffer, setChartSubscription } from '../../lib/ws/market-feed.js';
+import { useMarketStore } from '../../stores/market-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
 import { toBar, toPoint } from './candle-data.js';
+import { createHistoryLoader, isReconnect } from './load-history.js';
 
 type ChartColors = {
   text: string;
@@ -88,7 +91,7 @@ export function PriceChart() {
     const container = containerRef.current;
     if (!chart || !container) return;
 
-    setCandleInterval(interval);
+    setChartSubscription(symbol, interval);
     const { pricePrecision } = getInstrument(symbol);
     const priceFormat = {
       type: 'custom' as const,
@@ -100,6 +103,7 @@ export function PriceChart() {
     const offset = new Date().getTimezoneOffset();
     const history = candleBuffer.get(symbol);
 
+    let setData: (candles: readonly Candle[]) => void;
     let update: (candle: Candle) => void;
     let remove: () => void;
 
@@ -113,7 +117,7 @@ export function PriceChart() {
         borderDownColor: colors.down,
         wickDownColor: colors.down,
       });
-      series.setData(history.map((candle) => toBar(candle, offset)));
+      setData = (candles) => series.setData(candles.map((candle) => toBar(candle, offset)));
       update = (candle) => series.update(toBar(candle, offset));
       remove = () => chart.removeSeries(series);
     } else {
@@ -127,25 +131,50 @@ export function PriceChart() {
               bottomColor: `${colors.accent}00`,
               lineWidth: 2,
             });
-      series.setData(history.map((candle) => toPoint(candle, offset)));
+      setData = (candles) => series.setData(candles.map((candle) => toPoint(candle, offset)));
       update = (candle) => series.update(toPoint(candle, offset));
       remove = () => chart.removeSeries(series);
     }
 
+    setData(history);
     chart.timeScale().scrollToRealTime();
-    let shown = history.length >= 2;
+    let shown = false;
+    const refreshShown = () => {
+      const next = candleBuffer.get(symbol).length >= 2;
+      if (next !== shown) {
+        shown = next;
+        setHasHistory(next);
+      }
+    };
+    shown = history.length >= 2;
     setHasHistory(shown);
 
     const unsubscribe = candleBuffer.subscribe((candle) => {
       if (candle.symbol !== symbol) return;
       update(candle);
-      if (!shown && candleBuffer.get(symbol).length >= 2) {
-        shown = true;
-        setHasHistory(true);
-      }
+      refreshShown();
+    });
+
+    // Historial por REST; las velas en vivo que llegaron mientras tanto se conservan.
+    const loader = createHistoryLoader({
+      symbol,
+      interval,
+      getCandles: api.getCandles,
+      onHistory: (candles) => {
+        candleBuffer.replaceHistory(symbol, candles);
+        setData(candleBuffer.get(symbol));
+        refreshShown();
+      },
+    });
+    loader.load();
+    // Tras una caída del WebSocket, el hueco se llena pidiendo el historial otra vez.
+    const unsubscribeConnection = useMarketStore.subscribe((state, previous) => {
+      if (isReconnect(previous.connection, state.connection)) loader.reloadAfterReconnect();
     });
 
     return () => {
+      unsubscribeConnection();
+      loader.stop();
       unsubscribe();
       // Al desmontar, la gráfica ya fue destruida por el otro efecto y se llevó sus series.
       if (chartRef.current === chart) remove();
