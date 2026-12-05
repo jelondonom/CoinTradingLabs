@@ -18,6 +18,12 @@ source "$(dirname "$0")/lib.sh"
 reason="${1:-manual}"
 [[ "$reason" =~ ^[a-z0-9-]{1,40}$ ]] || die "motivo inválido: $reason (minúsculas, números y -)"
 
+# Si corre un despliegue o una restauración, este respaldo sobra (o saldría a medias): se omite.
+if ! take_lock; then
+  log "otro script de operación está corriendo: no respaldo ahora"
+  exit 0
+fi
+
 pg="$(container_of postgres)"
 [ -n "$pg" ] || die "el contenedor de postgres no está corriendo"
 
@@ -26,7 +32,7 @@ mkdir -p "$BACKUP_DIR"
 file="$BACKUP_DIR/coin-$(date -u +%Y%m%dT%H%M%SZ)-$reason.dump"
 [ -e "$file" ] && die "ya existe $file"
 tmp="$file.partial"
-trap 'rm -f "$tmp"' EXIT
+at_exit "rm -f $(printf '%q' "$tmp")"
 
 # Las variables POSTGRES_* son las del contenedor: no hace falta leer el archivo de secretos.
 # shellcheck disable=SC2016

@@ -4,8 +4,8 @@
 #   deploy.sh <commit>
 #
 # 1. Revisa el archivo de secretos (permisos 600, POSTGRES_PASSWORD, AUTH_TOKEN_SECRET…).
-# 2. Respaldo previo (motivo pre-deploy-<commit>), si ya hay base.
-# 3. Copia el código del commit a $COIN_ROOT/releases/<commit> y construye sus imágenes.
+# 2. Copia el código del commit a $COIN_ROOT/releases/<commit> y construye sus imágenes.
+# 3. Respaldo previo (motivo pre-deploy-<commit>), si ya hay base, justo antes de migrar.
 # 4. Migra (`run --rm migrate`) y levanta todo (`up -d --wait`).
 # 5. Revisa la salud por Caddy y guarda el commit actual y el anterior.
 #
@@ -20,6 +20,7 @@
 source "$(dirname "$0")/lib.sh"
 
 [ $# -eq 1 ] || die "uso: deploy.sh <commit>"
+lock_or_die
 started=$SECONDS
 
 log "1/5 revisando $COIN_ENV_FILE"
@@ -32,15 +33,7 @@ release="$RELEASES_DIR/$tag"
 previous="$(cat "$STATE_DIR/current" 2>/dev/null || true)"
 [ "$previous" != "$tag" ] || die "$tag ya está desplegado"
 
-backup=""
-if [ -n "$(container_of postgres)" ]; then
-  log "2/5 respaldo previo"
-  backup="$("$(dirname "$0")/db-backup.sh" "pre-deploy-$tag")"
-else
-  log "2/5 sin base corriendo (primer despliegue): no hay nada que respaldar"
-fi
-
-log "3/5 código de $tag y build de sus imágenes"
+log "2/5 código de $tag y build de sus imágenes"
 if [ ! -d "$release" ]; then
   mkdir -p "$RELEASES_DIR"
   rm -rf "$release.partial"
@@ -49,6 +42,15 @@ if [ ! -d "$release" ]; then
   mv "$release.partial" "$release"
 fi
 compose_in "$release" --profile migrate build
+
+# Después del build y justo antes de migrar: lo que se opere durante el build queda en el respaldo.
+backup=""
+if [ -n "$(container_of postgres)" ]; then
+  log "3/5 respaldo previo"
+  backup="$("$(dirname "$0")/db-backup.sh" "pre-deploy-$tag")"
+else
+  log "3/5 sin base corriendo (primer despliegue): no hay nada que respaldar"
+fi
 
 incompatible=""
 if [ -n "$previous" ]; then

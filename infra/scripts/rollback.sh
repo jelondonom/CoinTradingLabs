@@ -12,6 +12,7 @@ source "$(dirname "$0")/lib.sh"
 
 force="${1:-}"
 [ -z "$force" ] || [ "$force" = --force ] || die "uso: rollback.sh [--force]"
+lock_or_die
 started=$SECONDS
 
 current="$(cat "$STATE_DIR/current" 2>/dev/null || true)"
@@ -40,7 +41,7 @@ compose_in "$release" up -d --wait --no-build --remove-orphans || healthy=false
 printf '%s\n' "$previous" >"$STATE_DIR/current"
 printf '%s\n' "$current" >"$STATE_DIR/previous"
 record "rollback a $previous (antes $current)"
-install_scripts "$release"
+# Los scripts de $BIN_DIR no se cambian: los del commit anterior pueden ser más viejos.
 if [ "$healthy" = true ] && check_health; then
   log "rollback a $previous en $((SECONDS - started)) s"
   exit 0

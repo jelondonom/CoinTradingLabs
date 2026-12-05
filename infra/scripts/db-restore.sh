@@ -19,24 +19,32 @@ source "$(dirname "$0")/lib.sh"
 file="${1:-}"
 [ -n "$file" ] && [ -f "$file" ] || die "uso: db-restore.sh <archivo.dump> --yes"
 [ "${2:-}" = --yes ] || die "esto borra la base actual; repite el comando con --yes al final"
+lock_or_die
 
 pg="$(container_of postgres)"
 [ -n "$pg" ] || die "el contenedor de postgres no está corriendo"
 docker exec -i "$pg" pg_restore --list <"$file" >/dev/null || die "$file no es un respaldo válido"
 
 log "1/5 respaldo de seguridad de la base actual"
-"$(dirname "$0")/db-backup.sh" pre-restore >/dev/null
+safety="$("$(dirname "$0")/db-backup.sh" pre-restore)"
 
 log "2/5 parando api y market-data"
 # También los ya parados (por ejemplo, tras una restauración fallida): al final se arrancan.
 apps=()
 for service in api market-data; do
-  id="$(container_of "$service" --all)"
-  if [ -n "$id" ]; then
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
     docker stop "$id" >/dev/null
     apps+=("$id")
-  fi
+  done <<<"$(container_of "$service" --all)"
 done
+
+# Si algo falla de aquí en adelante, la API queda apagada y la base puede estar a medias.
+broken() {
+  log "ERROR: $1. api y market-data quedan apagados."
+  log "para volver a la base de antes: $0 $safety --yes"
+  exit 1
+}
 
 # Variables POSTGRES_* del contenedor, no del shell.
 # shellcheck disable=SC2016
@@ -45,10 +53,12 @@ psql_in() { docker exec -i "$pg" sh -c 'psql -X -v ON_ERROR_STOP=1 -At -U "$POST
 log "3/5 recreando la base y restaurando $file"
 # shellcheck disable=SC2016
 docker exec "$pg" sh -c \
-  'dropdb -U "$POSTGRES_USER" --if-exists --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+  'dropdb -U "$POSTGRES_USER" --if-exists --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"' ||
+  broken "no se pudo recrear la base"
 # shellcheck disable=SC2016
 docker exec -i "$pg" sh -c \
-  'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <"$file"
+  'pg_restore --no-owner --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <"$file" ||
+  broken "pg_restore falló y la base quedó a medias"
 
 log "4/5 reconciliando saldos con el libro contable"
 summary="$(psql_in <<'SQL'
@@ -69,7 +79,7 @@ SQL
 )"
 if [ -n "$bad" ]; then
   printf '%s\n' "$bad" >&2
-  die "reconciliación fallida: hay cuentas cuyo saldo no cuadra (arriba, máximo 20). La API queda apagada."
+  broken "reconciliación fallida: hay cuentas cuyo saldo no cuadra (arriba, máximo 20)"
 fi
 log "reconciliación ok: todas las cuentas cuadran"
 

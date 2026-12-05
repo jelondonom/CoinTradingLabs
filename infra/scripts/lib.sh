@@ -34,6 +34,40 @@ die() {
   exit 1
 }
 
+# Limpieza al salir, por cualquier motivo: at_exit "<comando>".
+_cleanup=()
+_run_cleanup() {
+  local command
+  for command in "${_cleanup[@]}"; do eval "$command" || true; done
+}
+trap _run_cleanup EXIT
+at_exit() { _cleanup+=("$1"); }
+
+# Candado común: un solo script de operación a la vez (el cron de respaldos no debe correr en medio
+# de una restauración). Los scripts que llama el que tiene el candado lo heredan
+# (COIN_LOCK_HELD). Devuelve 1 si otro proceso vivo lo tiene.
+LOCK_DIR="$COIN_ROOT/.lock"
+take_lock() {
+  local pid
+  [ "${COIN_LOCK_HELD:-}" = 1 ] && return 0
+  mkdir -p "$COIN_ROOT"
+  if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+    pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+    # Sin pid: otro proceso lo acaba de crear. Con pid vivo: está ocupado.
+    if [ -z "$pid" ] || kill -0 "$pid" 2>/dev/null; then return 1; fi
+    log "aviso: el candado era del proceso $pid, que ya no existe; lo tomo"
+    rm -f "$LOCK_DIR/pid"
+    rmdir "$LOCK_DIR" 2>/dev/null || true
+    mkdir "$LOCK_DIR" 2>/dev/null || return 1
+  fi
+  printf '%s\n' "$$" >"$LOCK_DIR/pid"
+  export COIN_LOCK_HELD=1
+  at_exit "rm -f $(printf '%q' "$LOCK_DIR/pid"); rmdir $(printf '%q' "$LOCK_DIR")"
+}
+lock_or_die() {
+  take_lock || die "otro script de operación está corriendo (candado $LOCK_DIR, pid $(cat "$LOCK_DIR/pid" 2>/dev/null || echo ?))"
+}
+
 is_git_bash() { case "$(uname -s)" in MINGW* | MSYS*) return 0 ;; *) return 1 ;; esac }
 
 # Valor de una variable del archivo de secretos, sin ejecutarlo (`source` correría su contenido).
@@ -77,7 +111,7 @@ compose_in() {
 }
 
 # Id del contenedor de un servicio de la compose de producción, o vacío si no corre.
-# container_of <servicio> --all: también si está parado.
+# container_of <servicio> --all: también si está parado (puede haber varios, uno por línea).
 container_of() {
   local all=()
   if [ "${2:-}" = --all ]; then all=(--all); fi
@@ -107,18 +141,59 @@ check_health() {
   done
 }
 
+# Lee un migration.sql por la entrada e imprime por qué no es compatible hacia atrás, o nada.
+# Revisa sentencia por sentencia, sin comentarios. Lo que toca tablas creadas en la misma migración
+# no cuenta: el código anterior no las usa. Ante la duda, marca: así solo se pierde la vuelta
+# automática, nunca se vuelve a un código que no puede escribir en la base.
+migration_incompatibility() {
+  awk '
+    { sub(/--.*/, ""); sql = sql " " $0 }
+    function table_after(s, re,    t) {
+      if (!match(s, re)) return ""
+      t = substr(s, RSTART, RLENGTH); sub(/.* /, "", t); return t
+    }
+    END {
+      n = split(toupper(sql), st, ";")
+      for (i = 1; i <= n; i++) {
+        gsub(/[[:space:]]+/, " ", st[i]); sub(/^ /, "", st[i])
+        if (st[i] ~ /^CREATE TABLE /) {
+          t = st[i]; sub(/^CREATE TABLE (IF NOT EXISTS )?/, "", t); sub(/[ (].*/, "", t)
+          created[t] = 1
+        }
+      }
+      for (i = 1; i <= n; i++) {
+        s = st[i]
+        altered = table_after(s, "^ALTER TABLE (ONLY )?(IF EXISTS )?[^ ]+")
+        indexed = table_after(s, " ON (ONLY )?[^ (]+")
+        if (s ~ /DROP (TABLE|COLUMN|TYPE) /) { print "borra una tabla, columna o tipo"; exit }
+        if (s ~ /RENAME (COLUMN |TO |VALUE )/ && s !~ /^ALTER INDEX /) { print "renombra"; exit }
+        if (s ~ /ALTER COLUMN [^ ]+ (SET DATA )?TYPE /) { print "cambia un tipo"; exit }
+        if (s ~ /SET NOT NULL/) { print "SET NOT NULL"; exit }
+        if (s ~ /ALTER COLUMN [^ ]+ DROP DEFAULT/) { print "quita un DEFAULT"; exit }
+        m = split(s, parts, /ADD COLUMN /)
+        for (j = 2; j <= m; j++) {
+          if (parts[j] ~ /NOT NULL/ && parts[j] !~ /DEFAULT/) { print "columna NOT NULL sin DEFAULT"; exit }
+        }
+        if (s ~ /^CREATE UNIQUE INDEX / && !(indexed in created)) { print "índice único en tabla existente"; exit }
+        if (s ~ /ADD CONSTRAINT [^ ]+ (UNIQUE|CHECK)/ && !(altered in created)) { print "restricción UNIQUE o CHECK en tabla existente"; exit }
+      }
+    }'
+}
+
 # Migraciones nuevas de <release-nuevo> que no son compatibles hacia atrás con <release-viejo>
-# (ADR-0006). Imprime sus nombres. Patrón conservador: ante la duda, no se revierte solo.
+# (ADR-0006). Imprime "nombre (motivo)" por línea. El marcador `-- coin:incompatible` también cuenta.
 incompatible_migrations() {
-  local old="$1" new="$2" dir name
+  local old="$1" new="$2" dir name reason
   for dir in "$new"/apps/api/prisma/migrations/*/; do
     name="$(basename "$dir")"
     [ -f "$dir/migration.sql" ] || continue
     [ -d "$old/apps/api/prisma/migrations/$name" ] && continue
-    if grep -qiE 'DROP[[:space:]]+(TABLE|COLUMN|TYPE)|RENAME|ALTER[[:space:]]+COLUMN[^;]*[[:space:]]TYPE[[:space:]]|SET[[:space:]]+NOT[[:space:]]+NULL|coin:incompatible' \
-      "$dir/migration.sql"; then
-      printf '%s\n' "$name"
+    if grep -qi 'coin:incompatible' "$dir/migration.sql"; then
+      reason="marcada coin:incompatible"
+    else
+      reason="$(migration_incompatibility <"$dir/migration.sql")"
     fi
+    [ -z "$reason" ] || printf '%s (%s)\n' "$name" "$reason"
   done
 }
 
