@@ -38,7 +38,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] Contrato v2 (D-03, D-04, D-09, D-11) con ADR y `CONTRACT_VERSION = 2` — `docs/adr/0004-contrato-v2.md`, 33 tests en `contracts.test.ts`.
 - [x] Postgres y Redis en el CI: los `*.integration.test.ts` corren — PR #14; corrida #62 de `main` (`166fffa`) con "Tests con Postgres y Redis" y "Verificar que ningún test quedó saltado" en verde.
 - [x] `.gitignore` incluye `.claude/` — `8578dbc`.
-- [ ] Caddy con HTTPS y un solo origen (`/api`, `/ws/*`, velas).
+- [x] Caddy con HTTPS y un solo origen (`/api`, `/ws/*`, velas) — `infra/Caddyfile` e `infra/compose.prod.yml` (ADR-0006); prueba local del 2026-12-04 con `FEED=live`: web e `index.html` en `/ingreso`, `/api/health` y `/market/health` en 200, ticks por `/ws/market`, 429 en el intento 21 con `X-Forwarded-For` falso y la IP del cliente en el log. HTTPS con dominio real, en staging (P9).
 - [ ] Scripts de despliegue, rollback, respaldo y restauración, listos para un VPS con Docker.
 - [x] Opciones de hosting entregadas al Gerente (D-06) — `docs/hosting-opciones.md`: Oracle Bogotá, Vultr Ciudad de México y Hetzner, con precios oficiales del 2026-12-03 y recomendación.
 - [ ] Staging desplegado (después de D-06).

@@ -12,10 +12,10 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 | Paso | Qué                           | Casilla de la checklist          | Depende de                      | ¿Se puede ya? | Sesiones |
 | ---- | ----------------------------- | -------------------------------- | ------------------------------- | ------------- | -------- |
 | P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | 2026-12-12 (D-30)               | No            | 0,5      |
-| P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | En PR         | 0,1      |
-| P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | En PR         | 0,5      |
-| P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | En PR         | 1        |
-| P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | Sí            | 1,5      |
+| P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | Hecho (#54)   | 0,1      |
+| P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | Hecho (#50)   | 0,5      |
+| P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | Hecho (#46)   | 1        |
+| P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | En PR         | 1,5      |
 | P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | No            | 1        |
 | P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | Borrador sí   | 0,5      |
 | P8   | Ruleset de `main`             | —                                | Gerente                         | No            | 0        |
@@ -143,6 +143,9 @@ validate`.
      con un `X-Forwarded-For` falso distinto en cada intento igual reciben 429 al pasar el techo;
   5. en el log de la API, `ip` es la del cliente: ni la de Caddy ni la falsa.
 - **Entregable:** PR con los archivos, el ADR y el resultado de las 5 pruebas.
+- **Estado:** en PR (`feat/infra-prod-local`), aprobado el 2026-12-04. Las 5 pruebas pasaron en
+  local con `FEED=live` (ADR-0006, "Consecuencias"). Archivos: `infra/docker/*.Dockerfile`,
+  `infra/Caddyfile`, `infra/compose.prod.yml`, `.dockerignore`, `.env.example` y ADR-0006.
 
 ## P6 — Scripts de despliegue, rollback, respaldo y restauración
 
