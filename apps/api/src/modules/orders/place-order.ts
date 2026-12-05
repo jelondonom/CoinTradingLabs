@@ -87,7 +87,8 @@ async function publishOrderEvents(
   log: OrderEventsLogger | undefined,
 ): Promise<void> {
   const { events } = deps;
-  if (!events) return;
+  // Nadie escucha esta cuenta: no se lee la base para armar eventos que nadie recibe.
+  if (!events?.hasListeners(accountId)) return;
   try {
     const data = toOrderDto(order);
     if (order.status !== 'filled') {

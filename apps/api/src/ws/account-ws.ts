@@ -10,13 +10,15 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { DEV_ALLOWED_ORIGINS } from '../env.js';
 import { getAccountView } from '../modules/accounts/get-account.js';
-import { readSession } from '../modules/auth/session.js';
+import { readSession, tokenHash } from '../modules/auth/session.js';
 import type { TradingDeps } from '../modules/deps.js';
 import { toOrderDto } from '../modules/dto.js';
 import type { AccountEvents } from './account-events.js';
 
 /** Máximo de `setTimeout` en Node (unos 24,8 días). Una sesión puede durar hasta 31. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
+/** Mensajes del cliente que esperan al snapshot; los demás se descartan. */
+const MAX_PENDING_MESSAGES = 10;
 /** Cierre por error del servidor (RFC 6455). */
 const WS_CLOSE_INTERNAL = 1011;
 
@@ -81,7 +83,12 @@ export function registerAccountWs(app: FastifyInstance, deps: AccountWsDeps): vo
       const ready = new Promise<void>((resolve) => {
         markReady = resolve;
       });
+      // Antes del snapshot se guardan como máximo `MAX_PENDING_MESSAGES`; el resto se descarta,
+      // para que un cliente no acumule memoria mientras espera la cola de la cuenta.
+      let pending = 0;
+      let isReady = false;
       socket.on('message', (raw) => {
+        if (!isReady && ++pending > MAX_PENDING_MESSAGES) return;
         void ready.then(() => {
           const message = parseWsMessage(accountClientMessageSchema, raw.toString());
           if (!message) {
@@ -93,7 +100,17 @@ export function registerAccountWs(app: FastifyInstance, deps: AccountWsDeps): vo
       });
 
       void (async () => {
-        const session = await readSession(request.cookies[SESSION_COOKIE_NAME], deps);
+        const token = request.cookies[SESSION_COOKIE_NAME];
+        // Se escucha el logout ANTES de validar la sesión: si llega mientras se consulta la lista
+        // negra, el aviso no se pierde.
+        if (token) {
+          addCleanup(
+            deps.events.onRevoke(tokenHash(token), () =>
+              close(WS_CLOSE_UNAUTHORIZED, 'session revoked'),
+            ),
+          );
+        }
+        const session = await readSession(token, deps);
         if (!session) return close(WS_CLOSE_UNAUTHORIZED, 'unauthorized');
         const { accountId, expiresAt } = session.claims;
 
@@ -114,11 +131,6 @@ export function registerAccountWs(app: FastifyInstance, deps: AccountWsDeps): vo
         };
         scheduleExpiry();
         addCleanup(() => clearTimeout(expiryTimer));
-        addCleanup(
-          deps.events.onRevoke(session.tokenHash, () =>
-            close(WS_CLOSE_UNAUTHORIZED, 'session revoked'),
-          ),
-        );
         if (closed) return;
 
         // En la cola de la cuenta: ninguna orden de esta cuenta se ejecuta entre el snapshot y la
@@ -141,6 +153,7 @@ export function registerAccountWs(app: FastifyInstance, deps: AccountWsDeps): vo
           });
           addCleanup(deps.events.subscribe(accountId, send));
         });
+        isReady = true;
         markReady();
       })().catch((error: unknown) => {
         request.log.error({ err: error }, 'ws de cuenta: no se pudo armar el snapshot');

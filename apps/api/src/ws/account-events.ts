@@ -10,6 +10,8 @@ type Listener<T> = (value: T) => void;
 export interface AccountEvents {
   /** Escucha los mensajes de una cuenta. Devuelve la función que deja de escuchar. */
   subscribe(accountId: string, listener: Listener<AccountServerMessage>): () => void;
+  /** `true` si la cuenta tiene algún socket escuchando: si no, no vale la pena armar eventos. */
+  hasListeners(accountId: string): boolean;
   /** Envía los mensajes, en ese orden, a cada socket abierto de la cuenta. */
   publish(accountId: string, messages: AccountServerMessage[]): void;
   /** Avisa cuando una sesión (huella SHA-256 del token) se revoca con logout. */
@@ -21,6 +23,8 @@ export interface AccountEvents {
 /** Mapa de llave a conjunto de oyentes, que borra la llave cuando queda vacía. */
 class ListenerMap<T> {
   private readonly listeners = new Map<string, Set<Listener<T>>>();
+
+  constructor(private readonly onError: (error: unknown) => void) {}
 
   add(key: string, listener: Listener<T>): () => void {
     let set = this.listeners.get(key);
@@ -37,7 +41,18 @@ class ListenerMap<T> {
 
   emit(key: string, value: T): void {
     // Copia: un oyente puede dejar de escuchar mientras se recorre el conjunto.
-    for (const listener of [...(this.listeners.get(key) ?? [])]) listener(value);
+    for (const listener of [...(this.listeners.get(key) ?? [])]) {
+      // Un socket roto no deja sin el mensaje a los demás.
+      try {
+        listener(value);
+      } catch (error) {
+        this.onError(error);
+      }
+    }
+  }
+
+  has(key: string): boolean {
+    return this.listeners.has(key);
   }
 
   /** Oyentes registrados; solo para tests. */
@@ -50,11 +65,21 @@ class ListenerMap<T> {
 
 /** Implementación en memoria (un solo proceso, A2). */
 export class MemoryAccountEvents implements AccountEvents {
-  private readonly accounts = new ListenerMap<AccountServerMessage>();
-  private readonly sessions = new ListenerMap<void>();
+  private readonly accounts: ListenerMap<AccountServerMessage>;
+  private readonly sessions: ListenerMap<void>;
+
+  /** `onListenerError` recibe lo que lance un oyente (por ejemplo, para dejarlo en el log). */
+  constructor(onListenerError: (error: unknown) => void = () => {}) {
+    this.accounts = new ListenerMap(onListenerError);
+    this.sessions = new ListenerMap(onListenerError);
+  }
 
   subscribe(accountId: string, listener: Listener<AccountServerMessage>): () => void {
     return this.accounts.add(accountId, listener);
+  }
+
+  hasListeners(accountId: string): boolean {
+    return this.accounts.has(accountId);
   }
 
   publish(accountId: string, messages: AccountServerMessage[]): void {

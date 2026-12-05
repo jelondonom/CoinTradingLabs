@@ -48,4 +48,29 @@ describe('MemoryAccountEvents', () => {
 
     expect(closed).toEqual(['primero', 'segundo']);
   });
+
+  it('un oyente que lanza no deja sin el mensaje a los demás y el error se reporta', () => {
+    const errors: unknown[] = [];
+    const events = new MemoryAccountEvents((error) => errors.push(error));
+    const received: AccountServerMessage[] = [];
+    events.subscribe('cuenta-a', () => {
+      throw new Error('socket roto');
+    });
+    events.subscribe('cuenta-a', (message) => received.push(message));
+
+    events.publish('cuenta-a', [pong(1), pong(2)]);
+
+    expect(received).toEqual([pong(1), pong(2)]);
+    expect(errors).toHaveLength(2);
+  });
+
+  it('hasListeners dice si alguien escucha la cuenta', () => {
+    const events = new MemoryAccountEvents();
+    expect(events.hasListeners('cuenta-a')).toBe(false);
+    const stop = events.subscribe('cuenta-a', () => {});
+    expect(events.hasListeners('cuenta-a')).toBe(true);
+    expect(events.hasListeners('cuenta-b')).toBe(false);
+    stop();
+    expect(events.hasListeners('cuenta-a')).toBe(false);
+  });
 });

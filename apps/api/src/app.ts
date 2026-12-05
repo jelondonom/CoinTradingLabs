@@ -96,7 +96,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     // Un solo hub de eventos para las rutas (órdenes y logout) y el WS de cuenta.
     const trading = {
       ...options.trading,
-      events: options.trading.events ?? new MemoryAccountEvents(),
+      events:
+        options.trading.events ??
+        new MemoryAccountEvents((error) =>
+          app.log.error({ err: error }, 'ws de cuenta: un oyente falló'),
+        ),
     };
     registerTradingRoutes(app, trading);
     registerAccountWs(app, trading);
