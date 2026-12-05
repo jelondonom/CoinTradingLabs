@@ -63,6 +63,8 @@ export function PriceChart() {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const [hasHistory, setHasHistory] = useState(false);
+  /** Símbolo y temporalidad cuyo historial ya está en el buffer: cambiar el tipo no lo repide. */
+  const loadedRef = useRef<string | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -156,17 +158,19 @@ export function PriceChart() {
     });
 
     // Historial por REST; las velas en vivo que llegaron mientras tanto se conservan.
+    const key = `${symbol}:${interval}`;
     const loader = createHistoryLoader({
       symbol,
       interval,
       getCandles: api.getCandles,
       onHistory: (candles) => {
         candleBuffer.replaceHistory(symbol, candles);
+        loadedRef.current = key;
         setData(candleBuffer.get(symbol));
         refreshShown();
       },
     });
-    loader.load();
+    if (loadedRef.current !== key) loader.load();
     // Tras una caída del WebSocket, el hueco se llena pidiendo el historial otra vez.
     const unsubscribeConnection = useMarketStore.subscribe((state, previous) => {
       if (isReconnect(previous.connection, state.connection)) loader.reloadAfterReconnect();
