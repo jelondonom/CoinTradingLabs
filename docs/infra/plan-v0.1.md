@@ -15,8 +15,8 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 | P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | Hecho (#54)   | 0,1      |
 | P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | Hecho (#50)   | 0,5      |
 | P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | Hecho (#46)   | 1        |
-| P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | En PR         | 1,5      |
-| P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | No            | 1        |
+| P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | Hecho (#57)   | 1,5      |
+| P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | En PR         | 1        |
 | P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | Borrador sí   | 0,5      |
 | P8   | Ruleset de `main`             | —                                | Gerente                         | No            | 0        |
 | P9   | Staging                       | Staging desplegado               | D-06, servidor, dominio, P5, P6 | No            | 1        |
@@ -150,21 +150,28 @@ validate`.
 ## P6 — Scripts de despliegue, rollback, respaldo y restauración
 
 - **Objetivo:** operar un VPS Linux con Docker sin pasos manuales sueltos.
-- **Archivos:** `infra/scripts/deploy.sh`, `rollback.sh`, `db-backup.sh` y `db-restore.sh`. Si
-  ayuda, alias en `package.json`.
-- **Diseño:**
-  - `deploy.sh <commit>`: respaldo previo; build de las imágenes del commit; migraciones con
-    `docker compose run --rm api` (`db:migrate`); `up -d`; chequeo de salud; registro del commit
-    desplegado y del anterior.
-  - `rollback.sh`: vuelve al commit anterior en menos de 5 minutos. Las migraciones solo van hacia
-    adelante: si una no es compatible, se restaura el respaldo previo al despliegue.
-  - `db-backup.sh`: `pg_dump -Fc` a `/srv/coin/backups/`, con fecha y motivo, y rotación. La copia
-    fuera del servidor la decide el Gerente según el proveedor.
-  - `db-restore.sh <archivo>`: restaura en una base limpia y reconcilia. La suma de
-    `ledger_entries` de cada cuenta debe coincidir con su saldo (`docs/engine-rules.md`).
+- **Archivos:** `infra/scripts/{lib,deploy,rollback,db-backup,db-restore}.sh`. Sin alias en
+  `package.json`: en el servidor no hay pnpm.
+- **Diseño** (aprobado con ajustes el 2026-12-05; detalle en ADR-0006):
+  - `deploy.sh <commit>`: revisa `coin.env` (permisos 600, `POSTGRES_PASSWORD` de 24 o más letras
+    y números, `AUTH_TOKEN_SECRET` de 32 o más); respaldo `pre-deploy`; `git archive` del commit a
+    `/srv/coin/releases/`; build con `COIN_IMAGE_TAG=<commit>`; `run --rm migrate`;
+    `up -d --wait`; salud por Caddy; guarda el commit actual y el anterior.
+  - Si la salud falla, vuelve solo a las imágenes anteriores. Las migraciones deben ser compatibles
+    hacia atrás; si una nueva no lo parece, se detiene sin revertir y dice cómo volver.
+  - `rollback.sh`: imágenes y compose del commit anterior, sin build y sin tocar la base.
+  - `db-backup.sh`: `pg_dump -Fc` a `/srv/coin/backups/`, con fecha y motivo; guarda 72; el
+    pre-deploy más reciente no cuenta. Cron sin instalar (cada hora; cada 15 minutos en el
+    congreso), para el runbook. La copia fuera del servidor va en P9.
+  - `db-restore.sh <archivo> --yes`: respaldo de seguridad, restauración y reconciliación de cada
+    cuenta contra `ledger_entries` (`docs/engine-rules.md` §9); si no cuadra, la API queda apagada.
 - **Depende de:** P5.
-- **Tests:** en local con la compose de producción: respaldo → borrar el volumen → restaurar →
-  reconciliar. Además, desplegar dos commits y hacer rollback midiendo el tiempo.
+- **Tests:** en local con la compose de producción: a) respaldo → borrar el volumen → restaurar →
+  reconciliar; b) un saldo alterado hace fallar la reconciliación; c) dos commits y rollback
+  cronometrado; d) salud rota → vuelta automática; e) migración no compatible y salud rota → se
+  detiene sin revertir. Revisión con shellcheck (imagen Docker, solo local).
+- **Estado:** en PR (`feat/infra-scripts`). Pruebas del 2026-12-05, todas bien: rollback en 11 s,
+  vuelta automática en 8 s, restauración en 12 s.
 - **Entregable:** PR con los scripts y la salida de esas pruebas.
 
 ## P7 — Runbook en borrador
@@ -173,6 +180,10 @@ validate`.
 - **Archivos:** `docs/runbook.md` (nuevo).
 - **Contenido mínimo:**
   - despliegue, rollback, respaldo y restauración, con los comandos de P6;
+  - las dos líneas de cron de `db-backup.sh` (cada hora; cada 15 minutos los 2 días del
+    congreso), que instala el Gerente;
+  - **deploy detenido por una migración no compatible:** `rollback.sh --force` y después
+    `db-restore.sh` con el respaldo `pre-deploy` que indica el script;
   - caída del feed: `status` obsoleto en todos los símbolos o `market-data` degradado;
   - caída de la base: la salud de la API en `degraded`;
   - caída del servidor: servidor nuevo, restauración del respaldo y DNS;
@@ -216,8 +227,12 @@ validate`.
   - un subdominio que apunte al servidor;
   - P5 y P6.
 - **Primer paso, antes del plan mensual** (Gerente, 2026-12-03): en una máquina por horas de la
-  región elegida, la prueba de salida a Binance de `docs/hosting-opciones.md`. Si falla, se cambia
-  de región antes de pagar nada más.
+  región elegida, la prueba de salida a Binance de `docs/hosting-opciones.md`: los dos WebSocket
+  del feed y los dos REST de velas (`api.binance.com/api/v3/klines` y
+  `fapi.binance.com/fapi/v1/klines`, que el paso 2 de Datos pide al arrancar; Gerente,
+  2026-12-05). Si falla cualquiera, se cambia de región antes de pagar nada más.
+- **Copia diaria fuera del servidor** (Gerente, 2026-12-05): un respaldo al día en el Object
+  Storage del proveedor, guardado 35 días.
 - **Pasos:** Docker en el servidor; carpetas `/srv/coin/{env,backups,private}`; secretos solo
   ahí; `deploy.sh`; respaldo y restauración probados en un servidor limpio (`docs/qa/plan.md`
   §4.6).
