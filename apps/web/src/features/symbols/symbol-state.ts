@@ -1,12 +1,34 @@
+import { staleAfterMs, type InstrumentSymbol } from '@coin/shared';
+
 /** Estado de un símbolo en `data-state` (D-05; `docs/qa/data-testid.md`). */
 export type SymbolState = 'live' | 'stale' | 'no-price' | 'unavailable';
 
+export type SymbolStateInput = {
+  symbol: InstrumentSymbol;
+  /** Llegó al menos un tick. */
+  hasTick: boolean;
+  /** `stale` del último `status` del servidor. */
+  stale: boolean;
+  /** `marketOpen` del último `status`; sin `status`, `true`. */
+  marketOpen: boolean;
+  /** Hay conexión con market-data. */
+  connected: boolean;
+  /** Milisegundos desde la llegada del último tick, con el reloj del cliente. */
+  msSinceTick: number;
+};
+
 /**
- * Estado del símbolo con lo que la app sabe hoy. Sin ningún tick no hay precio que mostrar, aunque
- * el servidor no lo marque obsoleto: al suscribirse, market-data no reenvía el último tick.
- * `unavailable` y el caso "sin conexión" llegan con la tarea F8.
+ * Estado del símbolo, en este orden:
+ * 1. sin ningún tick no hay precio que mostrar: `no-price`;
+ * 2. el servidor lo marca obsoleto: `stale`;
+ * 3. el servidor lo marca cerrado sin estar obsoleto (deshabilitado, M3): `unavailable`;
+ * 4. sin conexión, el último tick ya superó `staleAfterMs(symbol)` (D-29): `stale`;
+ * 5. si no, `live`.
  */
-export function symbolState({ hasTick, stale }: { hasTick: boolean; stale: boolean }): SymbolState {
-  if (!hasTick) return 'no-price';
-  return stale ? 'stale' : 'live';
+export function symbolState(input: SymbolStateInput): SymbolState {
+  if (!input.hasTick) return 'no-price';
+  if (input.stale) return 'stale';
+  if (!input.marketOpen) return 'unavailable';
+  if (!input.connected && input.msSinceTick > staleAfterMs(input.symbol)) return 'stale';
+  return 'live';
 }

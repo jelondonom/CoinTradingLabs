@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-03 · `main` revisado en `5ae0594` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-05 · `main` revisado en `a677998` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -47,7 +47,10 @@ Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 | F2  | Cliente de API tipado (`apps/web/src/lib/api/`)                           | #31 | `de42884` | —                                           |
 | F3  | Mensajes de error en español; `formatMoney` con `USD`                     | #33 | `1b76839` | — (la base de la casilla de errores)        |
 | F4  | `/ingreso`, sesión en el cliente, Salir, ticket sin sesión                | #37 | `4923f3e` | Errores del servidor en español claro       |
-| P1  | `checkSession`: cualquier 2xx de `GET /account` es sesión                 | —   | —         | Pantalla de ingreso por código (D-04)       |
+| P1  | `checkSession`: cualquier 2xx de `GET /account` es sesión                 | #51 | `72adb17` | Pantalla de ingreso por código (D-04)       |
+| P2  | F9: bundle en `index`, `chart` y `react`, ningún chunk mayor a 500 kB     | #53 | `ac9e9ff` | Bundle dividido                             |
+| P6  | Estado del símbolo: `marketOpen`, no disponible y sin conexión (D-29)     | #56 | `62004eb` | — (sin marcar hasta M3)                     |
+| P6  | Historial de velas por REST y `candleSymbols` solo del símbolo de gráfica | —   | —         | — (sin marcar hasta el paso 2 de Datos)     |
 
 Detalle técnico de lo hecho:
 
@@ -102,7 +105,16 @@ Plan original:
 
 - **Estimado:** 0,5 sesión.
 
-### P2. F9: dividir el bundle — se puede hacer ya
+### P2. F9: dividir el bundle — hecho (2026-12-04)
+
+- **Resultado:** `build.rolldownOptions.output.codeSplitting.groups` con `chart`
+  (`lightweight-charts` y `fancy-canvas`) y `react` (`react`, `react-dom` y `scheduler`). Antes, un
+  chunk de 524,88 kB; después, `index` 134,68 kB, `chart` 170,28 kB, `react` 218,74 kB y
+  `rolldown-runtime` 0,59 kB, sin el aviso de Vite. El total en gzip no cambia (164,24 kB): se gana
+  caché entre despliegues si Caddy sirve `/assets/*` con caché larga. Verificado con `vite preview`
+  y market-data real en 360×740 y 1280×800.
+
+Plan original:
 
 - **Objetivo:** ningún chunk mayor a 500 kB. Hoy hay uno solo de 523,42 kB.
 - **Archivos:** `apps/web/vite.config.ts` y, si conviene, `React.lazy` para `LoginScreen` o para la
@@ -162,7 +174,32 @@ Plan original:
 - **Entregable:** casilla de posiciones.
 - **Estimado:** 1 sesión.
 
-### P6. F8: estado del símbolo e historial de velas — el estado ya; las velas esperan a Datos
+### P6. F8: estado del símbolo e historial de velas — estado (2026-12-04) y velas (2026-12-05) hechos
+
+- **Resultado del estado (G9):** `symbolState` decide, en orden, `no-price`, `stale` del servidor,
+  `unavailable` (`marketOpen: false` sin estar obsoleto) y `stale` sin conexión cuando el último
+  tick supera `staleAfterMs(symbol)`. La hora de llegada es la del reloj del cliente, y un reloj de
+  1 s corre solo sin conexión. El aviso va en su propia línea, debajo del nombre: al lado dejaba el
+  símbolo en 4 px en la barra de escritorio (244 px). Verificado con market-data real, en 360×740 y
+  1280×800: al apagarlo, a los 33 s hay 29 en `stale` y EURUSD y NGASUSD siguen en `live` (umbral de
+  60 s); a los 61 s, los 31 en `stale`; al prenderlo, `live` en 6 a 9 s.
+- **Casilla "Estado del símbolo": sin marcar.** `unavailable` solo está probado con mensajes en los
+  tests; se marca al verlo con datos reales, cuando llegue M3 (`tradable`, paso 4 de Datos).
+- **Resultado de las velas (2026-12-05):**
+  - Al abrir la gráfica o cambiar símbolo o temporalidad, `GET /market/candles` (500 velas). Lo
+    que llegó en vivo mientras tanto se conserva; si falla, la gráfica sigue solo en vivo.
+  - `subscribe` con `candleSymbols: [símbolo de la gráfica]`; los ticks siguen de los 31.
+  - Al reconectar el WebSocket, el historial se pide otra vez tras 0 a 3 s al azar (Gerente).
+  - Cambiar solo el tipo (velas, línea, área) no lo vuelve a pedir.
+  - Verificado con market-data local en 360×740 y 1280×800: al recargar, 1m y 5m salen `ready`
+    con el historial; 1h sigue `building` (una sola vela desde el arranque); la reconexión pide
+    otra vez a ~1 s.
+- **Casilla "Historial de velas": sin marcar.** Hoy solo hay velas desde que arrancó market-data;
+  se marca con el historial de Binance (paso 2 de Datos) y 1h visible.
+- **Queda para P4:** `ticket-status` con `unavailable`, junto con `ready`, `below-minimum` y
+  `sending`, en un solo aviso a QA (Gerente, 2026-12-04).
+
+Plan original:
 
 - **Objetivo:**
   - `symbol-status` con `marketOpen`, más "no disponible" y "sin conexión", que no se queda en `live`
@@ -188,6 +225,8 @@ Plan original:
   1280×800.
 - Si el E2E corre contra `vite preview` (puerto 4173), `API_ALLOWED_ORIGINS` debe incluir ese
   origen (B2).
+- Medir con la red lenta del navegador (4G) cuánto tardan en verse la lista y el ticket. Si pasa de
+  3 s, proponer `React.lazy` para la gráfica con esa medición como evidencia (Gerente, 2026-12-04).
 - **Estimado:** 1 sesión.
 
 ### P8. Ranking — al final (G1)
@@ -217,22 +256,26 @@ el G8.
 
 ## Decisiones y respuestas registradas
 
-| ID       | De         | Respuesta                                                                                                                   | Aplica en  |
-| -------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| G1       | Gerente    | El ranking es la última tarea de V0.1, sin datos simulados                                                                  | P8         |
-| G2       | Gerente    | D-15 cerrado sin cambiar `vite`, con la salida de `pnpm audit` en el PR                                                     | F1         |
-| G3       | Gerente    | Revisada: las seis temporalidades quedan habilitadas                                                                        | P6         |
-| G4       | Gerente    | Carpeta `ctl-frontend-<tarea>`, que se borra tras la fusión                                                                 | Todas      |
-| A1       | Arquitecto | El contrato del ranking irá en `leaderboard.ts`, sin subir `CONTRACT_VERSION`                                               | P8         |
-| A2       | Arquitecto | Caddy y Vite devuelven `index.html` fuera de `/api`, `/market` y `/ws`                                                      | F4         |
-| A3       | Arquitecto | Para un contrato 2.1: `candleSymbols`, cambio del día y ranking                                                             | —          |
-| M1–M3    | Datos      | `GET /candles` por hacer; `status` siempre por símbolo; "no disponible" desde `tradable`                                    | P6         |
-| B1–B4    | Backend    | Orden de entregas; `API_ALLOWED_ORIGINS`; `Retry-After` en segundos; sesión vencida = 401 y 4401                            | P1–P5      |
-| Q1–Q10   | QA         | Lista de `data-testid` y reglas en `docs/qa/data-testid.md`                                                                 | Todas      |
-| Q11/D-22 | Gerente    | `data-error-code` `http` e `invalid_response`                                                                               | F3, P4     |
-| F3       | Gerente    | Montos con la moneda escrita, `10,00 USD`                                                                                   | Todas      |
-| F4       | Gerente    | Mirar sí, operar no; sin red no es "sin sesión"; invitado en `sessionStorage`; `no-session`, `login-guest` y `ticket-login` | F4         |
-| 11-27    | Gerente    | Orden: P1 y P2 ya; P3 con la tarea 6; P4 a P6 según llegue cada pieza; ranking al final                                     | P1–P8      |
-| G5–G7    | Gerente    | D-29: pestaña "Ranking" en escritorio; `ticket-status` `ready`, `below-minimum` y `sending`; sin conexión, `stale`          | P4, P6, P8 |
-| A12–A14  | Arquitecto | Contrato 2.1: ranking (`me`, `isMe`, `returnPct` en %), historial con `nextCursor` opaco, `candleSymbols` después de A11    | P5, P6, P8 |
-| 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)      | P1         |
+| ID       | De         | Respuesta                                                                                                                     | Aplica en  |
+| -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| G1       | Gerente    | El ranking es la última tarea de V0.1, sin datos simulados                                                                    | P8         |
+| G2       | Gerente    | D-15 cerrado sin cambiar `vite`, con la salida de `pnpm audit` en el PR                                                       | F1         |
+| G3       | Gerente    | Revisada: las seis temporalidades quedan habilitadas                                                                          | P6         |
+| G4       | Gerente    | Carpeta `ctl-frontend-<tarea>`, que se borra tras la fusión                                                                   | Todas      |
+| A1       | Arquitecto | El contrato del ranking irá en `leaderboard.ts`, sin subir `CONTRACT_VERSION`                                                 | P8         |
+| A2       | Arquitecto | Caddy y Vite devuelven `index.html` fuera de `/api`, `/market` y `/ws`                                                        | F4         |
+| A3       | Arquitecto | Para un contrato 2.1: `candleSymbols`, cambio del día y ranking                                                               | —          |
+| M1–M3    | Datos      | `GET /candles` por hacer; `status` siempre por símbolo; "no disponible" desde `tradable`                                      | P6         |
+| B1–B4    | Backend    | Orden de entregas; `API_ALLOWED_ORIGINS`; `Retry-After` en segundos; sesión vencida = 401 y 4401                              | P1–P5      |
+| Q1–Q10   | QA         | Lista de `data-testid` y reglas en `docs/qa/data-testid.md`                                                                   | Todas      |
+| Q11/D-22 | Gerente    | `data-error-code` `http` e `invalid_response`                                                                                 | F3, P4     |
+| F3       | Gerente    | Montos con la moneda escrita, `10,00 USD`                                                                                     | Todas      |
+| F4       | Gerente    | Mirar sí, operar no; sin red no es "sin sesión"; invitado en `sessionStorage`; `no-session`, `login-guest` y `ticket-login`   | F4         |
+| 11-27    | Gerente    | Orden: P1 y P2 ya; P3 con la tarea 6; P4 a P6 según llegue cada pieza; ranking al final                                       | P1–P8      |
+| G5–G7    | Gerente    | D-29: pestaña "Ranking" en escritorio; `ticket-status` `ready`, `below-minimum` y `sending`; sin conexión, `stale`            | P4, P6, P8 |
+| A12–A14  | Arquitecto | Contrato 2.1: ranking (`me`, `isMe`, `returnPct` en %), historial con `nextCursor` opaco, `candleSymbols` después de A11      | P5, P6, P8 |
+| G8       | Gerente    | P2 ahora; P3 cuando la tarea 5 esté en `main` (el Gerente avisa con el número de PR)                                          | P2, P3     |
+| G9       | Gerente    | Estado de P6 ahora; "no disponible" probado con mensajes y casilla sin marcar hasta M3; ignorar avisos de P3 sin número de PR | P3, P6     |
+| 12-04    | Gerente    | P2 aprobado: solo dividir; `React.lazy` para la gráfica solo si P7 mide más de 3 s en 4G                                      | P2, P7     |
+| 12-05    | Gerente    | Velas de P6: historial otra vez al reconectar, tras 0 a 3 s al azar; casilla solo con historial visible                       | P6         |
+| 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)        | P1         |

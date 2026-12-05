@@ -1,8 +1,9 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-03 (`main` en `9bc6a7a`). Fuentes: `docs/decisiones-gerente.md` (D-28),
+Actualizado: 2026-12-05 (`main` en `a677998`). Fuentes: `docs/decisiones-gerente.md` (D-28),
 ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
-órdenes del Gerente del 2026-11-27 y del 2026-12-03. Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
+órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04 y 2026-12-05. Si este plan choca con
+`decisiones-gerente.md`, manda `decisiones-gerente.md`.
 Se pone al día en el PR de cada tarea que lo cambie.
 
 ## Reglas para cada paso
@@ -21,10 +22,12 @@ Se pone al día en el PR de cada tarea que lo cambie.
 ## Lo que ya existe y sirve de base
 
 - `apps/market-data/src/candle-aggregator.ts`: arma en memoria la vela en curso de cada símbolo
-  e intervalo desde los ticks (`openTime = floor(ts / intervalMs) * intervalMs`). No guarda las
-  velas terminadas.
+  e intervalo desde los ticks (`openTime = floor(ts / intervalMs) * intervalMs`) y devuelve la
+  que se termina, que va al `CandleStore` (paso 1). `seed()` la siembra con la de Binance (paso 2).
+- `apps/market-data/src/history/`: historial de Binance al arrancar y al reconectar (paso 2).
 - `publishTick` en `apps/market-data/src/app.ts`: por cada tick arma las 6 velas y manda por WS
-  la del intervalo que pidió cada cliente (`candleInterval` en `subscribe`).
+  la del intervalo que pidió cada cliente (`candleInterval` en `subscribe`), solo de sus
+  `candleSymbols` si los indicó (A11).
 - Contrato: `packages/shared/src/candle.ts` (`CANDLES_PATH = '/candles'`, `candlesQuerySchema`,
   `candlesResponseSchema`, `CANDLES_DEFAULT_LIMIT = 500`, `CANDLES_MAX_LIMIT = 1000`).
 - Enrutamiento: Vite ya manda `^/market/` a market-data quitando `/market`
@@ -32,66 +35,92 @@ Se pone al día en el PR de cada tarea que lo cambie.
 
 ## Antes del paso 1 — WS de mercado (orden G1 → A11 → paso 1, Gerente y Arquitecto, 2026-12-03)
 
-- **G1. Último tick al suscribirse (D-28) — HECHO en `feat/market-data-last-tick`.** En el
+- **G1. Último tick al suscribirse (D-28) — HECHO (PR #49).** En el
   `subscribe`, después del `status` de cada símbolo, va su último `tick` si ya tuvo precio; también
   si está obsoleto (el `status` ya dice `stale: true`; Gerente, P1). Sin precio, solo `status`.
   Tests en `app.test.ts` ("último tick al suscribirse (D-28)").
-- **A11. `candleSymbols` en `subscribe` (contrato 2.1, ADR-0005) — SIGUIENTE.** Un `subscribe` con
+- **A11. `candleSymbols` en `subscribe` (contrato 2.1, ADR-0005) — HECHO (PR #52).** Un `subscribe` con
   `candleInterval` fija las velas: solo `candleSymbols` o, sin él, todos los suscritos (también
   los que se sumen después). Sin `candleInterval`, las velas no cambian. `unsubscribe` quita el
   símbolo de ticks y de `candleSymbols`. **A11.1** (Arquitecto, 2026-12-03): si `candleSymbols`
   queda vacía, no llegan velas hasta otro `subscribe` con `candleInterval`; no vuelve a "todos".
-  Estimado: 0,25 sesiones.
+  Tests en `app.test.ts` ("candleSymbols en subscribe (contrato 2.1)").
 
-## Paso 1 — `GET /candles` con almacén en memoria
+## Paso 1 — `GET /candles` con almacén en memoria — HECHO (PR #55)
 
-- **Objetivo:** el Frontend pide velas pasadas de los 6 intervalos. Destraba 15m, 4h y 1d.
-- **Archivos:** `apps/market-data/src/candles/candle-store.ts` (interfaz `CandleStore`:
-  `addClosed(candles)`, `query({ symbol, interval, from, to, limit })`),
-  `apps/market-data/src/candles/memory-candle-store.ts`, `apps/market-data/src/gateway/candles-route.ts`,
-  cambios en `candle-aggregator.ts` (devolver la vela que se cierra) y en `app.ts`.
+- **Objetivo:** el Frontend pide velas pasadas de los 6 intervalos (`GET /market/candles`).
+- **Archivos:** `candles/candle-store.ts` (interfaz asíncrona `CandleStore`, Gerente P1),
+  `candles/memory-candle-store.ts`, `gateway/candles-route.ts` y cambios en `candle-aggregator.ts`
+  (`update()` devuelve `{ candle, closed }`; `currentCandle()`) y `app.ts` (`buildApp` recibe
+  `candleStore`; en memoria por defecto). Todo en `apps/market-data/src/`.
 - **Comportamiento:**
-  - La query se valida con `candlesQuerySchema`. Si falla: HTTP 400 con
-    `{ error: { code: 'validation_error', message } }` (`apiErrorSchema`, `api-error.ts`).
+  - La query se valida con `candlesQuerySchema`; si falla, HTTP 400
+    `{ error: { code: 'validation_error', message } }`.
   - Devuelve las últimas `limit` velas con `openTime` entre `from` y `to` (incluidos), en orden
     ascendente y sin repetir. La vela en curso va al final si cae en el rango.
-  - La respuesta cumple `candlesResponseSchema`.
-  - Memoria acotada: un tope de velas por símbolo e intervalo (propuesta: `CANDLES_MAX_LIMIT`).
-- **Depende de:** nada.
-- **Entregable verificable:** `curl "http://127.0.0.1:3001/candles?symbol=BTCUSD&interval=1m"`
-  devuelve JSON válido con `FEED=mock` tras unos minutos.
-- **Tests:** `candles-route.test.ts` con `server.inject` (válido, sin parámetros opcionales,
-  `limit` vacío usa 500, `from > to` da 400, símbolo inválido da 400, orden y sin duplicados,
-  vela en curso al final); `memory-candle-store.test.ts` (rango, `limit`, tope de memoria).
-- **Cómo se verifica:** tests en verde y el `curl` de arriba validado con `candlesResponseSchema`.
-- **Estimado:** 1 sesión.
+  - Una vela con el mismo `openTime` reemplaza a la guardada (lo usará el historial del paso 2).
+  - Tope de `CANDLES_MAX_LIMIT` (1000) velas por símbolo e intervalo; se borran las más viejas.
+  - Si el almacén falla al guardar, se registra y el servicio sigue repartiendo precios.
+  - Un tick de un intervalo ya terminado (reloj que retrocede) no reabre ni pisa una vela.
+- **Tests:** `memory-candle-store.test.ts`, `candle-aggregator.test.ts`, `gateway/candles-route.test.ts`
+  (`server.inject`) y "GET /candles con las velas de los ticks" en `app.test.ts`.
+- **Verificado (2026-12-04, `FEED=live`):** `GET /candles` de 1m, 5m y 1d para BTCUSD, AAPL y
+  XAUUSD cumple `candlesResponseSchema`, con velas consecutivas y alineadas; `limit=1001` da 400.
+- **Memoria medida (`process.memoryUsage`, Windows, Node 24):**
+  - Proceso en vivo, `node dist/index.js`, 130 s, almacén casi vacío: RSS 132–133 MB, heap usado
+    25–33 MB. Con `tsx`: RSS 103–122 MB.
+  - Almacén lleno (31 × 6 × 1000 = 186.000 velas), medido aparte: +28,8 MB de heap y +56 MB de RSS.
+  - Peor caso proyectado (no medido): ~190 MB de RSS. Se alcanza cuando el historial del paso 2
+    llene el almacén. Aceptado por el Gerente (G3, opción A, 2026-12-04): los ~130 MB de partida ya
+    los usa el proceso sin este cambio; el paso 1 suma ~29 MB de heap.
 
-## Paso 2 — Historial desde Binance al arrancar y al reconectar
+## Paso 2 — Historial desde Binance al arrancar y al reconectar — HECHO en `feat/market-data-history`
 
 - **Objetivo:** la gráfica arranca con pasado real y no quedan huecos tras una caída.
-- **Archivos:** `apps/market-data/src/history/binance-klines.ts` (cliente REST con `fetch`
-  nativo), `apps/market-data/src/history/backfill.ts`, cambios en `adapters/binance.ts` (avisar
-  al reconectar) y en `env.ts`/`.env.example` (`BINANCE_SPOT_REST_URL`,
-  `BINANCE_FUTURES_REST_URL`).
-- **Endpoints (probados en vivo el 2026-11-21):** spot `https://api.binance.com/api/v3/klines`,
-  futuros `https://fapi.binance.com/fapi/v1/klines`; `symbol`, `interval`, `startTime`,
-  `endTime`, `limit` (máximo 1000). El mercado de cada símbolo sale de `normalizer/symbol-map.ts`.
+- **Archivos** (`apps/market-data/src/`): `history/binance-klines.ts` (cliente REST con `fetch`
+  nativo, 10 s de tope por pedido), `history/backfill.ts`, `seed()` en `candle-aggregator.ts`,
+  `applyHistory` y `lastClosedOpenTime` en `app.ts`, disparo en `index.ts` (solo `FEED=live`),
+  `env.ts` y `.env.example` (`BINANCE_SPOT_REST_URL`, `BINANCE_FUTURES_REST_URL`).
+- **Endpoints:** spot `https://api.binance.com/api/v3/klines`, futuros
+  `https://fapi.binance.com/fapi/v1/klines`. El mercado de cada símbolo sale de
+  `normalizer/symbol-map.ts`. **El servidor de producción debe alcanzar estos REST
+  (`api.binance.com` y `fapi.binance.com`), no solo los WebSocket** (Gerente, 2026-12-05; lo
+  pasa al Arquitecto para su prueba de P9).
+- **Límites de Binance (medidos el 2026-12-05):** spot 6000 de peso/min, peso 2 por pedido;
+  futuros 2400/min, peso 1 (`limit` < 100), 2 (100–499) o 5 (500–1000), según
+  `x-mbx-used-weight-1m`.
 - **Comportamiento:**
-  - Al arrancar: por símbolo e intervalo, las últimas `limit` velas directo de Binance (Binance
-    ya da 5m…1d). Son 31 × 6 = 186 llamadas.
-  - Al reconectar: desde el `openTime` de la última vela terminada hasta ahora, solo 1m, y se
-    vuelven a derivar los demás (paso 3).
-  - Descartar la vela con `closeTime` > ahora (la vela en curso).
-  - Redondear precios a `pricePrecision`; volumen = campo `[5]`.
-  - Validar cada fila con Zod; una fila inválida se descarta y se registra.
-- **Depende de:** paso 1 (el almacén).
-- **Riesgo:** peso por llamada (spot 2; futuros variable según `limit`) y límite por minuto de
-  Binance [SIN VERIFICAR el límite exacto]. Espaciar las llamadas y reintentar con backoff.
-- **Tests:** cliente con `fetch` falso (parseo, vela en curso descartada, fila inválida); backfill
-  sin huecos ni duplicados cuando el historial se solapa con las velas en vivo.
-- **Cómo se verifica:** arrancar con `FEED=live` y pedir `GET /candles` de 1m, 1h y 1d: cada
-  respuesta trae `limit` velas consecutivas (`openTime` separados exactamente por el intervalo).
-- **Estimado:** 1–1,5 sesiones.
+  - Al arrancar: por símbolo e intervalo, las últimas 1000 velas directo de Binance. Son
+    31 × 6 = 186 pedidos, máximo 4 a la vez.
+  - Al reconectar (cada `connected` del feed): por serie, desde el `openTime` de la última vela
+    terminada guardada (incluida) hasta la vela en curso; si la brecha pasa de 1000 intervalos,
+    las últimas 1000. Los 6 intervalos, hasta el paso 3 (Gerente, P2). Si ya corre un relleno,
+    queda uno solo pendiente.
+  - Una vela de Binance con el mismo `openTime` pisa la guardada en vivo; no se repiten velas.
+  - La última fila con `closeTime` > ahora − 5 s (margen por si el reloj local va adelantado) es
+    la vela en curso: siembra la del agregador con el OHLC de Binance y volumen 0 (Gerente, P1;
+    D-28). Nunca se guarda como terminada.
+  - Precios redondeados a `pricePrecision`; volumen de las terminadas = campo `[5]`.
+  - Cada fila se valida con Zod y `candleSchema`; una inválida o desalineada se descarta y se
+    registra.
+  - Reintentos (4 intentos, backoff de 1 s a 30 s) ante red caída, 5xx, 429 y 418; un 429/418
+    respeta `Retry-After` y frena a todas las series. Un 4xx distinto no se reintenta. Una serie
+    que falla se registra y no frena a las demás: queda con velas en vivo hasta la siguiente
+    reconexión. Un error dentro del relleno se registra y no tumba el proceso.
+- **Tests:** `binance-klines.test.ts` (8), `backfill.test.ts` (8), `seed` en
+  `candle-aggregator.test.ts` (4), "el historial de Binance pisa las velas en vivo…" en
+  `app.test.ts` y `env.test.ts`. 122 tests de market-data en verde.
+- **Verificado al arrancar (2026-12-05, `FEED=live`, `node dist/index.js`):**
+  - Relleno del arranque: 186 series, 0 fallidas, 170.920 velas, 14,3 s, peso máximo 600 de
+    2400/min (futuros).
+  - `GET /candles?limit=1000` de 1m, 1h y 1d para BTCUSD, AAPL y XAUUSD: 1000 velas consecutivas
+    y alineadas, sin saltos (AAPL 1d trae 244 y XAUUSD 1d 360: es todo lo que tiene Binance).
+  - La vela 1d en curso tiene el mismo `openTime` y open que Binance.
+  - Memoria con el almacén lleno: RSS 148,6 MB, heap usado ~68–70 MB (G3 aceptó ~190 MB).
+  - WS de 60 s: 31/31 símbolos con ticks, máximo 4/s.
+- **Reconexión:** probada solo en tests y con el relleno corto que dispara el `connected`
+  inicial (186 pedidos cortos, 11,6 s, peso 720). La prueba con corte real de red es el paso 6;
+  la casilla del checklist se marca ahí (Gerente, 2026-12-05).
 
 ## Paso 3 — Velas derivadas 5m, 15m, 1h, 4h y 1d
 
@@ -101,6 +130,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
 - **Comportamiento:** al cerrarse una vela de 1m, se actualiza la vela en curso de cada intervalo
   mayor (open de la primera, high máximo, low mínimo, close de la última, volumen sumado); al
   pasar su `openTime + intervalo`, queda terminada y va al almacén.
+- **Hoy (paso 2):** la reconexión pide a Binance los 6 intervalos (Gerente, P2). Con este paso,
+  pasa a pedir solo 1m y deriva el resto.
 - **Depende de:** paso 1.
 - **Tests:** 60 velas de 1m dan 1 de 1h correcta; 4h alineada a 00/04/08 UTC y 1d a 00:00 UTC;
   minutos faltantes (G2) no inventan precios.
@@ -121,6 +152,9 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - `DO UPDATE` solo de `open/high/low/close/volume`.
   - `open_time` como `Date`. Al leer, `NUMERIC` llega como texto: convertir a `number`.
   - Una vela rechazada por una regla CHECK se registra con la vela; el servicio no se cae.
+  - Mientras el `INSERT` no termina, la vela recién cerrada no está ni en el almacén ni como vela
+    en curso: un `GET /candles` en esa ventana no la ve. Cerrar ese hueco (por ejemplo, el
+    agregador la guarda hasta que se confirme). Hallazgo del `/code-review` del paso 1.
   - `SELECT symbol, tradable FROM instruments` cada 30 s. Si falla, se conserva la última lista y
     se registra al caer y al volver.
   - `symbolStatus()` recibe `enabled`; un cambio de `tradable` publica un `status` nuevo al
@@ -166,6 +200,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - historial que rellena el hueco (paso 2): `GET /candles` de 1m sin `openTime` faltantes ni
     repetidos;
   - con el paso 4, las mismas velas en la tabla.
+- **Al terminar:** marcar la casilla "Historial desde Binance al arrancar y tras reconectar, sin
+  huecos" de `docs/checklist-v0.md` (el arranque ya quedó probado en el paso 2).
 - **Depende de:** paso 2 (y 4 para la tabla).
 - **Estimado:** 0,5 sesión.
 

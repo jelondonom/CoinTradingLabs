@@ -21,12 +21,35 @@ export class CandleBuffer {
     return this.interval;
   }
 
-  /** Cambia la temporalidad y descarta las velas de la anterior. Devuelve si hubo cambio. */
-  setInterval(interval: CandleInterval): boolean {
-    if (interval === this.interval) return false;
+  /** Fija la temporalidad y descarta todas las velas guardadas. */
+  reset(interval: CandleInterval): void {
     this.interval = interval;
     this.bySymbol.clear();
-    return true;
+  }
+
+  /**
+   * Junta el historial de `GET /market/candles` con las velas en vivo ya guardadas. Antes de la
+   * última vela del historial manda el historial: llena los huecos de una reconexión. En la última
+   * vela del historial gana la de mayor volumen (el volumen solo crece) y, si empatan, la del
+   * WebSocket. Las velas en vivo posteriores se conservan. No avisa a los suscriptores: quien
+   * pidió el historial vuelve a leer `get()`.
+   */
+  replaceHistory(symbol: InstrumentSymbol, history: readonly Candle[]): void {
+    const valid = history.filter(
+      (candle) => candle.symbol === symbol && candle.interval === this.interval,
+    );
+    const lastHistory = valid.at(-1);
+    if (!lastHistory) return;
+    const byTime = new Map<number, Candle>(valid.map((candle) => [candle.openTime, candle]));
+    for (const live of this.bySymbol.get(symbol) ?? []) {
+      if (live.openTime < lastHistory.openTime) {
+        if (!byTime.has(live.openTime)) byTime.set(live.openTime, live);
+      } else if (live.openTime > lastHistory.openTime || live.volume >= lastHistory.volume) {
+        byTime.set(live.openTime, live);
+      }
+    }
+    const merged = [...byTime.values()].sort((a, b) => a.openTime - b.openTime);
+    this.bySymbol.set(symbol, merged.slice(-MAX_CANDLES));
   }
 
   /** Agrega o actualiza una vela. Ignora otras temporalidades y velas anteriores a la última. */

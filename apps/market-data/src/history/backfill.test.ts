@@ -1,0 +1,251 @@
+import {
+  CANDLES_MAX_LIMIT,
+  CANDLE_INTERVALS,
+  CANDLE_INTERVAL_MS,
+  SYMBOLS,
+  type Candle,
+  type CandleInterval,
+  type InstrumentSymbol,
+} from '@coin/shared';
+import { describe, expect, it } from 'vitest';
+import { BinanceHttpError, type KlinesRequest, type KlinesResult } from './binance-klines.js';
+import { HistoryBackfill, type HistoryTarget } from './backfill.js';
+
+const minute = CANDLE_INTERVAL_MS['1m'];
+const start = 30_000_000 * minute;
+
+function candle(symbol: InstrumentSymbol, interval: CandleInterval, openTime: number): Candle {
+  return { symbol, interval, openTime, open: 100, high: 101, low: 99, close: 100, volume: 1 };
+}
+
+/** Reloj falso: `sleep` lo adelanta y registra cuánto se esperó. */
+function fakeClock(initial = start + 10 * minute) {
+  let now = initial;
+  const sleeps: number[] = [];
+  return {
+    now: () => now,
+    sleep: (ms: number) => {
+      sleeps.push(ms);
+      now += ms;
+      return Promise.resolve();
+    },
+    sleeps,
+  };
+}
+
+/** Destino en memoria que registra lo aplicado. */
+function memoryTarget(last: Partial<Record<string, number>> = {}) {
+  const applied: { closed: readonly Candle[]; current: Candle | undefined }[] = [];
+  const target: HistoryTarget = {
+    applyHistory: (closed, current) => {
+      applied.push({ closed, current });
+      return Promise.resolve();
+    },
+    lastClosedOpenTime: (symbol, interval) => Promise.resolve(last[`${symbol}|${interval}`]),
+  };
+  return { target, applied };
+}
+
+/** Cliente que responde una vela terminada y una en curso por pedido. */
+function okClient(requests: KlinesRequest[] = []) {
+  return {
+    requests,
+    fetch: (request: KlinesRequest): Promise<KlinesResult> => {
+      requests.push(request);
+      return Promise.resolve({
+        closed: [candle(request.symbol, request.interval, start)],
+        current: candle(request.symbol, request.interval, start + minute),
+        rejected: 0,
+        usedWeight: requests.length,
+      });
+    },
+  };
+}
+
+describe('HistoryBackfill', () => {
+  it('sin velas guardadas pide las últimas 1000 de los 31 símbolos y 6 intervalos', async () => {
+    const clock = fakeClock();
+    const client = okClient();
+    const { target, applied } = memoryTarget();
+    const backfill = new HistoryBackfill({ client, target, ...clock });
+
+    const report = await backfill.run();
+
+    expect(client.requests).toHaveLength(SYMBOLS.length * CANDLE_INTERVALS.length);
+    expect(
+      client.requests.every((r) => r.limit === CANDLES_MAX_LIMIT && r.startTime === undefined),
+    ).toBe(true);
+    expect(applied).toHaveLength(186);
+    expect(applied[0]?.current?.openTime).toBe(start + minute);
+    expect(report).toMatchObject({ series: 186, failed: 0, candles: 186, usedWeight: 186 });
+  });
+
+  it('con velas guardadas pide desde la última; con una brecha mayor a 1000, las últimas 1000', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    const { target } = memoryTarget({ 'BTCUSD|1m': start, 'BTCUSD|1h': start - 2000 * 3_600_000 });
+    const backfill = new HistoryBackfill({
+      client,
+      target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m', '1h'],
+      ...clock,
+    });
+
+    await backfill.run();
+
+    expect(client.requests).toEqual([
+      { symbol: 'BTCUSD', interval: '1m', startTime: start, limit: 12 },
+      { symbol: 'BTCUSD', interval: '1h', limit: CANDLES_MAX_LIMIT },
+    ]);
+  });
+
+  it('nunca tiene más de 4 pedidos a la vez', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const client = {
+      fetch: async (request: KlinesRequest): Promise<KlinesResult> => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        inFlight -= 1;
+        return { closed: [candle(request.symbol, request.interval, start)], rejected: 0 };
+      },
+    };
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget().target,
+      symbols: SYMBOLS.slice(0, 5),
+      ...fakeClock(),
+    });
+
+    await backfill.run();
+    expect(maxInFlight).toBe(4);
+  });
+
+  it('ante un 429 espera el Retry-After, frena a todas las series y reintenta', async () => {
+    const clock = fakeClock();
+    const requests: KlinesRequest[] = [];
+    let failedOnce = false;
+    const client = {
+      fetch: (request: KlinesRequest): Promise<KlinesResult> => {
+        requests.push(request);
+        if (!failedOnce) {
+          failedOnce = true;
+          return Promise.reject(new BinanceHttpError(429, 3_000, 'demasiados pedidos'));
+        }
+        return Promise.resolve({ closed: [], rejected: 0 });
+      },
+    };
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget().target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...clock,
+    });
+
+    const report = await backfill.run();
+    expect(clock.sleeps).toEqual([3_000]);
+    expect(requests).toHaveLength(2);
+    expect(report.failed).toBe(0);
+  });
+
+  it('un 400 no se reintenta y una serie caída no frena a las demás', async () => {
+    const clock = fakeClock();
+    const requests: KlinesRequest[] = [];
+    const client = {
+      fetch: (request: KlinesRequest): Promise<KlinesResult> => {
+        requests.push(request);
+        if (request.symbol === 'AAPL') {
+          return Promise.reject(new BinanceHttpError(400, undefined, 'símbolo inválido'));
+        }
+        if (request.symbol === 'ETHUSD') return Promise.reject(new Error('red caída'));
+        return Promise.resolve({
+          closed: [candle(request.symbol, request.interval, start)],
+          rejected: 0,
+        });
+      },
+    };
+    const { target, applied } = memoryTarget();
+    const backfill = new HistoryBackfill({
+      client,
+      target,
+      symbols: ['AAPL', 'ETHUSD', 'BTCUSD'],
+      intervals: ['1m'],
+      ...clock,
+    });
+
+    const report = await backfill.run();
+    expect(requests.filter((r) => r.symbol === 'AAPL')).toHaveLength(1);
+    expect(requests.filter((r) => r.symbol === 'ETHUSD')).toHaveLength(4);
+    expect(clock.sleeps).toEqual([1_000, 2_000, 4_000]);
+    expect(applied.map((a) => a.closed[0]?.symbol)).toEqual(['BTCUSD']);
+    expect(report).toMatchObject({ series: 3, failed: 2, candles: 1 });
+  });
+
+  it('si no puede leer la última vela guardada, esa serie falla y las demás siguen', async () => {
+    const client = okClient();
+    const { target, applied } = memoryTarget();
+    const backfill = new HistoryBackfill({
+      client,
+      target: {
+        ...target,
+        lastClosedOpenTime: (symbol, interval) =>
+          symbol === 'AAPL'
+            ? Promise.reject(new Error('base caída'))
+            : target.lastClosedOpenTime(symbol, interval),
+      },
+      symbols: ['AAPL', 'BTCUSD'],
+      intervals: ['1m'],
+      ...fakeClock(),
+    });
+
+    const report = await backfill.run();
+    expect(client.requests.map((r) => r.symbol)).toEqual(['BTCUSD']);
+    expect(applied).toHaveLength(1);
+    expect(report).toMatchObject({ series: 2, failed: 1 });
+  });
+
+  it('un error dentro del relleno programado se registra y no queda una promesa rechazada', async () => {
+    const warnings: string[] = [];
+    const backfill = new HistoryBackfill({
+      client: okClient(),
+      target: memoryTarget().target,
+      logger: {
+        info: () => {
+          throw new Error('logger roto');
+        },
+        warn: (_details, message) => warnings.push(message),
+      },
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...fakeClock(),
+    });
+
+    backfill.schedule();
+    await expect(backfill.idle()).resolves.toBeUndefined();
+    expect(warnings).toEqual(['binance: el relleno del historial falló']);
+  });
+
+  it('schedule junta los pedidos que llegan mientras corre en uno solo más', async () => {
+    const client = okClient();
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget().target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...fakeClock(),
+    });
+
+    backfill.schedule();
+    backfill.schedule();
+    backfill.schedule();
+    await backfill.idle();
+    expect(client.requests).toHaveLength(2);
+
+    backfill.schedule();
+    await backfill.idle();
+    expect(client.requests).toHaveLength(3);
+  });
+});

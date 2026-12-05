@@ -38,8 +38,8 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] Contrato v2 (D-03, D-04, D-09, D-11) con ADR y `CONTRACT_VERSION = 2` — `docs/adr/0004-contrato-v2.md`, 33 tests en `contracts.test.ts`.
 - [x] Postgres y Redis en el CI: los `*.integration.test.ts` corren — PR #14; corrida #62 de `main` (`166fffa`) con "Tests con Postgres y Redis" y "Verificar que ningún test quedó saltado" en verde.
 - [x] `.gitignore` incluye `.claude/` — `8578dbc`.
-- [ ] Caddy con HTTPS y un solo origen (`/api`, `/ws/*`, velas).
-- [ ] Scripts de despliegue, rollback, respaldo y restauración, listos para un VPS con Docker.
+- [x] Caddy con HTTPS y un solo origen (`/api`, `/ws/*`, velas) — `infra/Caddyfile` e `infra/compose.prod.yml` (ADR-0006); prueba local del 2026-12-04 con `FEED=live`: web e `index.html` en `/ingreso`, `/api/health` y `/market/health` en 200, ticks por `/ws/market`, 429 en el intento 21 con `X-Forwarded-For` falso y la IP del cliente en el log. HTTPS con dominio real, en staging (P9).
+- [x] Scripts de despliegue, rollback, respaldo y restauración, listos para un VPS con Docker — `infra/scripts/` (ADR-0006); prueba local del 2026-12-05 con la compose de producción: respaldo → volumen borrado → restauración con 3 cuentas y 5 asientos que cuadran; un saldo alterado hace fallar la reconciliación y deja la API apagada; rollback en 10 s; salud rota → vuelta automática en 9 s; el candado frena un respaldo y un deploy durante una restauración; migración con `DROP COLUMN` y salud rota → se detiene sin revertir y muestra cómo volver. En un VPS real, en staging (P9).
 - [x] Opciones de hosting entregadas al Gerente (D-06) — `docs/hosting-opciones.md`: Oracle Bogotá, Vultr Ciudad de México y Hetzner, con precios oficiales del 2026-12-03 y recomendación.
 - [ ] Staging desplegado (después de D-06).
 - [ ] `docs/runbook.md` en borrador.
@@ -57,7 +57,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [ ] Velas de 1m persistidas en la tabla del Backend (D-18).
 - [ ] Velas derivadas: 5m, 15m, 1h, 4h y 1d.
 - [ ] Historial desde Binance al arrancar y tras reconectar, sin huecos.
-- [ ] REST de velas según el contrato v2.
+- [x] REST de velas según el contrato v2 — `GET /candles` (`gateway/candles-route.ts`): tests de `candles-route.test.ts` (rango, `limit`, 400 `validation_error`, vela en curso al final) en verde; con `FEED=live`, 1m, 5m y 1d cumplen `candlesResponseSchema`. El historial de Binance es otra casilla.
 - [ ] Feed de repetición (`adapters/replay.ts`) con mensajes grabados.
 - [ ] Prueba de reconexión cortando la red.
 
@@ -101,7 +101,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [ ] Saldo y equity visibles.
 - [ ] Ranking simple con la posición del usuario resaltada.
 - [x] Errores del servidor en español claro — en `/ingreso`, contra la API real, un código inválido muestra "Ese código no es válido. Revísalo e intenta de nuevo." (`login-error` con `data-error-code="unauthorized"`). Con la API caída muestra "El servidor no está disponible en este momento" (`data-error-code="http"`). La tabla es exhaustiva para `API_ERROR_CODES` (`apps/web/src/lib/api/error-message.ts`, F3), y la prueba es del PR de `feat/web-login`.
-- [ ] Bundle dividido: ningún chunk mayor a 500 kB.
+- [x] Bundle dividido: ningún chunk mayor a 500 kB — `pnpm --filter @coin/web build` sin aviso: `index` 134,68 kB, `chart` 170,28 kB y `react` 218,74 kB (antes, uno de 524,88 kB). La app, igual con `vite preview` en 360×740 y 1280×800 (PR de `perf/web-bundle`).
 
 ## Agente QA + Seguridad
 
