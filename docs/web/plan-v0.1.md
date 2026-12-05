@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-04 · `main` revisado en `9bae7a4` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-05 · `main` revisado en `a677998` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -49,6 +49,8 @@ Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 | F4  | `/ingreso`, sesión en el cliente, Salir, ticket sin sesión                | #37 | `4923f3e` | Errores del servidor en español claro       |
 | P1  | `checkSession`: cualquier 2xx de `GET /account` es sesión                 | #51 | `72adb17` | Pantalla de ingreso por código (D-04)       |
 | P2  | F9: bundle en `index`, `chart` y `react`, ningún chunk mayor a 500 kB     | #53 | `ac9e9ff` | Bundle dividido                             |
+| P6  | Estado del símbolo: `marketOpen`, no disponible y sin conexión (D-29)     | #56 | `62004eb` | — (sin marcar hasta M3)                     |
+| P6  | Historial de velas por REST y `candleSymbols` solo del símbolo de gráfica | —   | —         | — (sin marcar hasta el paso 2 de Datos)     |
 
 Detalle técnico de lo hecho:
 
@@ -172,7 +174,7 @@ Plan original:
 - **Entregable:** casilla de posiciones.
 - **Estimado:** 1 sesión.
 
-### P6. F8: estado del símbolo e historial de velas — el estado hecho (2026-12-04); las velas esperan a Datos
+### P6. F8: estado del símbolo e historial de velas — estado (2026-12-04) y velas (2026-12-05) hechos
 
 - **Resultado del estado (G9):** `symbolState` decide, en orden, `no-price`, `stale` del servidor,
   `unavailable` (`marketOpen: false` sin estar obsoleto) y `stale` sin conexión cuando el último
@@ -183,6 +185,17 @@ Plan original:
   60 s); a los 61 s, los 31 en `stale`; al prenderlo, `live` en 6 a 9 s.
 - **Casilla "Estado del símbolo": sin marcar.** `unavailable` solo está probado con mensajes en los
   tests; se marca al verlo con datos reales, cuando llegue M3 (`tradable`, paso 4 de Datos).
+- **Resultado de las velas (2026-12-05):**
+  - Al abrir la gráfica o cambiar símbolo o temporalidad, `GET /market/candles` (500 velas). Lo
+    que llegó en vivo mientras tanto se conserva; si falla, la gráfica sigue solo en vivo.
+  - `subscribe` con `candleSymbols: [símbolo de la gráfica]`; los ticks siguen de los 31.
+  - Al reconectar el WebSocket, el historial se pide otra vez tras 0 a 3 s al azar (Gerente).
+  - Cambiar solo el tipo (velas, línea, área) no lo vuelve a pedir.
+  - Verificado con market-data local en 360×740 y 1280×800: al recargar, 1m y 5m salen `ready`
+    con el historial; 1h sigue `building` (una sola vela desde el arranque); la reconexión pide
+    otra vez a ~1 s.
+- **Casilla "Historial de velas": sin marcar.** Hoy solo hay velas desde que arrancó market-data;
+  se marca con el historial de Binance (paso 2 de Datos) y 1h visible.
 - **Queda para P4:** `ticket-status` con `unavailable`, junto con `ready`, `below-minimum` y
   `sending`, en un solo aviso a QA (Gerente, 2026-12-04).
 
@@ -264,4 +277,5 @@ el G8.
 | G8       | Gerente    | P2 ahora; P3 cuando la tarea 5 esté en `main` (el Gerente avisa con el número de PR)                                          | P2, P3     |
 | G9       | Gerente    | Estado de P6 ahora; "no disponible" probado con mensajes y casilla sin marcar hasta M3; ignorar avisos de P3 sin número de PR | P3, P6     |
 | 12-04    | Gerente    | P2 aprobado: solo dividir; `React.lazy` para la gráfica solo si P7 mide más de 3 s en 4G                                      | P2, P7     |
+| 12-05    | Gerente    | Velas de P6: historial otra vez al reconectar, tras 0 a 3 s al azar; casilla solo con historial visible                       | P6         |
 | 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)        | P1         |
