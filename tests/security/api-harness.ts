@@ -69,16 +69,15 @@ export function startApi(
   });
 }
 
-export type SessionHeaders = { authorization: string; cookie: string };
+export type SessionHeaders = { cookie: string };
 
 /**
- * Cabeceras de una sesión válida para la cuenta. El mismo token firmado va en las dos formas que
- * acepta o aceptará la API: `Authorization: Bearer` (hoy) y la cookie `coin_session` del login por
- * cookie (D-04). La API usa una e ignora la otra, así que estas pruebas sobreviven al cambio.
+ * Cabeceras de una sesión válida para la cuenta: solo la cookie `coin_session` con el token
+ * firmado (D-04, PR #40). La API no acepta `Authorization: Bearer` (D-23): sin cookie, 401.
  */
 export function sessionHeaders(accountId: string, userId: string): SessionHeaders {
   const token = signToken({ userId, accountId, expiresAt: NOW + SESSION_MS }, SECRET);
-  return { authorization: `Bearer ${token}`, cookie: `${SESSION_COOKIE_NAME}=${token}` };
+  return { cookie: `${SESSION_COOKIE_NAME}=${token}` };
 }
 
 /**
