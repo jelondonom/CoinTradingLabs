@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-05 · `main` revisado en `a677998` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-05 · `main` revisado en `0234ad5` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -50,7 +50,7 @@ Si este plan choca con `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 | P1  | `checkSession`: cualquier 2xx de `GET /account` es sesión                 | #51 | `72adb17` | Pantalla de ingreso por código (D-04)       |
 | P2  | F9: bundle en `index`, `chart` y `react`, ningún chunk mayor a 500 kB     | #53 | `ac9e9ff` | Bundle dividido                             |
 | P6  | Estado del símbolo: `marketOpen`, no disponible y sin conexión (D-29)     | #56 | `62004eb` | — (sin marcar hasta M3)                     |
-| P6  | Historial de velas por REST y `candleSymbols` solo del símbolo de gráfica | —   | —         | — (sin marcar hasta el paso 2 de Datos)     |
+| P6  | Historial de velas por REST y `candleSymbols` solo del símbolo de gráfica | #59 | `0c3b3b1` | Historial de velas (con Binance, PR #58)    |
 
 Detalle técnico de lo hecho:
 
@@ -194,8 +194,8 @@ Plan original:
   - Verificado con market-data local en 360×740 y 1280×800: al recargar, 1m y 5m salen `ready`
     con el historial; 1h sigue `building` (una sola vela desde el arranque); la reconexión pide
     otra vez a ~1 s.
-- **Casilla "Historial de velas": sin marcar.** Hoy solo hay velas desde que arrancó market-data;
-  se marca con el historial de Binance (paso 2 de Datos) y 1h visible.
+- **Casilla "Historial de velas": marcada (2026-12-05).** Con el historial de Binance (PR #58,
+  `FEED=live`), 1m, 5m y 1h salen `ready` con 500 velas desde la carga, en 360×740 y 1280×800.
 - **Queda para P4:** `ticket-status` con `unavailable`, junto con `ready`, `below-minimum` y
   `sending`, en un solo aviso a QA (Gerente, 2026-12-04).
 
