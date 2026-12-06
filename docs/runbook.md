@@ -269,9 +269,9 @@ Cada aviso (o línea) es una alerta: avisar al Gerente y decidir el plan B. La m
    /srv/coin/bin/compose.sh up -d --no-deps --wait api
    ```
 
-   La API se va unos segundos y se cortan las conexiones de la cuenta. Hasta que la web reconecte
-   sola el WebSocket de la cuenta (Frontend), avisar a los participantes que recarguen la página si
-   su panel no se actualiza.
+   La API se va unos segundos y se cortan las conexiones de la cuenta. La web reconecta sola el
+   WebSocket de la cuenta (PR #68); si a alguien no se le actualiza el panel, que recargue la
+   página.
 
 3. Comprobar el valor y la salud:
 
