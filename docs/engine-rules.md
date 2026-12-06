@@ -240,7 +240,7 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
   La consulta siempre filtra por la cuenta de la sesión: un cursor de otra cuenta no muestra nada
   ajeno.
 - **`GET /positions`** (contrato 2.1, A10): la misma lectura de `GET /account` (L1, Gerente,
-  2026-12-06), así que las dos pantallas coinciden al centavo.
+  2026-12-05), así que las dos pantallas coinciden al centavo.
 - **WS de cuenta** (`/ws/account`, tarea 5, D-04):
   - **`Origin`**: tiene que estar en `API_ALLOWED_ORIGINS` (obligatoria en producción; en
     desarrollo, `http://localhost:5173`). Fuera de la lista, o sin cabecera `Origin` (B3), responde

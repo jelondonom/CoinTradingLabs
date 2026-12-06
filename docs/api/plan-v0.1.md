@@ -123,7 +123,7 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
   misma valoración de `GET /account` (A10).
 - **Archivos:** `routes.ts`, `modules/orders/order-cursor.ts` (cursor) y `list-orders.ts`
   (consulta), con `order-cursor.test.ts` y `trading.integration.test.ts`.
-- **Gerente, 2026-12-06:** plan aprobado; L1 A (misma lectura que `GET /account`); L2 A (`limit`
+- **Gerente, 2026-12-05:** plan aprobado; L1 A (misma lectura que `GET /account`); L2 A (`limit`
   fuera de 1–100 → 400).
 - **Tests:** esquemas del contrato, paginación sin saltos ni repetidos con una orden nueva en medio,
   cursor inválido → 400, otra cuenta no ve las órdenes y sin sesión → 401.

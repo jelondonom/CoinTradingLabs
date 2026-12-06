@@ -162,7 +162,7 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
     return listOrders(deps, claims.accountId, query.data);
   });
 
-  // L1 (Gerente, 2026-12-06): la misma lectura que `GET /account`, para que las dos pantallas
+  // L1 (Gerente, 2026-12-05): la misma lectura que `GET /account`, para que las dos pantallas
   // coincidan al centavo.
   app.get(POSITIONS_PATH, async (request): Promise<PositionsResponse> => {
     const claims = await authenticate(request, deps);
