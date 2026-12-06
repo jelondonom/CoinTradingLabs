@@ -119,8 +119,14 @@ fi
 check_login() {
   local api last newest checked since now logs lines line t ip
   local ips=()
+  # Si Docker no responde, la salud por Caddy sigue y avisa; aquí solo queda en el log.
+  if ! api="$(container_of api 2>&1)"; then
+    log "ERROR: docker no responde: $api"
+    failed=1
+    return 0
+  fi
   # Con dos contenedores (la API se está recreando), el más nuevo: `docker ps` lo pone primero.
-  api="$(container_of api | head -n 1)"
+  api="$(head -n 1 <<<"$api")"
   [ -n "$api" ] || return 0
   now="$(date +%s)"
   last="$(read_number "$ALERT_DIR/login-last-ms")"
