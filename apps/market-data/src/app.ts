@@ -186,6 +186,8 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
    * al almacén en la misma escritura. Lo del agregador pasa en el acto, antes de cualquier tick.
    */
   async function applyHistory(closed: readonly Candle[], current: Candle | undefined) {
+    // Las velas mayores que llegan directo de Binance mandan sobre las derivadas.
+    candles.acceptClosed(closed);
     const derivedClosed = [
       ...candles.foldHistory(closed),
       ...(current ? candles.seed(current) : []),

@@ -341,6 +341,43 @@ describe('CandleAggregator', () => {
       expect(closedOf(closed, '1h').map((c) => (c.openTime - ten) / hour)).toEqual([3]);
     });
 
+    it('caída larga con el historial antes del primer tick: no guarda velas a medias', () => {
+      const aggregator = new CandleAggregator();
+      aggregator.update(tick(100, ten + 1_000));
+      aggregator.update(tick(101, ten + 20 * minute + 1_000));
+      // Sin ticks desde las 10:20; el historial (las últimas velas) empieza a las 12:15.
+      const history: Candle[] = [];
+      for (let t = ten + 2 * hour + 15 * minute; t < ten + 4 * hour + 10 * minute; t += minute) {
+        history.push(oneMinute(t, { open: 150, high: 160, low: 140, close: 150 }));
+      }
+      const closed = aggregator.foldHistory(history);
+
+      // Ni la de 10:00 (el feed la vio hasta las 10:20) ni la de 12:00 (empieza a las 12:15).
+      expect(closedOf(closed, '1h').map((c) => (c.openTime - ten) / hour)).toEqual([3]);
+      expect(aggregator.currentCandle('BTCUSD', '1h')?.openTime).toBe(ten + 4 * hour);
+    });
+
+    it('no vuelve a guardar la última terminada si el historial no la cambia', () => {
+      const aggregator = new CandleAggregator();
+      aggregator.update(tick(100, ten + 1_000));
+      aggregator.update(tick(100, ten + 5 * minute + 1_000));
+
+      const closed = aggregator.foldHistory([oneMinute(ten, { volume: 9 })]);
+      expect(closedOf(closed, '5m')).toEqual([]);
+    });
+
+    it('una vela mayor que llegó directo de Binance ya no la toca el historial de 1m', () => {
+      const aggregator = new CandleAggregator();
+      aggregator.update(tick(100, ten + 1_000));
+      aggregator.update(tick(110, ten + 5 * minute + 1_000));
+      aggregator.acceptClosed([
+        { ...oneMinute(ten, { open: 100, high: 120, low: 95, close: 110 }), interval: '5m' },
+      ]);
+
+      const closed = aggregator.foldHistory([oneMinute(ten + minute, { high: 130 })]);
+      expect(closedOf(closed, '5m')).toEqual([]);
+    });
+
     it('sin vela en curso no arma nada: la arman los ticks o la semilla', () => {
       const aggregator = new CandleAggregator();
       expect(aggregator.foldHistory([oneMinute(ten), oneMinute(ten + minute)])).toEqual([]);

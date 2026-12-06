@@ -25,6 +25,9 @@ const MINUTE_MS = CANDLE_INTERVAL_MS['1m'];
 
 const key = (symbol: InstrumentSymbol, interval: CandleInterval) => `${symbol}|${interval}`;
 
+const sameOhlc = (a: Candle, b: Candle) =>
+  a.open === b.open && a.high === b.high && a.low === b.low && a.close === b.close;
+
 /**
  * Construye en memoria la vela en curso de cada símbolo e intervalo. Los ticks arman la de 1m; la
  * de 1m arma las de 5m, 15m, 1h, 4h y 1d (paso 3), así que todas salen de la misma fuente.
@@ -97,9 +100,13 @@ export class CandleAggregator {
       // Sin vela en curso no hay nada que completar: la arman los ticks o la semilla de Binance.
       if (!current) continue;
       let last = this.lastClosed.get(k);
-      // La última terminada se completa solo si el historial empieza donde ella se quedó.
-      const continuesLast = last !== undefined && historyStart <= last.lastMinute + MINUTE_MS;
+      // Una vela se completa con el historial solo si este empieza donde ella se quedó.
+      const joins = (derived: DerivedCandle) => historyStart <= derived.lastMinute + MINUTE_MS;
+      const continuesLast = last !== undefined && joins(last);
       let lastChanged = false;
+      // ¿La vela en curso quedará completa si el historial la termina? Si no, no se guarda: tras
+      // una caída larga, la versión entera llega directo de Binance (P2).
+      let currentComplete = joins(current);
       const gap: Candle[] = [];
 
       for (const minute of ordered) {
@@ -110,14 +117,19 @@ export class CandleAggregator {
         } else if (period > current.candle.openTime) {
           // Historial más nuevo que los ticks: la vela en curso termina aquí.
           if (lastChanged && last) closed.push(last.candle);
-          closed.push(current.candle);
-          last = current;
           lastChanged = false;
+          if (currentComplete) {
+            closed.push(current.candle);
+            last = current;
+          }
           current = startDerived(interval, minute);
+          currentComplete = period >= historyStart;
         } else if (last && period === last.candle.openTime) {
           if (continuesLast) {
-            last = addMinute(last, minute);
-            lastChanged = true;
+            const merged = addMinute(last, minute);
+            // Solo se vuelve a guardar si el historial la cambió.
+            if (!sameOhlc(merged.candle, last.candle)) lastChanged = true;
+            last = merged;
           }
         } else if (last && period > last.candle.openTime && period >= historyStart) {
           gap.push(minute);
@@ -185,6 +197,19 @@ export class CandleAggregator {
       lastMinute: current.lastMinute,
     });
     return [];
+  }
+
+  /**
+   * Velas mayores terminadas que llegaron directo de Binance: mandan sobre las derivadas. Si la
+   * última terminada aquí ya está entre ellas, el historial de 1m deja de tocarla.
+   */
+  acceptClosed(candles: readonly Candle[]): void {
+    for (const candle of candles) {
+      if (candle.interval === '1m') continue;
+      const k = key(candle.symbol, candle.interval);
+      const last = this.lastClosed.get(k);
+      if (last && last.candle.openTime <= candle.openTime) this.lastClosed.delete(k);
+    }
   }
 
   /** Vela en curso del símbolo e intervalo, si ya hubo ticks o semilla. */

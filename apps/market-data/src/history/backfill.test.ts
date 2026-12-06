@@ -207,6 +207,33 @@ describe('HistoryBackfill', () => {
     expect(report.failed).toBe(0);
   });
 
+  it('tras una espera, el reintento pide hasta la vela en curso de ese momento', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const requests: KlinesRequest[] = [];
+    const client = {
+      fetch: (request: KlinesRequest): Promise<KlinesResult> => {
+        requests.push(request);
+        if (requests.length === 1) {
+          return Promise.reject(new BinanceHttpError(429, 120_000, 'demasiados pedidos'));
+        }
+        return Promise.resolve({ closed: [], rejected: 0 });
+      },
+    };
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget({ 'BTCUSD|1m': start }).target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...clock,
+    });
+
+    await backfill.run();
+    expect(requests.map((r) => [r.startTime, r.limit])).toEqual([
+      [start, 12],
+      [start, 14],
+    ]);
+  });
+
   it('un 400 no se reintenta y una serie caída no frena a las demás', async () => {
     const clock = fakeClock();
     const requests: KlinesRequest[] = [];

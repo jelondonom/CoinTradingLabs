@@ -142,14 +142,16 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - Una vela mayor sembrada con la de Binance fija el open del período: ningún minuto lo cambia.
   - El historial de 1m de una reconexión se suma a la vela mayor en curso; completa la última
     terminada aquí si empalma con ella (sin hueco entre lo visto en vivo y el historial); y arma
-    los períodos de la caída que cubre enteros. Nunca toca una vela mayor más vieja.
+    los períodos de la caída que cubre enteros. Nunca toca una vela mayor más vieja, nunca guarda
+    una a medias y solo vuelve a guardar la última terminada si el historial la cambió. Una vela
+    mayor que llega directo de Binance manda: el historial de 1m ya no la toca.
   - Al arrancar se piden los 6 intervalos (1000 velas de 1d no salen de 1m). Al reconectar, solo
     1m; una serie mayor se pide si no tiene velas o si la caída pasó de 1000 minutos (Gerente,
-    P2). La decisión se toma antes de pedir nada.
+    P2). Qué series pedir se decide antes de pedir nada; cada pedido se arma justo antes de salir.
   - Minutos sin ticks (G2) no dan vela ni precio.
-- **Tests:** `derive.test.ts` (5), `candle-aggregator.test.ts` (19: derivadas, alineación 4h/1d,
-  G2, semilla, `foldHistory`), `backfill.test.ts` (10) y "el historial de 1m de una reconexión
-  completa la vela de 1h…" en `app.test.ts`. 140 tests de market-data en verde.
+- **Tests:** `derive.test.ts` (5), `candle-aggregator.test.ts` (22: derivadas, alineación 4h/1d,
+  G2, semilla, `foldHistory`), `backfill.test.ts` (11) y "el historial de 1m de una reconexión
+  completa la vela de 1h…" en `app.test.ts`. 144 tests de market-data en verde.
 - **Verificado (2026-12-06 UTC):**
   - Con datos reales: sumar las klines de 1m de Binance con `deriveFromMinutes` da exactamente su
     kline de 1h, 4h y 1d (open, high, low, close) en BTCUSD, ETHUSD, EURUSD (spot), AAPL y
@@ -160,8 +162,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - `GET /candles?limit=1000` de 1m, 1h y 1d (BTCUSD, AAPL, XAUUSD): consecutivas y alineadas; la
     vela 1d en curso con el mismo open que Binance.
   - WS de 60 s: 31/31 símbolos con ticks, máximo 4/s desde el segundo 1. MSFT quedó obsoleto al
-    final: Binance no mandó precios de MSFT ese minuto (madrugada del domingo UTC); no lo causa
-    este paso.
+    final (madrugada del domingo UTC). Este paso no toca el camino de los ticks ni el umbral de
+    obsoleto; que Binance no mandara precios de MSFT ese minuto queda [SIN VERIFICAR].
 - **La caída que cruza un período se prueba con corte real de red en el paso 6.**
 
 ## Paso 4 — Guardar en `candles` y leer `tradable` (M3)

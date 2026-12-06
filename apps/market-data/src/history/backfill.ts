@@ -50,7 +50,8 @@ export type HistoryBackfillOptions = {
 };
 
 type Series = { symbol: InstrumentSymbol; interval: CandleInterval };
-type Planned = { series: Series; request: KlinesRequest };
+/** Serie a pedir y su última vela guardada; el pedido se arma justo antes de salir. */
+type Planned = { series: Series; last: number | undefined };
 
 const silentLogger: FeedLogger = { info: () => undefined, warn: () => undefined };
 
@@ -172,7 +173,7 @@ export class HistoryBackfill {
           report.skipped += 1;
           continue;
         }
-        planned.push({ series, request });
+        planned.push({ series, last });
       } catch (error) {
         report.failed += 1;
         this.logger.warn({ ...series, err: error }, 'no se pudo leer la última vela guardada');
@@ -181,8 +182,8 @@ export class HistoryBackfill {
     return planned;
   }
 
-  private async syncSeries({ series, request }: Planned, report: BackfillReport): Promise<void> {
-    const result = await this.fetchWithRetry(request);
+  private async syncSeries({ series, last }: Planned, report: BackfillReport): Promise<void> {
+    const result = await this.fetchWithRetry(series, last);
     if (!result) {
       report.failed += 1;
       return;
@@ -216,10 +217,15 @@ export class HistoryBackfill {
     return { symbol, interval, startTime: last, limit: Math.max(needed, 1) };
   }
 
-  private async fetchWithRetry(request: KlinesRequest): Promise<KlinesResult | undefined> {
+  private async fetchWithRetry(
+    series: Series,
+    last: number | undefined,
+  ): Promise<KlinesResult | undefined> {
     for (let attempt = 1; ; attempt++) {
       const pause = this.pausedUntil - this.now();
       if (pause > 0) await this.sleep(pause);
+      // Se arma ahora, no al planear: tras una espera, `limit` debe alcanzar hasta la vela en curso.
+      const request = this.requestFrom(series, last);
       try {
         return await this.client.fetch(request);
       } catch (error) {
