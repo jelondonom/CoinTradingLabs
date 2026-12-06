@@ -22,6 +22,8 @@ export type HistoryTarget = {
 
 export type BackfillReport = {
   series: number;
+  /** Series mayores que no se pidieron porque salen de las de 1m (paso 3). */
+  skipped: number;
   failed: number;
   candles: number;
   rejected: number;
@@ -48,15 +50,18 @@ export type HistoryBackfillOptions = {
 };
 
 type Series = { symbol: InstrumentSymbol; interval: CandleInterval };
+/** Serie a pedir y su última vela guardada; el pedido se arma justo antes de salir. */
+type Planned = { series: Series; last: number | undefined };
 
 const silentLogger: FeedLogger = { info: () => undefined, warn: () => undefined };
 
 /**
  * Trae de Binance las velas que faltan en el almacén (paso 2). Sin velas guardadas, las últimas
  * `CANDLES_MAX_LIMIT`; con velas, desde la última guardada (incluida, por si quedó parcial) hasta
- * la vela en curso. Corre al arrancar y cada vez que el feed vuelve a conectarse, para los 6
- * intervalos (P2 del Gerente, hasta el paso 3). Nunca inventa velas: lo que Binance no entrega,
- * no está.
+ * la vela en curso. Corre al arrancar y cada vez que el feed vuelve a conectarse. Al arrancar pide
+ * los 6 intervalos (1000 velas de 1d no salen de 1m); después, solo 1m, y las mayores se derivan
+ * (paso 3), salvo tras una caída de más de 1000 minutos. Nunca inventa velas: lo que Binance no
+ * entrega, no está.
  */
 export class HistoryBackfill {
   private readonly client: HistoryBackfillOptions['client'];
@@ -107,14 +112,15 @@ export class HistoryBackfill {
   /** Un relleno completo de todas las series. */
   async run(): Promise<BackfillReport> {
     const startedAt = this.now();
-    const queue = [...this.series];
     const report: BackfillReport = {
-      series: queue.length,
+      series: this.series.length,
+      skipped: 0,
       failed: 0,
       candles: 0,
       rejected: 0,
       durationMs: 0,
     };
+    const queue = await this.plan(report);
     const worker = async () => {
       for (let next = queue.shift(); next; next = queue.shift())
         await this.syncSeries(next, report);
@@ -139,16 +145,45 @@ export class HistoryBackfill {
     }
   }
 
-  private async syncSeries(series: Series, report: BackfillReport): Promise<void> {
-    let request: KlinesRequest;
-    try {
-      request = await this.requestFor(series);
-    } catch (error) {
-      report.failed += 1;
-      this.logger.warn({ ...series, err: error }, 'no se pudo leer la última vela guardada');
-      return;
+  /**
+   * Decide qué pedir antes de pedir nada, para que el historial que llega en esta misma corrida no
+   * cambie la decisión. La serie de 1m se pide siempre. Una mayor, solo si no tiene velas o si la
+   * caída pasó de `CANDLES_MAX_LIMIT` minutos (Gerente, P2 del paso 3); si no, sale de las de 1m.
+   */
+  private async plan(report: BackfillReport): Promise<Planned[]> {
+    const planned: Planned[] = [];
+    /** Por símbolo: ¿la serie de 1m no tiene velas o le faltan más de las que caben en un pedido? */
+    const longGap = new Map<InstrumentSymbol, boolean>();
+    const isLongGap = async (symbol: InstrumentSymbol) => {
+      const cached = longGap.get(symbol);
+      if (cached !== undefined) return cached;
+      const last = await this.target.lastClosedOpenTime(symbol, '1m');
+      const long = this.requestFrom({ symbol, interval: '1m' }, last).startTime === undefined;
+      longGap.set(symbol, long);
+      return long;
+    };
+
+    for (const series of this.series) {
+      try {
+        const last = await this.target.lastClosedOpenTime(series.symbol, series.interval);
+        const request = this.requestFrom(series, last);
+        if (series.interval === '1m') {
+          longGap.set(series.symbol, request.startTime === undefined);
+        } else if (last !== undefined && !(await isLongGap(series.symbol))) {
+          report.skipped += 1;
+          continue;
+        }
+        planned.push({ series, last });
+      } catch (error) {
+        report.failed += 1;
+        this.logger.warn({ ...series, err: error }, 'no se pudo leer la última vela guardada');
+      }
     }
-    const result = await this.fetchWithRetry(request);
+    return planned;
+  }
+
+  private async syncSeries({ series, last }: Planned, report: BackfillReport): Promise<void> {
+    const result = await this.fetchWithRetry(series, last);
     if (!result) {
       report.failed += 1;
       return;
@@ -173,8 +208,8 @@ export class HistoryBackfill {
     }
   }
 
-  private async requestFor({ symbol, interval }: Series): Promise<KlinesRequest> {
-    const last = await this.target.lastClosedOpenTime(symbol, interval);
+  /** Sin velas guardadas o con una brecha mayor a un pedido, las últimas `CANDLES_MAX_LIMIT`. */
+  private requestFrom({ symbol, interval }: Series, last: number | undefined): KlinesRequest {
     if (last === undefined) return { symbol, interval, limit: CANDLES_MAX_LIMIT };
     // Velas desde la última guardada hasta la vela en curso, más una por si los relojes difieren.
     const needed = Math.floor((this.now() - last) / CANDLE_INTERVAL_MS[interval]) + 2;
@@ -182,10 +217,15 @@ export class HistoryBackfill {
     return { symbol, interval, startTime: last, limit: Math.max(needed, 1) };
   }
 
-  private async fetchWithRetry(request: KlinesRequest): Promise<KlinesResult | undefined> {
+  private async fetchWithRetry(
+    series: Series,
+    last: number | undefined,
+  ): Promise<KlinesResult | undefined> {
     for (let attempt = 1; ; attempt++) {
       const pause = this.pausedUntil - this.now();
       if (pause > 0) await this.sleep(pause);
+      // Se arma ahora, no al planear: tras una espera, `limit` debe alcanzar hasta la vela en curso.
+      const request = this.requestFrom(series, last);
       try {
         return await this.client.fetch(request);
       } catch (error) {
