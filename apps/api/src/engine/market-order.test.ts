@@ -389,7 +389,8 @@ describe('ejemplo completo de docs/engine-rules.md', () => {
 describe('orden por monto (D-09)', () => {
   /** Compra de 1.000 USD de BTCUSD (`quantityPrecision` 5) sobre una cuenta nueva. */
   function amountInput(overrides: Partial<AmountOrderInput> = {}): AmountOrderInput {
-    const { quantity: _quantity, ...base } = input();
+    const base: Omit<MarketOrderInput, 'quantity'> & { quantity?: unknown } = input();
+    delete base.quantity;
     return { ...base, amountUsd: '1000', ...overrides };
   }
 
