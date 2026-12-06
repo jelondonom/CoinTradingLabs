@@ -12,6 +12,7 @@ import { BinanceHttpError, type KlinesRequest, type KlinesResult } from './binan
 import { HistoryBackfill, type HistoryTarget } from './backfill.js';
 
 const minute = CANDLE_INTERVAL_MS['1m'];
+const hour = CANDLE_INTERVAL_MS['1h'];
 const start = 30_000_000 * minute;
 
 function candle(symbol: InstrumentSymbol, interval: CandleInterval, openTime: number): Candle {
@@ -80,24 +81,79 @@ describe('HistoryBackfill', () => {
     expect(report).toMatchObject({ series: 186, failed: 0, candles: 186, usedWeight: 186 });
   });
 
-  it('con velas guardadas pide desde la última; con una brecha mayor a 1000, las últimas 1000', async () => {
+  it('al reconectar pide solo 1m desde la última; una mayor sin velas se pide entera (paso 3)', async () => {
     const clock = fakeClock(start + 10 * minute + 5_000);
     const client = okClient();
-    const { target } = memoryTarget({ 'BTCUSD|1m': start, 'BTCUSD|1h': start - 2000 * 3_600_000 });
+    const { target } = memoryTarget({ 'BTCUSD|1m': start, 'BTCUSD|1h': start - hour });
+    const backfill = new HistoryBackfill({
+      client,
+      target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m', '1h', '4h'],
+      ...clock,
+    });
+
+    const report = await backfill.run();
+
+    expect(client.requests).toEqual([
+      { symbol: 'BTCUSD', interval: '1m', startTime: start, limit: 12 },
+      { symbol: 'BTCUSD', interval: '4h', limit: CANDLES_MAX_LIMIT },
+    ]);
+    expect(report).toMatchObject({ series: 3, skipped: 1, failed: 0 });
+  });
+
+  it('tras una caída de más de 1000 minutos pide también las mayores, desde su última vela (P2)', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    const { target } = memoryTarget({
+      'BTCUSD|1m': start - 2000 * minute,
+      'BTCUSD|1h': start - 5 * hour,
+      'BTCUSD|1d': start - 2000 * 24 * hour,
+    });
+    const backfill = new HistoryBackfill({
+      client,
+      target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m', '1h', '1d'],
+      ...clock,
+    });
+
+    const report = await backfill.run();
+
+    expect(client.requests).toEqual([
+      { symbol: 'BTCUSD', interval: '1m', limit: CANDLES_MAX_LIMIT },
+      { symbol: 'BTCUSD', interval: '1h', startTime: start - 5 * hour, limit: 7 },
+      { symbol: 'BTCUSD', interval: '1d', limit: CANDLES_MAX_LIMIT },
+    ]);
+    expect(report.skipped).toBe(0);
+  });
+
+  it('decide qué pedir antes de pedir: el historial de 1m de esta corrida no cambia la decisión', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    const stored: Partial<Record<string, number>> = {
+      'BTCUSD|1m': start - 2000 * minute,
+      'BTCUSD|1h': start - 5 * hour,
+    };
+    const target: HistoryTarget = {
+      // Cada vela guardada mueve la última: si la decisión se tomara después, 1h no se pediría.
+      applyHistory: (closed) => {
+        for (const c of closed) stored[`${c.symbol}|${c.interval}`] = start + 9 * minute;
+        return Promise.resolve();
+      },
+      lastClosedOpenTime: (symbol, interval) => Promise.resolve(stored[`${symbol}|${interval}`]),
+    };
     const backfill = new HistoryBackfill({
       client,
       target,
       symbols: ['BTCUSD'],
       intervals: ['1m', '1h'],
+      concurrency: 1,
       ...clock,
     });
 
     await backfill.run();
-
-    expect(client.requests).toEqual([
-      { symbol: 'BTCUSD', interval: '1m', startTime: start, limit: 12 },
-      { symbol: 'BTCUSD', interval: '1h', limit: CANDLES_MAX_LIMIT },
-    ]);
+    expect(client.requests.map((r) => r.interval)).toEqual(['1m', '1h']);
   });
 
   it('nunca tiene más de 4 pedidos a la vez', async () => {
@@ -149,6 +205,33 @@ describe('HistoryBackfill', () => {
     expect(clock.sleeps).toEqual([3_000]);
     expect(requests).toHaveLength(2);
     expect(report.failed).toBe(0);
+  });
+
+  it('tras una espera, el reintento pide hasta la vela en curso de ese momento', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const requests: KlinesRequest[] = [];
+    const client = {
+      fetch: (request: KlinesRequest): Promise<KlinesResult> => {
+        requests.push(request);
+        if (requests.length === 1) {
+          return Promise.reject(new BinanceHttpError(429, 120_000, 'demasiados pedidos'));
+        }
+        return Promise.resolve({ closed: [], rejected: 0 });
+      },
+    };
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget({ 'BTCUSD|1m': start }).target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...clock,
+    });
+
+    await backfill.run();
+    expect(requests.map((r) => [r.startTime, r.limit])).toEqual([
+      [start, 12],
+      [start, 14],
+    ]);
   });
 
   it('un 400 no se reintenta y una serie caída no frena a las demás', async () => {
