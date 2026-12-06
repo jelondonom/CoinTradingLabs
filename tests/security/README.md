@@ -3,14 +3,15 @@
 Carpeta del Agente QA + Seguridad: autorización, validación de entradas y abuso. El alcance y los
 riesgos están en `docs/qa/plan.md`; los defectos, en `docs/qa/defectos.md`.
 
-| Archivo                            | Qué prueba                                                                                                     | Necesita |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------- |
-| `payloads-v2.test.ts`              | Payloads manipulados contra los esquemas v2 de login, orden, cierre y consulta de velas                        | Nada     |
-| `api-conformance.test.ts`          | La API real frente al contrato: rechaza con 400, sin tocar la base, lo que el contrato rechaza                 | Nada     |
-| `def-003.integration.test.ts`      | Regresión de DEF-003 (cerrado): una cantidad que no cabe en `DECIMAL(28,8)` responde 422, sin orden y auditada | Postgres |
-| `login-device.integration.test.ts` | R17 (D-23): límite de login por dispositivo (`coin_device`), techo por IP y tope de dispositivos conocidos     | Postgres |
-| `payload-arbitraries.ts`           | Generadores de fast-check: cuerpos válidos y manipulados                                                       | —        |
-| `api-harness.ts`                   | Arma la API real (`buildApp`) con reloj fijo, sesión de prueba y una base falsa que anota accesos              | —        |
+| Archivo                            | Qué prueba                                                                                                                                                           | Necesita |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `payloads-v2.test.ts`              | Payloads manipulados contra los esquemas v2 de login, orden, cierre y consulta de velas                                                                              | Nada     |
+| `api-conformance.test.ts`          | La API real frente al contrato: rechaza con 400, sin tocar la base, lo que el contrato rechaza                                                                       | Nada     |
+| `def-003.integration.test.ts`      | Regresión de DEF-003 (cerrado): una cantidad que no cabe en `DECIMAL(28,8)` responde 422, sin orden y auditada                                                       | Postgres |
+| `login-device.integration.test.ts` | R17 (D-23): límite de login por dispositivo (`coin_device`), techo por IP y tope de dispositivos conocidos                                                           | Postgres |
+| `session.integration.test.ts`      | Sesión y cuenta ajena (R5, R12): REST y WS de cuenta con cookie vencida, alterada, de otro secreto, revocada o solo Bearer; `Origin` del WS; listas sin datos ajenos | Postgres |
+| `payload-arbitraries.ts`           | Generadores de fast-check: cuerpos válidos y manipulados                                                                                                             | —        |
+| `api-harness.ts`                   | Arma la API real (`buildApp`) con reloj fijo, sesión de prueba y una base falsa que anota accesos                                                                    | —        |
 
 La sesión de prueba (`sessionHeaders`) manda solo la cookie `coin_session` con el token firmado,
 como el navegador desde el PR #40 (D-04). La API no acepta `Authorization: Bearer` (D-23).

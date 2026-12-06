@@ -217,19 +217,30 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
   `Retry-After` y un 401 sigue siendo `unauthorized`.
 - Un error no controlado responde 500 `internal` con un mensaje fijo. El detalle va solo al log.
 
-| Ruta                | Sesión | Qué hace                                                                               |
-| ------------------- | ------ | -------------------------------------------------------------------------------------- |
-| `POST /auth/login`  | No     | Recibe `loginRequestSchema`; responde `loginResponseSchema` y la cookie `coin_session` |
-| `POST /auth/logout` | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                 |
-| `POST /orders`      | Sí     | Recibe `placeOrderRequestSchema` y devuelve la orden (`orderSchema`)                   |
-| `GET /account`      | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)     |
-| WS `/ws/account`    | Sí     | Snapshot y eventos de la cuenta (`accountServerMessageSchema`); ver abajo              |
+| Ruta                | Sesión | Qué hace                                                                                      |
+| ------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| `POST /auth/login`  | No     | Recibe `loginRequestSchema`; responde `loginResponseSchema` y la cookie `coin_session`        |
+| `POST /auth/logout` | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                        |
+| `POST /orders`      | Sí     | Recibe `placeOrderRequestSchema` y devuelve la orden (`orderSchema`)                          |
+| `GET /account`      | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)            |
+| `GET /orders`       | Sí     | Recibe `ordersQuerySchema`; devuelve `ordersResponseSchema`, de la más nueva a la más antigua |
+| `GET /positions`    | Sí     | Devuelve `positionsResponseSchema`: las posiciones abiertas, como en `GET /account`           |
+| WS `/ws/account`    | Sí     | Snapshot y eventos de la cuenta (`accountServerMessageSchema`); ver abajo                     |
 
 - **`GET /account`** (tarea 6): `account` trae además `realizedPnl` (suma de `realized_pnl` de
   todas las posiciones de la cuenta, abiertas y cerradas) y `unrealizedPnl` (suma de las abiertas,
   valoradas al `bid`, §7). Saldo, posiciones y P&L realizado se leen en una sola transacción de
   solo lectura con `RepeatableRead` (Gerente, 2026-12-02), así que se cumple el invariante 4 de §9
   al centavo aunque una orden se ejecute en medio.
+- **`GET /orders`** (contrato 2.1, A9): órdenes de la cuenta de la sesión por `createdAt DESC, id
+DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1–100 → 400
+  `validation_error`, L2). `nextCursor` es opaco, `base64url("<createdAt en ms>:<id>")`; la página
+  siguiente trae las órdenes anteriores a ese punto, así que una orden nueva no corre las páginas.
+  En la última página, `nextCursor: null`. Un cursor que no se reconoce → 400 `validation_error`.
+  La consulta siempre filtra por la cuenta de la sesión: un cursor de otra cuenta no muestra nada
+  ajeno.
+- **`GET /positions`** (contrato 2.1, A10): la misma lectura de `GET /account` (L1, Gerente,
+  2026-12-05), así que las dos pantallas coinciden al centavo.
 - **WS de cuenta** (`/ws/account`, tarea 5, D-04):
   - **`Origin`**: tiene que estar en `API_ALLOWED_ORIGINS` (obligatoria en producción; en
     desarrollo, `http://localhost:5173`). Fuera de la lista, o sin cabecera `Origin` (B3), responde

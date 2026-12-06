@@ -49,11 +49,14 @@ function rateLimits(mode: RateLimitMode): TradingRateLimits {
   );
 }
 
-/** La API real con la base y los precios que reciba. */
+/**
+ * La API real con la base y los precios que reciba. `allowedOrigins` es la lista de `Origin` del WS
+ * de cuenta; sin ella, la API usa la de desarrollo.
+ */
 export function startApi(
   db: Db,
   ticks = new MemoryTickSource(),
-  options: { rateLimits?: RateLimitMode } = {},
+  options: { rateLimits?: RateLimitMode; allowedOrigins?: string[] } = {},
 ): Promise<Api> {
   return buildApp({
     checks: {},
@@ -65,6 +68,7 @@ export function startApi(
       tokenSecret: SECRET,
       tokenTtlMs: SESSION_MS,
       rateLimits: rateLimits(options.rateLimits ?? 'unreachable'),
+      ...(options.allowedOrigins && { allowedOrigins: options.allowedOrigins }),
     },
   });
 }
@@ -76,7 +80,24 @@ export type SessionHeaders = { cookie: string };
  * firmado (D-04, PR #40). La API no acepta `Authorization: Bearer` (D-23): sin cookie, 401.
  */
 export function sessionHeaders(accountId: string, userId: string): SessionHeaders {
-  const token = signToken({ userId, accountId, expiresAt: NOW + SESSION_MS }, SECRET);
+  return cookieFor(tokenFor(accountId, userId));
+}
+
+/**
+ * Token de sesión para la cuenta, firmado como lo firma la API. Por defecto vence en una hora; con
+ * `expiresAt` o `secret` se arman tokens vencidos o firmados con otro secreto.
+ */
+export function tokenFor(
+  accountId: string,
+  userId: string,
+  options: { expiresAt?: number; secret?: string } = {},
+): string {
+  const expiresAt = options.expiresAt ?? NOW + SESSION_MS;
+  return signToken({ userId, accountId, expiresAt }, options.secret ?? SECRET);
+}
+
+/** Cabecera `cookie` con el token en `coin_session`, tal cual. */
+export function cookieFor(token: string): SessionHeaders {
   return { cookie: `${SESSION_COOKIE_NAME}=${token}` };
 }
 

@@ -76,7 +76,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] Tabla de velas (D-18) — migración `20261121000000_candles`; tests de `candles.integration.test.ts` en verde; contrato con Datos en `apps/api/prisma/README.md`.
 - [x] Login con cookie `httpOnly` y WS de cuenta autenticado (D-04) — cookie en el PR #40; WS en la tarea 5: tests de `apps/api/src/ws/account-ws.integration.test.ts` ("Origin fuera de la lista o ausente → 403", "sin cookie, con cookie falsa, vencida o revocada → 4401", "logout con el WS abierto…" y "la sesión vence con el WS abierto…"), en verde con Postgres.
 - [ ] Orden por monto (D-09) y `POST /positions/:id/close`.
-- [ ] `GET` de posiciones, órdenes e historial.
+- [x] `GET` de posiciones, órdenes e historial — `GET /orders` paginado con cursor (el historial, D-26) y `GET /positions` (`routes.ts`, `orders/list-orders.ts`): tests "listas" de `trading.integration.test.ts` (120 órdenes en 50 + 50 + 20 sin huecos ni repetidas, empates por `id`, orden nueva en medio, cuenta ajena, 400 y 401; `GET /positions` igual a `GET /account`) y `order-cursor.test.ts` en verde.
 - [x] Eventos del WS de cuenta: orden, posición y saldo — tests "el snapshot llega primero…", "compra, venta parcial y cierre…" y "una orden rechazada solo produce order.rejected…" de `apps/api/src/ws/account-ws.integration.test.ts`, en verde con Postgres; el de orden falla si se cambia el orden de los eventos.
 - [x] Umbral obsoleto por símbolo desde `shared`; `stale_price` hacia afuera — PR #23 (test "umbral obsoleto por símbolo desde @coin/shared (D-11)") y test "rechazos" de `trading.integration.test.ts` (`stale_price` tal cual); `toPublicRejectReason` borrado.
 - [x] Errores con el formato `apiError` del contrato v2 — `AppError` toma el estado de `API_ERROR_HTTP_STATUS`; tests "errores del contrato (apiErrorSchema)" de `app.test.ts` y `app-error.test.ts` en verde; DEF-004 de QA ya `it` en `api-conformance.test.ts`.
@@ -98,7 +98,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [ ] Estado del símbolo: en vivo, sin precio o no disponible (D-05).
 - [ ] Ticket por monto conectado a `POST /orders`, con confirmación y mínimo de 10 USD.
 - [ ] Posiciones con P&L vivo y botón Cerrar.
-- [ ] Saldo y equity visibles.
+- [x] Saldo y equity visibles — barra superior con `account-balance`, `account-equity` y `account-realized-pnl` (con `data-value`), del `GET /account` y del WS de cuenta (P3, PR de `feat/web-account-ws`). Contra la API real, en 1280×800 las tres en la barra y en 360×740 Patrimonio en la barra y el resto en la pestaña "Cuenta": iguales a `GET /account` y al día tras órdenes de prueba (P&L realizado −0,49 USD tras vender 0,004 BTC). Capturas en el PR.
 - [ ] Ranking simple con la posición del usuario resaltada.
 - [x] Errores del servidor en español claro — en `/ingreso`, contra la API real, un código inválido muestra "Ese código no es válido. Revísalo e intenta de nuevo." (`login-error` con `data-error-code="unauthorized"`). Con la API caída muestra "El servidor no está disponible en este momento" (`data-error-code="http"`). La tabla es exhaustiva para `API_ERROR_CODES` (`apps/web/src/lib/api/error-message.ts`, F3), y la prueba es del PR de `feat/web-login`.
 - [x] Bundle dividido: ningún chunk mayor a 500 kB — `pnpm --filter @coin/web build` sin aviso: `index` 134,68 kB, `chart` 170,28 kB y `react` 218,74 kB (antes, uno de 524,88 kB). La app, igual con `vite preview` en 360×740 y 1280×800 (PR de `perf/web-bundle`).
@@ -111,7 +111,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] Lista de defectos con severidad — `docs/qa/defectos.md`.
 - [x] Reglamento actualizado con D-05, D-08, D-12, D-13 y D-19 — `docs/qa/reglamento-anti-trampa.md` v0.4 (límites de D-13 validados y aviso de `coin_device` aprobado por el Gerente el 2026-11-25).
 - [x] `tests/security/`: payloads manipulados contra los esquemas v2 — PR #19: `tests/security/payloads-v2.test.ts` y `api-conformance.test.ts` en verde con `pnpm test`; hallazgos DEF-003 y DEF-004 en `docs/qa/defectos.md`.
-- [ ] `tests/security/`: cuenta ajena y sesión vencida o alterada (fase 2, después del login por cookie).
+- [x] `tests/security/`: cuenta ajena y sesión vencida o alterada — `tests/security/session.integration.test.ts`: 17 casos en verde (REST, `GET /orders` con cursor, `GET /positions` y WS de cuenta: 401, 4401 y 403); cada regla rota a propósito pone un caso en rojo (`docs/qa/plan.md`, paso 2). Falta `GET /leaderboard`, que todavía no existe.
 - [ ] Idempotencia y concurrencia probadas con Postgres.
 - [x] DEF-001 y DEF-002 vueltos a probar y cerrados — `docs/qa/defectos.md` (sección "Cierre"); `tests/properties/engine-defects.test.ts` en verde con `pnpm test`.
 - [ ] E2E con Playwright del flujo completo, en móvil y escritorio.
