@@ -4,7 +4,10 @@
   que sumó QA y sus cuatro reglas, los tamaños de pantalla (Q2), sus cinco ajustes (Q3 a Q7) y sus
   tres precisiones (Q8 a Q10), aceptados por QA. El 2026-11-24 se sumaron `login-guest`,
   `ticket-login` y el estado `no-session` de `ticket-status` (tarea F4 del Frontend, aviso del
-  Gerente del 2026-11-23), y la regla 5 tomó D-22: son 42 nombres. Es la lista que aplica
+  Gerente del 2026-11-23), y la regla 5 tomó D-22: son 42 nombres. El 2026-12-03 se sumaron los
+  valores de D-29 (`below-minimum` y `sending` en `ticket-status`, `stale` sin conexión), el
+  ranking del contrato 2.1 (`isMe` y `me`), el estado `no-rank` de `ranking-me` (G1 del Gerente) y
+  `tab-ranking`, propuesto por QA hasta que el Frontend lo aplique. Es la lista que aplica
   `apps/web` y la que usan las pruebas de `tests/e2e/`.
 - QA mantiene esta lista; el Frontend la aplica. Un nombre, un atributo o un valor de `data-state` no
   se cambia ni se borra sin avisar a QA en el PR, para que QA actualice este archivo.
@@ -66,14 +69,18 @@ propuestas de seguimiento del Frontend (Q6, Q7).
 | `header-symbol` | Símbolo elegido; en celular abre la lista | —            | QA      |
 | `header-price`  | Precio del símbolo elegido                | `data-value` | QA      |
 
-### Navegación de celular (360 px)
+### Navegación
 
-Hoy solo existe en celular: el escritorio todavía no tiene vistas de ranking ni de cuenta.
+`nav-*` existe solo en celular (360 px). Las pestañas del panel tienen una sola copia
+(`apps/web/src/components/panel-tabs.tsx`): en celular, `tab-trade`, `tab-positions` y
+`tab-history`, bajo la gráfica; en escritorio, `tab-positions`, `tab-history` y `tab-ranking`, arriba
+del panel inferior. El ranking de escritorio va en esa pestaña (D-29).
 
-| `data-testid`                                               | Qué es                       | Atributos                          | Propuso |
-| ----------------------------------------------------------- | ---------------------------- | ---------------------------------- | ------- |
-| `nav-terminal`, `nav-markets`, `nav-ranking`, `nav-account` | Botones de la barra inferior | `aria-current="page"` en el activo | QA      |
-| `tab-trade`, `tab-positions`, `tab-history`                 | Pestañas del panel           | `aria-pressed`                     | QA      |
+| `data-testid`                                               | Qué es                                       | Atributos                          | Propuso                                                              |
+| ----------------------------------------------------------- | -------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
+| `nav-terminal`, `nav-markets`, `nav-ranking`, `nav-account` | Botones de la barra inferior                 | `aria-current="page"` en el activo | QA                                                                   |
+| `tab-trade`, `tab-positions`, `tab-history`                 | Pestañas del panel                           | `aria-pressed`                     | QA                                                                   |
+| `tab-ranking`                                               | Pestaña "Ranking", solo en escritorio (D-29) | `aria-pressed`                     | QA: propuesta hasta que el Frontend la aplique (Gerente, 2026-12-03) |
 
 ### Símbolos
 
@@ -93,25 +100,27 @@ Hoy solo existe en celular: el escritorio todavía no tiene vistas de ranking ni
 
 ### Ticket
 
-| `data-testid`          | Qué es                                            | Atributos                                                             | Propuso                            |
-| ---------------------- | ------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
-| `ticket-amount`        | Campo del monto en USD                            | —                                                                     | Frontend                           |
-| `ticket-quick-<monto>` | Botón de monto rápido: hoy `100`, `1000`, `5000`  | `aria-pressed`                                                        | QA                                 |
-| `ticket-estimate`      | Cantidad estimada                                 | `data-value`                                                          | QA                                 |
-| `ticket-status`        | Por qué el ticket está o no habilitado            | `data-state`: `ready`, `offline`, `stale`, `engine-off`, `no-session` | QA (`no-session`: Frontend, F4)    |
-| `ticket-buy`           | Botón "Comprar"                                   | —                                                                     | Frontend                           |
-| `ticket-sell`          | Botón "Vender"                                    | —                                                                     | Frontend (Q6)                      |
-| `ticket-confirm`       | Botón "Confirmar" de la ventana de confirmación   | —                                                                     | Frontend                           |
-| `ticket-cancel`        | Botón "Cancelar" de la ventana de confirmación    | —                                                                     | QA                                 |
-| `ticket-result`        | Mensaje de resultado de la orden                  | `data-state`: `success`, `error`; `data-error-code`                   | Frontend (los atributos son de QA) |
-| `ticket-login`         | Enlace "Ingresar" del ticket cuando no hay sesión | —                                                                     | Frontend (F4)                      |
+| `data-testid`          | Qué es                                            | Atributos                                                                                         | Propuso                                                            |
+| ---------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `ticket-amount`        | Campo del monto en USD                            | —                                                                                                 | Frontend                                                           |
+| `ticket-quick-<monto>` | Botón de monto rápido: hoy `100`, `1000`, `5000`  | `aria-pressed`                                                                                    | QA                                                                 |
+| `ticket-estimate`      | Cantidad estimada                                 | `data-value`                                                                                      | QA                                                                 |
+| `ticket-status`        | Por qué el ticket está o no habilitado            | `data-state`: `ready`, `offline`, `stale`, `engine-off`, `no-session`, `below-minimum`, `sending` | QA (`no-session`: Frontend, F4; `below-minimum` y `sending`: D-29) |
+| `ticket-buy`           | Botón "Comprar"                                   | —                                                                                                 | Frontend                                                           |
+| `ticket-sell`          | Botón "Vender"                                    | —                                                                                                 | Frontend (Q6)                                                      |
+| `ticket-confirm`       | Botón "Confirmar" de la ventana de confirmación   | —                                                                                                 | Frontend                                                           |
+| `ticket-cancel`        | Botón "Cancelar" de la ventana de confirmación    | —                                                                                                 | QA                                                                 |
+| `ticket-result`        | Mensaje de resultado de la orden                  | `data-state`: `success`, `error`; `data-error-code`                                               | Frontend (los atributos son de QA)                                 |
+| `ticket-login`         | Enlace "Ingresar" del ticket cuando no hay sesión | —                                                                                                 | Frontend (F4)                                                      |
 
 `no-session` (F4): el visitante entró como invitado con `login-guest`. Los botones de orden quedan
 deshabilitados con el motivo escrito y `ticket-login` lleva a `/ingreso`.
 
-Los valores de `ticket-status` pueden cambiar en la tarea F6 del Frontend (quitar `engine-off` y
-sumar `no-price`, `unavailable`, `below-minimum` y `sending`). El Frontend lo avisa en ese PR y QA
-actualiza esta tabla.
+`below-minimum` (D-29): el monto estimado no llega a `MIN_ORDER_USD`; ver "Monto menor al mínimo"
+más abajo. `sending` (D-29): la orden salió y todavía no llega la respuesta.
+
+`engine-off` se queda (Gerente, 2026-12-03). La tarea F6 del Frontend todavía puede quitarlo o sumar
+`no-price` y `unavailable`: el Frontend lo avisa en ese PR y QA actualiza esta tabla.
 
 ### Cuenta
 
@@ -146,13 +155,23 @@ base) no aparece en el historial: se ve en `ticket-result`.
 
 ### Ranking
 
-| `data-testid`          | Qué es                                                     | Atributos                          | Propuso                     |
-| ---------------------- | ---------------------------------------------------------- | ---------------------------------- | --------------------------- |
-| `ranking-row-<puesto>` | Fila del ranking (`ranking-row-1`)                         | `data-me="true"` en la del usuario | QA (atributo: Frontend, Q7) |
-| `ranking-me`           | Fila aparte, fija, con el puesto del usuario ("Tu puesto") | —                                  | QA (forma: Frontend, Q7)    |
+| `data-testid`          | Qué es                                                     | Atributos                                | Propuso                                             |
+| ---------------------- | ---------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------- |
+| `ranking-row-<puesto>` | Fila del ranking (`ranking-row-1`)                         | `data-me="true"` si la fila trae `isMe`  | QA (atributo: Frontend, Q7)                         |
+| `ranking-me`           | Fila aparte, fija, con el puesto del usuario ("Tu puesto") | `data-state="no-rank"` si `me` es `null` | QA (forma: Frontend, Q7; `no-rank`: G1 del Gerente) |
 
 Una fila no puede tener dos `data-testid`: por eso la del usuario dentro de la tabla se marca con
-`data-me="true"` y `ranking-me` es una fila aparte. El detalle se cierra en la tarea del ranking.
+`data-me="true"` y `ranking-me` es una fila aparte.
+
+Los datos salen de `GET /leaderboard` (contrato 2.1, `leaderboardResponseSchema`):
+
+- `ranking-row-<puesto>` es cada fila de `rows` (el top 50), con `<puesto>` igual a `rank`;
+  `data-me="true"` sale de `isMe`.
+- `ranking-me` sale de `me`, esté o no en el top. Si `me` está en el top, el contrato exige que sea
+  igual a su fila de `rows` (P4.1).
+- Con `me = null` (la cuenta no tiene puesto en ese corte), `ranking-me` sigue en el DOM con
+  `data-state="no-rank"` y el texto "Aún no tienes puesto" (G1 del Gerente, 2026-12-03). Con puesto,
+  no lleva `data-state`.
 
 ### Conexión y sesión
 
@@ -178,7 +197,7 @@ de vista con `nav-*` y `tab-*` antes de cada paso.
 | 4. Ver la posición con P&L vivo                  | Encuentra la posición y ve cambiar su P&L                                                                            | `position-row-<símbolo>`, `position-pnl-<símbolo>`                                                                                     |
 | 5. Cerrar                                        | Cierra la posición y ve que desaparece y que queda en el historial                                                   | `position-close-<símbolo>`, `positions-empty`, `history-row`                                                                           |
 | 6. Saldo y P&L realizado                         | Compara saldo, equity y P&L realizado con `GET /account`                                                             | `account-balance`, `account-equity`, `account-realized-pnl`                                                                            |
-| 7. Aparecer en el ranking                        | Abre el ranking y encuentra su fila                                                                                  | `ranking-me`, `ranking-row-<puesto>` con `data-me="true"`                                                                              |
+| 7. Aparecer en el ranking                        | Abre el ranking (`nav-ranking` en celular, `tab-ranking` en escritorio) y encuentra su fila                          | `ranking-me`, `ranking-row-<puesto>` con `data-me="true"`                                                                              |
 
 La venta parcial (`ticket-sell`) es un caso aparte del flujo (`docs/qa/plan.md` §4.4). También el
 invitado: entra con `login-guest`, ve la gráfica y el precio en vivo, encuentra `ticket-status` con
@@ -198,10 +217,10 @@ ingreso.
 
 **Si el feed cae (Q10).** Son dos casos distintos:
 
-| Caso                                   | Qué pasa                                                  | Qué lee la prueba                                                                                                                                                                                                                                         |
-| -------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. Se cae el WebSocket de mercado      | El navegador pierde la conexión y reintenta               | `connection-status` con `data-state="reconnecting"`, `connection-banner` visible y `ticket-status` con `data-state="offline"`. Qué muestra `symbol-status` mientras no hay conexión lo define la tarea F8 del Frontend; QA prefiere que no siga en `live` |
-| B. El proveedor deja de mandar precios | La conexión sigue viva y llega `status` con `stale: true` | `symbol-status-<símbolo>` y `ticket-status` con `data-state="stale"`; sin `connection-banner`                                                                                                                                                             |
+| Caso                                   | Qué pasa                                                  | Qué lee la prueba                                                                                                                                                                                                                                                                     |
+| -------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. Se cae el WebSocket de mercado      | El navegador pierde la conexión y reintenta               | `connection-status` con `data-state="reconnecting"`, `connection-banner` visible y `ticket-status` con `data-state="offline"`. Sin conexión, `symbol-status-<símbolo>` pasa a `stale` cuando su último tick supera `staleAfterMs(symbol)` (D-29); antes de eso puede seguir en `live` |
+| B. El proveedor deja de mandar precios | La conexión sigue viva y llega `status` con `stale: true` | `symbol-status-<símbolo>` y `ticket-status` con `data-state="stale"`; sin `connection-banner`                                                                                                                                                                                         |
 
 ## Tamaños de pantalla
 
