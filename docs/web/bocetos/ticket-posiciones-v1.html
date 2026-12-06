@@ -460,10 +460,11 @@
   <body>
     <h1>Bocetos F6 y F7 · ticket por monto y posiciones · V1 (baja fidelidad)</h1>
     <p class="lead">
-      Agente Frontend + Gráficas + UX · Tareas P4 (F6) y P5 (F7) del plan V0.1 · Pendiente de
-      aprobación del Gerente. Sin colores ni marca: solo estructura, jerarquía y textos. Los valores
-      son de ejemplo y coherentes entre sí (BTCUSD: ask 42.827,30, bid 42.818,90). Los círculos
-      naranjas remiten a las notas bajo cada pantalla. En gris punteado, el nombre del
+      Agente Frontend + Gráficas + UX · Tareas P4 (F6) y P5 (F7) del plan V0.1 · Aprobado por el
+      Gerente el 2026-12-05 (respuestas en la sección 6). Sin colores ni marca: solo estructura,
+      jerarquía y textos. Los valores son de ejemplo y coherentes entre sí (BTCUSD: ask 42.827,30,
+      bid 42.818,90). Los círculos naranjas remiten a las notas bajo cada pantalla. En gris
+      punteado, el nombre del
       <code>data-testid</code> acordado con QA.
     </p>
     <div class="dep">
@@ -638,8 +639,8 @@
           <li>
             <span class="n">3</span
             ><span
-              >Propuesta (pregunta 2): avisar antes de enviar si el costo supera lo disponible. El
-              servidor decide igual con <code>insufficient_funds</code>.</span
+              >Aprobado (P2): avisar antes de enviar si el costo supera lo disponible, solo como
+              aviso. El servidor decide con <code>insufficient_funds</code>.</span
             >
           </li>
         </ol>
@@ -795,7 +796,7 @@
     <h2>2. F6 · Ticket por monto · escritorio 1280 px (columna derecha, 300 px)</h2>
     <p class="lead">
       El resto de la terminal no cambia. En escritorio la confirmación ocupa la misma columna del
-      ticket, sin tapar la gráfica (pregunta 1). Se muestran las cinco etapas una al lado de otra.
+      ticket, sin tapar la gráfica (aprobado, P1). Se muestran las cinco etapas una al lado de otra.
     </p>
     <div class="scroll">
       <div class="row" style="flex-wrap: nowrap; gap: 16px">
@@ -1014,8 +1015,10 @@
               de 10 USD. <span class="n">1</span>
             </div>
             <div class="btns">
-              <div class="btn h44">Cancelar</div>
-              <div class="btn fill h44">Cerrar posición</div>
+              <div class="btn h44">Cancelar<span class="tid">position-cancel</span></div>
+              <div class="btn fill h44">
+                Cerrar posición<span class="tid inv">position-confirm</span>
+              </div>
             </div>
           </div>
         </div>
@@ -1122,7 +1125,7 @@
     <h2>4. F7 · Posiciones e historial · escritorio 1280 px (panel inferior)</h2>
     <p class="lead">
       Panel inferior con pestañas «Posiciones», «Historial» y «Ranking» (D-29). Cerrar abre una
-      confirmación pequeña junto al botón, con los mismos datos que en móvil (pregunta 3).
+      confirmación pequeña junto al botón, con los mismos datos que en móvil (aprobado, P3).
     </p>
     <div class="scroll">
       <div class="panel">
@@ -1160,6 +1163,7 @@
                 <div style="display: flex; gap: 6px; justify-content: flex-end">
                   <span class="chip">Cancelar</span><span class="chip on">Cerrar posición</span>
                 </div>
+                <div class="tid" style="margin-top: 6px">position-cancel · position-confirm</div>
               </div>
             </td>
           </tr>
@@ -1256,20 +1260,63 @@
         <p>
           <code>position-row-&lt;SÍMBOLO&gt;</code>, <code>position-pnl-&lt;SÍMBOLO&gt;</code> con
           <code>data-value</code>, <code>position-close-&lt;SÍMBOLO&gt;</code> y
-          <code>positions-empty</code>. El botón de la confirmación reutiliza
-          <code>ticket-confirm</code>/<code>ticket-cancel</code>, o nombres nuevos si QA lo prefiere
-          (pregunta 4).
+          <code>positions-empty</code>. La confirmación del cierre usa nombres nuevos:
+          <code>position-confirm</code> y <code>position-cancel</code> (P4). Van en el mismo aviso a
+          QA que <code>ticket-status</code>.
         </p>
       </div>
       <div class="card">
         <b>Texto del pie del ticket</b>
         <p>
-          Hoy dice «Precios simulados de práctica», que ya no es cierto con <code>FEED=live</code>.
-          Propuesta: «Dinero ficticio de práctica. Precios de contratos perpetuos de Binance; pueden
-          diferir del mercado.» (D-08).
+          Hoy dice «Precios simulados de práctica», que no es cierto con <code>FEED=live</code>.
+          Aprobado (P5), con la redacción del reglamento (D-08,
+          <code>docs/qa/reglamento-anti-trampa.md</code>): «Dinero ficticio de práctica. Precios de
+          Binance que pueden diferir de los de la bolsa; vale el precio de la plataforma.» No dice
+          «perpetuos» porque las criptomonedas y EURUSD salen de spot.
         </p>
       </div>
     </div>
+
+    <h2>6. Respuestas del Gerente (2026-12-05)</h2>
+    <ol class="notes" style="max-width: 900px">
+      <li>
+        <span class="n">1</span
+        ><span>Confirmación de escritorio en la columna del ticket, sin tapar la gráfica.</span>
+      </li>
+      <li>
+        <span class="n">2</span
+        ><span
+          >Aviso si el costo supera lo disponible, solo como aviso; decide el servidor con
+          <code>insufficient_funds</code>.</span
+        >
+      </li>
+      <li>
+        <span class="n">3</span
+        ><span>Cierre en escritorio con confirmación pequeña junto a «Cerrar».</span>
+      </li>
+      <li>
+        <span class="n">4</span
+        ><span
+          >Nombres nuevos <code>position-confirm</code> y <code>position-cancel</code>, en el aviso
+          a QA junto con <code>ticket-status</code>.</span
+        >
+      </li>
+      <li>
+        <span class="n">5</span
+        ><span>Pie del ticket nuevo dentro de F6, con la redacción del reglamento (D-08).</span>
+      </li>
+      <li>
+        <span class="n">6</span
+        ><span
+          >«Vender» desactivado con su motivo si no hay posición; vender todo va por «Cerrar»
+          (D-31).</span
+        >
+      </li>
+    </ol>
+    <p class="lead">
+      Cada pantalla se programa cuando su endpoint esté en <code>main</code>; el Gerente avisa con
+      el número de PR.
+    </p>
 
     <script>
       // Velas de relleno, deterministas, solo para dar forma al boceto.
