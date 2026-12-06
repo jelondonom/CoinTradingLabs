@@ -55,7 +55,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] `staleAfterMs` leído desde `packages/shared` (D-11) — `gateway/stale-tracker.ts` sin copia local; test de umbral por símbolo en `stale-tracker.test.ts`.
 - [x] `marketOpen` en `status` según D-05 — `symbolStatus()` único punto de decisión (abierto salvo precio obsoleto; sin fuente de "deshabilitado" aún, opción A del Gerente); prueba en vivo de 60 s con 31 símbolos.
 - [ ] Velas de 1m persistidas en la tabla del Backend (D-18).
-- [ ] Velas derivadas: 5m, 15m, 1h, 4h y 1d.
+- [x] Velas derivadas: 5m, 15m, 1h, 4h y 1d — salen de las de 1m (`candles/derive.ts`, paso 3), volumen 0 (Gerente, P1). Con datos reales del 2026-12-06, sumar las klines de 1m de Binance da exactamente su kline de 1h, 4h y 1d en BTCUSD, ETHUSD, EURUSD, AAPL y XAUUSD (15 de 15); con `FEED=live`, `GET /candles` de 1h y 1d consecutivas. La caída que cruza un período, con corte real de red en el paso 6.
 - [ ] Historial desde Binance al arrancar y tras reconectar, sin huecos.
 - [x] REST de velas según el contrato v2 — `GET /candles` (`gateway/candles-route.ts`): tests de `candles-route.test.ts` (rango, `limit`, 400 `validation_error`, vela en curso al final) en verde; con `FEED=live`, 1m, 5m y 1d cumplen `candlesResponseSchema`. El historial de Binance es otra casilla.
 - [ ] Feed de repetición (`adapters/replay.ts`) con mensajes grabados.
