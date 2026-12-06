@@ -156,14 +156,16 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - Con datos reales: sumar las klines de 1m de Binance con `deriveFromMinutes` da exactamente su
     kline de 1h, 4h y 1d (open, high, low, close) en BTCUSD, ETHUSD, EURUSD (spot), AAPL y
     XAUUSD (futuros): 15 de 15 iguales, incluido 1d con 1440 minutos.
-  - `FEED=live`, `node dist/index.js`: relleno del arranque 186 series, 0 fallidas, 14,3 s, peso
-    626; relleno del `connected` 31 pedidos y 155 series derivadas, 2,1 s (antes, 186 pedidos y
-    11,6 s).
-  - `GET /candles?limit=1000` de 1m, 1h y 1d (BTCUSD, AAPL, XAUUSD): consecutivas y alineadas; la
-    vela 1d en curso con el mismo open que Binance.
-  - WS de 60 s: 31/31 símbolos con ticks, máximo 4/s desde el segundo 1. MSFT quedó obsoleto al
-    final (madrugada del domingo UTC). Este paso no toca el camino de los ticks ni el umbral de
-    obsoleto; que Binance no mandara precios de MSFT ese minuto queda [SIN VERIFICAR].
+  - `FEED=live`, `node dist/index.js`, dos corridas (la segunda tras los arreglos del
+    `/code-review`): relleno del arranque 186 series, 0 fallidas, 14,3 s y 19,5 s, peso 626 y
+    600; relleno del `connected` 31 pedidos y 155 series derivadas, 2,1 s y 2,2 s (antes, 186
+    pedidos y 11,6 s).
+  - `GET /candles?limit=1000` de 1m, 1h y 1d (BTCUSD, AAPL, XAUUSD), en las dos corridas:
+    consecutivas y alineadas; la vela 1d en curso con el mismo open que Binance.
+  - WS de 60 s: 31/31 símbolos con ticks y máximo 4/s desde el segundo 1, en las dos corridas.
+    Obsoletos al final: ninguno en la segunda; MSFT en la primera (madrugada del domingo UTC).
+    Este paso no toca el camino de los ticks ni el umbral de obsoleto; que Binance no mandara
+    precios de MSFT ese minuto queda [SIN VERIFICAR].
 - **La caída que cruza un período se prueba con corte real de red en el paso 6.**
 
 ## Paso 4 — Guardar en `candles` y leer `tradable` (M3)
