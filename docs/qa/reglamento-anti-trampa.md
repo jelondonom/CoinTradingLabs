@@ -6,7 +6,8 @@
   límites de peticiones (números de D-13 validados), agrega el límite de ingreso por dispositivo
   con techo por IP y nombra la cookie `coin_device` en el aviso de datos (§10, aprobado por el
   Gerente). La 0.3 marcó como implementados el mínimo, el redondeo en contra y el tick del futuro
-  (DEF-001 y DEF-002 cerrados) y agregó la excepción de cierre total.
+  (DEF-001 y DEF-002 cerrados) y agregó la excepción de cierre total. El 2026-12-06 se aplicó D-33
+  (fuente exacta de los precios): el punto 6 de §11 queda resuelto, sin cambiar el texto de §3.
 - Reglas de la plataforma: `docs/engine-rules.md`. Decisiones: `docs/decisiones-gerente.md`.
 
 ### Decisiones del Gerente aplicadas en esta versión
@@ -21,6 +22,7 @@
 | D-13 | Bots y scripts prohibidos; límites de peticiones (números validados el 2026-11-25)                                    | 4 y 5   |
 | —    | Ingreso por dispositivo, tope de dispositivos conocidos y `coin_device` de 90 días (Gerente, 2026-11-24 y 2026-11-25) | 5 y 10  |
 | D-19 | Aprobación del ranking final                                                                                          | 9       |
+| D-33 | Fuente exacta de los precios: spot para criptomonedas y EURUSD, perpetuos para el resto                               | 3       |
 
 ## 1. Alcance
 
@@ -45,7 +47,7 @@ Aplica a todos los participantes del Challenge durante las dos ventanas del rank
   (sección 5). Mientras esté cerrado no se aceptan órdenes en él.
 - Las órdenes solo se aceptan dentro de la ventana de la competencia, entre su inicio y su cierre.
 
-**Origen de los precios (D-08)**
+**Origen de los precios (D-08, D-33)**
 
 - El único proveedor de precios es Binance. Todos los precios cotizan contra USDT y se muestran
   como USD.
@@ -171,8 +173,8 @@ La señal por IP pesa poco en este evento: casi todos operarán desde la misma r
 3. Verificación de identidad y plazo entre el cierre y la premiación.
 4. Desempate definitivo (D-12 es provisional) y qué órdenes cuentan para desempatar.
 5. Licencia de uso de los precios de Binance (D-08, la consulta el Gerente).
-6. Fuente de los precios: D-05 y D-08 dicen "perpetuos", pero el código toma criptomonedas y
-   EURUSD de spot (`apps/market-data/src/normalizer/symbol-map.ts`). Este reglamento describe lo
-   que hace el código; hay que corregir la decisión o el código.
+6. Resuelto con D-33 (Gerente, 2026-12-05): criptomonedas y EURUSD salen del mercado spot de
+   Binance; acciones, ETF y materias primas, de contratos perpetuos. Es lo que ya decía §3 y lo que
+   hace el código (`apps/market-data/src/normalizer/symbol-map.ts`).
 7. Alcance exacto de la conducta 8 y reclamos por precios obsoletos.
 8. Revisión legal del tratamiento de datos personales.
