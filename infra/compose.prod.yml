@@ -60,7 +60,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
       REDIS_URL: redis://redis:6379
       API_TRUST_PROXY: 172.30.0.10
-      # Obligatoria en producción desde la tarea 5 del Backend; antes, la API la ignora.
+      # Obligatoria en producción (tarea 5 del Backend): sin ella la API no arranca.
       API_ALLOWED_ORIGINS: https://${COIN_DOMAIN}
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/health']

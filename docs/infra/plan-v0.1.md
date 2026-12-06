@@ -16,8 +16,8 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 | P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | Hecho (#50)   | 0,5      |
 | P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | Hecho (#46)   | 1        |
 | P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | Hecho (#57)   | 1,5      |
-| P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | En PR         | 1        |
-| P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | Borrador sí   | 0,5      |
+| P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | Hecho (#60)   | 1        |
+| P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | En PR         | 0,5      |
 | P8   | Ruleset de `main`             | —                                | Gerente                         | No            | 0        |
 | P9   | Staging                       | Staging desplegado               | D-06, servidor, dominio, P5, P6 | No            | 1        |
 
@@ -31,7 +31,9 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
     ≥ 11.0.8), que llega por `@typescript-eslint/typescript-estree` 8.72.2.
 - **Archivos:** `pnpm-workspace.yaml` (`overrides`) y `pnpm-lock.yaml`.
 - **Cómo:** override acotado, como el de `effect`:
-  - `'foreground-child>cross-spawn': ~7.1.0`, que hoy resuelve 7.1.2;
+  - `'foreground-child>cross-spawn'` en **≥ 7.1.1**, no 7.1.0: la alerta alta GHSA-w3gc-668g-rf8f
+    solo se cierra en 7.1.1 (aviso de QA por el Gerente, 2026-12-05). Se aplica el 2026-12-12
+    (D-30) y debe cubrir las dos rutas (Prisma y ESLint);
   - para `minimatch`, probar `'@typescript-eslint/typescript-estree>minimatch': ^11.0.8`. Si
     `pnpm lint` falla con esa versión, no se fuerza: se documenta como riesgo aceptado (solo
     desarrollo) en el PR y se avisa al Gerente.
@@ -131,8 +133,8 @@ validate`.
   - `NODE_ENV=production`, que decide el `Secure` de las cookies `coin_session` y `coin_device`;
   - `FEED=live` en producción;
   - `API_ALLOWED_ORIGINS=https://<dominio>`, obligatoria en producción: sin ella la API no
-    arranca (aviso del Gerente, 2026-12-04). Llega con la tarea 5 del Backend, en curso: todavía
-    no está en `main`. Va en la compose de producción y en el `.env` del servidor;
+    arranca (aviso del Gerente, 2026-12-04). En `main` desde la tarea 5 del Backend (#62). La
+    compose la arma desde `COIN_DOMAIN`;
   - secretos solo en el servidor, nunca en el repo.
 - **Depende de:** nada para correrlo en local. Caddy usa `tls internal` para `https://localhost`.
 - **Tests de aceptación (en local):**
@@ -171,7 +173,7 @@ validate`.
   cronometrado; d) salud rota → vuelta automática; e) migración no compatible y salud rota → se
   detiene sin revertir; además, el candado frena un respaldo y un deploy durante una restauración.
   Revisión con shellcheck (imagen Docker, solo local).
-- **Estado:** en PR (`feat/infra-scripts`). Pruebas del 2026-12-05, todas bien: rollback en 10 s,
+- **Estado:** hecho (#60). Pruebas del 2026-12-05, todas bien: rollback en 10 s,
   vuelta automática en 9 s, restauración en 11 s.
 - **Entregable:** PR con los scripts y la salida de esas pruebas.
 
@@ -188,8 +190,8 @@ validate`.
   - caída del feed: `status` obsoleto en todos los símbolos o `market-data` degradado;
   - caída de la base: la salud de la API en `degraded`;
   - caída del servidor: servidor nuevo, restauración del respaldo y DNS;
-  - **la API no arranca:** lo primero que se revisa es `API_ALLOWED_ORIGINS` en el `.env` del
-    servidor (obligatoria en producción, llega con la tarea 5 del Backend). También se nombra en
+  - **la API no arranca:** lo primero que se revisa es `API_ALLOWED_ORIGINS` (obligatoria en
+    producción; la compose la arma desde `COIN_DOMAIN` de `coin.env`). También se nombra en
     despliegue y en servidor nuevo;
   - **alerta del 50 %:** la API escribe `warn` con el mensaje "login: la IP pasó del 50 % de su
     techo de fallos" y el campo `ip`, una vez por IP y por ventana
@@ -205,6 +207,12 @@ validate`.
   - congelamiento de código 7 días antes del evento.
 - **Depende de:** el borrador se puede empezar ya; los comandos exactos salen de P5 y P6.
 - **Verificación:** QA lo usa en el simulacro de staging (ráfaga de apertura con script hostil).
+- **Estado:** en PR (`docs/runbook`), plan aprobado el 2026-12-05 con `infra/scripts/compose.sh`
+  (P7-1), solo el comando manual para la alerta del 50 % (P7-2: el script de alertas va en su
+  propio paso cuando el Gerente confirme el canal) y el congelamiento como "fecha del evento − 7
+  días" (P7-3). Prueba local del 2026-12-05: plan B en 8 s desde la alerta hasta que entra un
+  dispositivo nuevo; `restart` no relee `coin.env` y `up -d --no-deps` sí; casos 5.1 a 5.3
+  reproducidos.
 
 ## P8 — Ruleset de `main`
 
