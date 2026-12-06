@@ -1,8 +1,10 @@
-import { loginRequestSchema } from '@coin/shared';
+import { loginRequestSchema, type AccountResponse } from '@coin/shared';
 import type { ApiFailure } from '../../lib/api/api-client.js';
 import type { CoinApi } from '../../lib/api/coin-api.js';
 import { api } from '../../lib/api/index.js';
 import { LOGIN_ROUTE, TERMINAL_ROUTE, navigate } from '../../lib/router.js';
+import { stopAccountFeed } from '../../lib/ws/account-feed.js';
+import { useAccountStore } from '../../stores/account-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
 
 /** Espera entre comprobaciones de la sesión cuando no hay red: crece hasta 30 s, como el WS. */
@@ -27,6 +29,10 @@ export type SessionDeps = {
   schedule: (run: () => void, ms: number) => () => void;
   /** Avisa cuando el navegador recupera la red; devuelve la función que deja de avisar. */
   onOnline: (run: () => void) => () => void;
+  /** Cuenta de `GET /account`: llena la barra mientras llega el snapshot del WS de cuenta (P3). */
+  onAccount?: (response: AccountResponse) => void;
+  /** Al pedir Salir, antes de llamar a la API: cierra el WS de cuenta (su 4401 no es un vencimiento). */
+  onLogout?: () => void;
 };
 
 /** Acciones de la sesión. Las dependencias se inyectan para poder probarlas. */
@@ -59,13 +65,14 @@ export function createSessionActions(deps: SessionDeps) {
 
     if (result.ok) {
       stopRetrying();
+      deps.onAccount?.(result.data);
       deps.store().authenticate(result.data.account.id);
       return;
     }
     const { failure } = result;
     if (failure.kind === 'aborted') return;
     // Un 2xx fuera de contrato también es sesión: la cookie valió (P1, Gerente 2026-11-27). Sin un
-    // cuerpo válido no hay `accountId` confiable; los datos de la cuenta llegan con P3.
+    // cuerpo válido no hay `accountId` confiable; los datos de la cuenta llegan con el snapshot.
     if (failure.kind === 'invalid_response' && failure.status >= 200 && failure.status < 300) {
       stopRetrying();
       deps.store().authenticate(null);
@@ -99,6 +106,7 @@ export function createSessionActions(deps: SessionDeps) {
 
   /** `POST /api/auth/logout`. Con cualquier respuesta, salvo una cancelación, cierra la sesión local. */
   async function logout(): Promise<void> {
+    deps.onLogout?.();
     const result = await deps.api.logout();
     if (!result.ok && result.failure.kind === 'aborted') return;
     generation += 1;
@@ -141,4 +149,6 @@ export const session = createSessionActions({
     window.addEventListener('online', run);
     return () => window.removeEventListener('online', run);
   },
+  onAccount: (response) => useAccountStore.getState().loadAccount(response),
+  onLogout: stopAccountFeed,
 });

@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-05 · `main` revisado en `e9f70df` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-06 · `main` revisado en `a21a448` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -127,7 +127,7 @@ Plan original:
   en 360 px y en escritorio. Marca "Bundle dividido".
 - **Estimado:** 0,5 sesión.
 
-### P3. F5: saldo, equity y WS de cuenta — espera a la tarea 6 del Backend (y a la 5 para el vivo)
+### P3. F5: saldo, equity y WS de cuenta — hecho (2026-12-06)
 
 - **Objetivo:**
   - `src/lib/ws/account-socket.ts`: reconexión como `market-socket.ts`, más `account-store`.
@@ -144,6 +144,20 @@ Plan original:
 - **Entregable:** casilla "Saldo y equity visibles".
 - **Tests:** el socket con uno falso (como `market-socket.test.ts`) y el store.
 - **Estimado:** 1 sesión.
+- **Resultado (2026-12-06, con el PR #62 en `main`):**
+  - `account-socket.ts` (ping, silencio y reconexión como el de mercado; 4401 o `unauthorized`
+    detienen y vencen la sesión), `account-store.ts` (solo guarda lo del servidor) y
+    `account-feed.ts` (abre con sesión y cierra al salir o al vencer).
+  - `GET /account` llena la barra hasta que llega el `account.snapshot`; desde ahí manda el WS.
+  - Escritorio: Disponible, Patrimonio y P&L realizado en la barra. 360 px: solo Patrimonio en la
+    barra; Disponible y P&L realizado en la pestaña "Cuenta" (`nav-account`). Invitado y sin sesión
+    siguen con "Saldo inicial 100.000,00 USD".
+  - Patrimonio solo con valores del servidor (el recálculo con el `bid` va en P5). Mientras el WS
+    reconecta, las cifras se atenúan y dicen "actualizando" al lector de pantalla.
+  - Salir cierra el WS antes de llamar a la API: el 4401 del servidor no se lee como vencimiento.
+  - Verificado contra la API real en 360×740 y 1280×800: igual a `GET /account`, cambia en vivo con
+    órdenes de prueba, se atenúa con la API caída y vuelve con un snapshot nuevo; un logout desde
+    fuera cierra con 4401 y lleva a `/ingreso` con "Tu sesión terminó".
 
 ### P4. F6: ticket por monto — espera a la tarea 7 del Backend
 
@@ -182,7 +196,7 @@ Plan original:
   con `position-confirm` y `position-cancel`; historial con "Ver más" (`nextCursor`).
 - **Depende de:**
   - Backend, tarea 8: `POST /positions/:id/close` (`closePositionRequestSchema` y `orderSchema`).
-  - `GET /positions` y `GET /orders` para cargar al entrar.
+  - `GET /positions` y `GET /orders` (con cursor) para cargar al entrar: en `main` (PR #67).
   - Backend, tarea 5: `position.update` y `position.closed`.
 - **Entregable:** casilla de posiciones.
 - **Estimado:** 1 sesión.
@@ -292,4 +306,5 @@ el G8.
 | 12-04    | Gerente    | P2 aprobado: solo dividir; `React.lazy` para la gráfica solo si P7 mide más de 3 s en 4G                                      | P2, P7     |
 | 12-05b   | Gerente    | Bocetos F6 y F7 aprobados (P1–P6); cada pantalla se programa con su endpoint en `main`                                        | P4, P5     |
 | 12-05    | Gerente    | Velas de P6: historial otra vez al reconectar, tras 0 a 3 s al azar; casilla solo con historial visible                       | P6         |
+| 12-06    | Gerente    | P3 aprobado: en 360 px solo Patrimonio en la barra; Patrimonio sin recálculo hasta P5; invitado con "Saldo inicial"           | P3, P5     |
 | 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)        | P1         |

@@ -51,6 +51,8 @@ function setup(responses: { getAccount?: ApiResult<AccountResponse>[] } = {}) {
     logout: vi.fn(async (): Promise<ApiResult<undefined>> => ok(undefined, 204)),
   };
   const navigate = vi.fn();
+  const onAccount = vi.fn();
+  const onLogout = vi.fn();
   const deps: SessionDeps = {
     api,
     store: () => store,
@@ -66,11 +68,22 @@ function setup(responses: { getAccount?: ApiResult<AccountResponse>[] } = {}) {
       onlineListeners.add(run);
       return () => onlineListeners.delete(run);
     },
+    onAccount,
+    onLogout,
   };
   const goOnline = () => {
     for (const listener of [...onlineListeners]) listener();
   };
-  return { actions: createSessionActions(deps), api, store, navigate, scheduled, goOnline };
+  return {
+    actions: createSessionActions(deps),
+    api,
+    store,
+    navigate,
+    scheduled,
+    goOnline,
+    onAccount,
+    onLogout,
+  };
 }
 
 /** Deja correr las promesas pendientes. */
@@ -82,6 +95,23 @@ describe('checkSession', () => {
     await actions.checkSession();
     expect(store.authenticate).toHaveBeenCalledWith(ACCOUNT_ID);
     expect(scheduled).toHaveLength(0);
+  });
+
+  it('un 200 entrega la cuenta para la barra antes de abrir la sesión (P3)', async () => {
+    const { actions, store, onAccount } = setup({ getAccount: [ok(ACCOUNT_OK)] });
+    await actions.checkSession();
+    expect(onAccount).toHaveBeenCalledWith(ACCOUNT_OK);
+    expect(onAccount.mock.invocationCallOrder[0]).toBeLessThan(
+      store.authenticate.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('sin un cuerpo válido no entrega ninguna cuenta', async () => {
+    const { actions, onAccount } = setup({
+      getAccount: [fail({ kind: 'invalid_response', status: 200, url: '/api/account' })],
+    });
+    await actions.checkSession();
+    expect(onAccount).not.toHaveBeenCalled();
   });
 
   it('un 200 fuera de contrato también es sesión (P1)', async () => {
@@ -229,6 +259,15 @@ describe('logout y modo invitado', () => {
     expect(store.setAnonymous).toHaveBeenCalled();
     expect(store.setGuest).toHaveBeenCalledWith(false);
     expect(navigate).toHaveBeenCalledWith(LOGIN_ROUTE, { replace: true });
+  });
+
+  it('logout cierra el WS de cuenta antes de llamar a la API', async () => {
+    const { actions, api, onLogout } = setup();
+    await actions.logout();
+    expect(onLogout).toHaveBeenCalledOnce();
+    expect(onLogout.mock.invocationCallOrder[0]).toBeLessThan(
+      api.logout.mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   it('sin red, logout igual cierra la sesión local', async () => {

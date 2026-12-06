@@ -3,6 +3,11 @@ import { useEffect } from 'react';
 import { ConnectionBanner, ConnectionPill } from './components/connection-status.js';
 import { PanelTabs } from './components/panel-tabs.js';
 import { PriceMove } from './components/price-move.js';
+import {
+  ACCOUNT_TAB_FIGURES,
+  AccountFigures,
+  barFigures,
+} from './features/account/account-figures.js';
 import { LoginScreen } from './features/auth/login-screen.js';
 import { redirectFor } from './features/auth/session-redirect.js';
 import { session } from './features/auth/session.js';
@@ -17,14 +22,16 @@ import { dataValue } from './lib/data-value.js';
 import { formatMoney, formatPrice } from './lib/format.js';
 import { navigate, useRoute, type Route } from './lib/router.js';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/use-media-query.js';
+import { startAccountFeed } from './lib/ws/account-feed.js';
 import { startMarketFeed } from './lib/ws/market-feed.js';
+import { useAccountStore } from './stores/account-store.js';
 import { useMarketStore } from './stores/market-store.js';
 import { useSessionStore } from './stores/session-store.js';
 import { useUiStore, type NavSection } from './stores/ui-store.js';
 
 const NAV: readonly NavSection[] = ['terminal', 'markets', 'ranking', 'account'];
 
-function TopBar() {
+function TopBar({ isDesktop }: { isDesktop: boolean }) {
   const authenticated = useSessionStore((state) => state.status === 'authenticated');
   return (
     <header className="flex h-12 flex-none items-center gap-2 border-b border-line bg-surface px-3">
@@ -32,12 +39,20 @@ function TopBar() {
       <span className="hidden font-extrabold tracking-wide lg:inline">{t('app.name')}</span>
       <ConnectionPill />
       <span className="flex-1" />
-      <span className="text-right leading-tight">
-        <span className="block text-[11px] text-muted">{t('account.initialBalance')}</span>
-        <span className="block text-sm font-bold tabular-nums">
-          {formatMoney(INITIAL_BALANCE_USD)}
+      {authenticated ? (
+        // Con sesión, las cifras del servidor (P3). En celular solo cabe el patrimonio; el resto
+        // está en la pestaña "Cuenta" (Gerente, 2026-12-06).
+        <span className="flex gap-4 lg:gap-6">
+          <AccountFigures layout="bar" figures={barFigures(isDesktop)} />
         </span>
-      </span>
+      ) : (
+        <span className="text-right leading-tight">
+          <span className="block text-[11px] text-muted">{t('account.initialBalance')}</span>
+          <span className="block text-sm font-bold tabular-nums">
+            {formatMoney(INITIAL_BALANCE_USD)}
+          </span>
+        </span>
+      )}
       {authenticated && (
         <button
           type="button"
@@ -145,12 +160,13 @@ function BottomNav() {
 export function AppView({ isDesktop }: { isDesktop: boolean }) {
   const nav = useUiStore((state) => state.nav);
   const mobileTab = useUiStore((state) => state.mobileTab);
+  const authenticated = useSessionStore((state) => state.status === 'authenticated');
   const onTerminal = nav === 'terminal';
   const trading = mobileTab === 'trade';
 
   return (
     <div className="flex h-dvh flex-col bg-bg text-text">
-      <TopBar />
+      <TopBar isDesktop={isDesktop} />
       <ConnectionBanner />
       <SessionBanner />
       <main className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[260px_minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)_200px]">
@@ -197,15 +213,37 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
           <PositionsPanel isDesktop={isDesktop} />
         </section>
 
-        {(nav === 'ranking' || nav === 'account') && (
-          <p className="flex-1 p-6 text-center text-sm text-muted lg:hidden">
-            {t('nav.comingSoon')}
-          </p>
+        {!isDesktop && nav === 'account' && authenticated ? (
+          <section className="flex-1 overflow-y-auto bg-surface px-4 py-3">
+            <h2 className="mb-1 text-base font-bold">{t('account.title')}</h2>
+            <AccountFigures layout="list" figures={ACCOUNT_TAB_FIGURES} />
+          </section>
+        ) : (
+          (nav === 'ranking' || nav === 'account') && (
+            <p className="flex-1 p-6 text-center text-sm text-muted lg:hidden">
+              {t('nav.comingSoon')}
+            </p>
+          )
         )}
       </main>
       <BottomNav />
     </div>
   );
+}
+
+/**
+ * WS de cuenta solo con sesión: abre al quedar `authenticated` y cierra con Salir o al vencer la
+ * sesión (4401). Sin sesión, el store de cuenta queda vacío.
+ */
+function useAccountFeed() {
+  const authenticated = useSessionStore((state) => state.status === 'authenticated');
+  useEffect(() => {
+    if (!authenticated) {
+      useAccountStore.getState().reset();
+      return;
+    }
+    return startAccountFeed();
+  }, [authenticated]);
 }
 
 /** Lleva a cada quien a su pantalla según `redirectFor` (`features/auth/session-redirect.ts`). */
@@ -224,6 +262,7 @@ export function App() {
 
   useEffect(() => startMarketFeed(), []);
   useEffect(() => session.start(), []);
+  useAccountFeed();
   useSessionRedirect(route);
 
   return route === 'login' ? (
