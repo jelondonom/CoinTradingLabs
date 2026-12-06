@@ -226,15 +226,20 @@ validate`.
   no la recibe; A2 cuerpo por defecto con `text` y `content`, Telegram con
   `COIN_ALERT_WEBHOOK_BODY`; A3 recordatorio cada 15 minutos mientras siga mal. El canal es solo
   del equipo que opera, nunca de los participantes.
-- **Cómo funciona:** cron cada minuto; avisa al cambiar de estado (`ALERTA`, `recuperado`) y
-  repite (`SIGUE`); no revisa la salud con el candado de un deploy, rollback o restauración; si el
-  webhook falla, no guarda el estado y reintenta; la URL nunca va al log.
+- **Cómo funciona:** cron cada minuto, una vuelta a la vez (`flock`); avisa al cambiar de estado
+  (`ALERTA`, `recuperado`) y repite (`SIGUE`); no revisa la salud con el candado de un deploy,
+  rollback o restauración, ni el feed en los primeros 60 s de market-data; si el webhook falla, no
+  guarda el estado y reintenta (el aviso de login, hasta una hora atrás); si Docker no responde,
+  la salud por Caddy avisa igual. La URL no va al log ni a `ps`.
 - **Verificación:** prueba local del 2026-12-06 con la compose de producción y un receptor de
-  webhook: `--test`; aviso de login con la IP tras 12 fallos (una sola vez); API degradada con
-  `postgres` parado, recordatorio y `recuperado`; webhook con 500 → `exit 1` y reintento;
-  market-data parado → "no responde"; candado vivo → no revisa, candado muerto → sí; feed caído
-  con el WebSocket de Binance inalcanzable → alerta y `recuperado`; cuerpo de Telegram; sin URL
-  → solo log; JSON válido con comillas, `&` y `%s` en el mensaje. shellcheck limpio.
+  webhook: `--test`; aviso de login con la IP tras 12 fallos (una sola vez); con el webhook caído
+  el aviso de login no se pierde (reintento con 20 minutos de atraso simulados); API degradada
+  con `postgres` parado, recordatorio y `recuperado`; webhook con 500 → `exit 1` y reintento;
+  market-data o API paradas → "no responde"; Redis parado → API y market-data degradados;
+  candado vivo → no revisa, candado muerto → sí; feed caído con el WebSocket de Binance
+  inalcanzable → nada a los 17 s, alerta a los 69 s y `recuperado`; cuerpo de Telegram; sin URL
+  → solo log; JSON válido con comillas, `&` y `%s` en el mensaje. En Linux (contenedor): sin
+  Docker sigue y avisa por la salud; con `flock` tomado, la vuelta se salta. shellcheck limpio.
 - **Falta:** el canal real (probablemente un grupo de Telegram); con él, `--test` en staging (P9).
 - **Estado:** en PR (`feat/infra-alertas`).
 
