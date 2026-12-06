@@ -62,7 +62,8 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Tarea 3: errores del contrato, `stale_price` hacia afuera y DEF-004  | PR #34                                                |
 | Tarea 4: sesión por cookie, logout y límite de login por dispositivo | PR #40                                                |
 | Tarea 6: `GET /account` con `accountResponseSchema`                  | PR #48                                                |
-| Tarea 5: WS de cuenta con cookie, `Origin`, 4401, snapshot y eventos | PR de `feat/api-ws-account`                           |
+| Tarea 5: WS de cuenta con cookie, `Origin`, 4401, snapshot y eventos | PR #62                                                |
+| Listas: `GET /orders` y `GET /positions`                             | PR de `feat/api-lists`                                |
 
 Con la tarea 4 están hechos:
 
@@ -107,7 +108,7 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
   `env.test.ts` y el `warn` de G-B en la ruta (D-27) en `trading.integration.test.ts`, con
   `logStream` de `buildApp`.
 
-## Paso 3 — Listas: `GET /orders` y `GET /positions` (contrato 2.1)
+## Paso 3 — Listas: `GET /orders` y `GET /positions` (contrato 2.1) (hecho)
 
 - **Objetivo:** las listas de ADR-0005, en su propio PR (G10).
 - **`GET /orders`** (`ORDERS_PATH`, la misma ruta del `POST`): query con `ordersQuerySchema`
@@ -120,8 +121,10 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
     `validation_error`. En la última página, `nextCursor: null`.
 - **`GET /positions`** (`POSITIONS_PATH`): `positionsResponseSchema`, solo las abiertas, con la
   misma valoración de `GET /account` (A10).
-- **Archivos:** `routes.ts`, un módulo nuevo en `modules/orders/` para el cursor y
-  `trading.integration.test.ts`.
+- **Archivos:** `routes.ts`, `modules/orders/order-cursor.ts` (cursor) y `list-orders.ts`
+  (consulta), con `order-cursor.test.ts` y `trading.integration.test.ts`.
+- **Gerente, 2026-12-06:** plan aprobado; L1 A (misma lectura que `GET /account`); L2 A (`limit`
+  fuera de 1–100 → 400).
 - **Tests:** esquemas del contrato, paginación sin saltos ni repetidos con una orden nueva en medio,
   cursor inválido → 400, otra cuenta no ve las órdenes y sin sesión → 401.
 - **Se verifica:** marca la casilla "`GET` de posiciones, órdenes e historial".
