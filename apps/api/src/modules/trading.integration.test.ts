@@ -854,7 +854,7 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
         amountUsd: 15,
       });
 
-      // 9 USD alcanzan para 0 XRP, pero 30 dan 1 XRP por 20 USD: pasa el mínimo y se ejecuta.
+      // 30 USD sí alcanzan: 30 / 20 = 1,5 → 1 XRP por 20 USD, que pasa el mínimo y se ejecuta.
       const oneUnit = await order(trader.headers, {
         symbol: 'XRPUSD',
         side: 'buy',
