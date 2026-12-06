@@ -3,7 +3,11 @@ import { useEffect } from 'react';
 import { ConnectionBanner, ConnectionPill } from './components/connection-status.js';
 import { PanelTabs } from './components/panel-tabs.js';
 import { PriceMove } from './components/price-move.js';
-import { AccountFigures } from './features/account/account-figures.js';
+import {
+  ACCOUNT_TAB_FIGURES,
+  AccountFigures,
+  barFigures,
+} from './features/account/account-figures.js';
 import { LoginScreen } from './features/auth/login-screen.js';
 import { redirectFor } from './features/auth/session-redirect.js';
 import { session } from './features/auth/session.js';
@@ -39,10 +43,7 @@ function TopBar({ isDesktop }: { isDesktop: boolean }) {
         // Con sesión, las cifras del servidor (P3). En celular solo cabe el patrimonio; el resto
         // está en la pestaña "Cuenta" (Gerente, 2026-12-06).
         <span className="flex gap-4 lg:gap-6">
-          <AccountFigures
-            layout="bar"
-            figures={isDesktop ? ['balance', 'equity', 'realizedPnl'] : ['equity']}
-          />
+          <AccountFigures layout="bar" figures={barFigures(isDesktop)} />
         </span>
       ) : (
         <span className="text-right leading-tight">
@@ -215,7 +216,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
         {!isDesktop && nav === 'account' && authenticated ? (
           <section className="flex-1 overflow-y-auto bg-surface px-4 py-3">
             <h2 className="mb-1 text-base font-bold">{t('account.title')}</h2>
-            <AccountFigures layout="list" figures={['balance', 'realizedPnl']} />
+            <AccountFigures layout="list" figures={ACCOUNT_TAB_FIGURES} />
           </section>
         ) : (
           (nav === 'ranking' || nav === 'account') && (

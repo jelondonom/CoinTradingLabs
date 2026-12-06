@@ -7,6 +7,7 @@ export const es = {
   'account.balance': 'Disponible',
   'account.equity': 'Patrimonio',
   'account.realizedPnl': 'P&L realizado',
+  'account.updating': 'actualizando',
   'connection.connecting': 'Conectando…',
   'connection.live': 'En vivo',
   'connection.reconnecting': 'Reconectando…',

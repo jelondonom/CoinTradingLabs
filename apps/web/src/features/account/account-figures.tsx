@@ -7,6 +7,17 @@ import { useAccountStore, type AccountConnection } from '../../stores/account-st
 
 export type AccountFigure = 'balance' | 'equity' | 'realizedPnl';
 
+/**
+ * Cifras de la barra según el ancho (Gerente, 2026-12-06): en escritorio las tres; en celular solo
+ * el patrimonio, y el resto va en la pestaña "Cuenta" (`ACCOUNT_TAB_FIGURES`).
+ */
+export function barFigures(isDesktop: boolean): readonly AccountFigure[] {
+  return isDesktop ? ['balance', 'equity', 'realizedPnl'] : ['equity'];
+}
+
+/** Cifras de la pestaña "Cuenta" (solo celular): las que no caben en la barra. */
+export const ACCOUNT_TAB_FIGURES: readonly AccountFigure[] = ['balance', 'realizedPnl'];
+
 const FIGURE: Record<AccountFigure, { testId: string; label: MessageKey }> = {
   balance: { testId: 'account-balance', label: 'account.balance' },
   equity: { testId: 'account-equity', label: 'account.equity' },
@@ -67,6 +78,7 @@ export function AccountFiguresView({ figures, account, connection, layout }: Fig
             >
               {pnl?.arrow && <span aria-hidden="true">{pnl.arrow} </span>}
               {shown}
+              {stale && <span className="sr-only"> ({t('account.updating')})</span>}
             </span>
           </span>
         );

@@ -52,6 +52,7 @@ function setup(responses: { getAccount?: ApiResult<AccountResponse>[] } = {}) {
   };
   const navigate = vi.fn();
   const onAccount = vi.fn();
+  const onLogout = vi.fn();
   const deps: SessionDeps = {
     api,
     store: () => store,
@@ -68,6 +69,7 @@ function setup(responses: { getAccount?: ApiResult<AccountResponse>[] } = {}) {
       return () => onlineListeners.delete(run);
     },
     onAccount,
+    onLogout,
   };
   const goOnline = () => {
     for (const listener of [...onlineListeners]) listener();
@@ -80,6 +82,7 @@ function setup(responses: { getAccount?: ApiResult<AccountResponse>[] } = {}) {
     scheduled,
     goOnline,
     onAccount,
+    onLogout,
   };
 }
 
@@ -256,6 +259,15 @@ describe('logout y modo invitado', () => {
     expect(store.setAnonymous).toHaveBeenCalled();
     expect(store.setGuest).toHaveBeenCalledWith(false);
     expect(navigate).toHaveBeenCalledWith(LOGIN_ROUTE, { replace: true });
+  });
+
+  it('logout cierra el WS de cuenta antes de llamar a la API', async () => {
+    const { actions, api, onLogout } = setup();
+    await actions.logout();
+    expect(onLogout).toHaveBeenCalledOnce();
+    expect(onLogout.mock.invocationCallOrder[0]).toBeLessThan(
+      api.logout.mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   it('sin red, logout igual cierra la sesión local', async () => {

@@ -3,7 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.js';
 import type { AccountConnection } from '../../stores/account-store.js';
-import { AccountFiguresView, type AccountFigure } from './account-figures.js';
+import {
+  ACCOUNT_TAB_FIGURES,
+  AccountFiguresView,
+  barFigures,
+  type AccountFigure,
+} from './account-figures.js';
 
 const ACCOUNT: AccountView = {
   id: '6f9c1d2e-0000-4000-8000-000000000001',
@@ -72,8 +77,18 @@ describe('AccountFiguresView', () => {
     expect(html).toContain('data-testid="account-equity"');
   });
 
-  it('mientras el WS de cuenta reconecta, las cifras se atenúan', () => {
-    expect(render(ACCOUNT, 'reconnecting')).toContain('opacity-60');
-    expect(render(ACCOUNT, 'open')).not.toContain('opacity-60');
+  it('mientras el WS de cuenta reconecta, las cifras se atenúan y lo dicen al lector', () => {
+    const stale = render(ACCOUNT, 'reconnecting');
+    expect(stale).toContain('opacity-60');
+    expect(element(stale, 'account-equity')).toContain(t('account.updating'));
+    const live = render(ACCOUNT, 'open');
+    expect(live).not.toContain('opacity-60');
+    expect(live).not.toContain(t('account.updating'));
+  });
+
+  it('cada testid sale una sola vez por ancho: barra más pestaña "Cuenta"', () => {
+    expect(barFigures(true)).toEqual(ALL);
+    const mobile = [...barFigures(false), ...ACCOUNT_TAB_FIGURES];
+    expect([...mobile].sort()).toEqual([...ALL].sort());
   });
 });
