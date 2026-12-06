@@ -2,10 +2,15 @@ import { randomBytes } from 'node:crypto';
 import {
   LOGIN_PATH,
   LOGOUT_PATH,
+  ORDERS_PATH,
+  POSITIONS_PATH,
   SESSION_COOKIE_NAME,
   loginRequestSchema,
+  ordersQuerySchema,
   placeOrderRequestSchema,
   type LoginResponse,
+  type OrdersResponse,
+  type PositionsResponse,
 } from '@coin/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -17,6 +22,7 @@ import { readSession, tokenHash } from './auth/session.js';
 import { signToken, verifyToken, type TokenClaims } from './auth/token.js';
 import type { TradingDeps } from './deps.js';
 import { toOrderDto } from './dto.js';
+import { listOrders } from './orders/list-orders.js';
 import { placeOrder } from './orders/place-order.js';
 import { fitsQuantityColumn, recordRefusedOrder } from './orders/quantity-column.js';
 
@@ -56,7 +62,7 @@ function deviceIdOf(request: FastifyRequest, reply: FastifyReply, deps: TradingD
   return deviceId;
 }
 
-/** Rutas REST de trading: login, logout, órdenes y cuenta. */
+/** Rutas REST de trading: login, logout, órdenes, posiciones y cuenta. */
 export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): void {
   app.post(LOGIN_PATH, async (request, reply): Promise<LoginResponse> => {
     // D-13: el intento cuenta por dispositivo y por IP desde que entra; si sale bien, deja de
@@ -112,7 +118,7 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
     return reply.code(204).send();
   });
 
-  app.post('/orders', async (request, reply) => {
+  app.post(ORDERS_PATH, async (request, reply) => {
     const claims = await authenticate(request, deps);
     // D-13: cuenta toda petición autenticada, antes de tocar la base o la cola de la cuenta.
     await deps.rateLimits.consumeOrder(claims.accountId);
@@ -147,5 +153,20 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
   app.get('/account', async (request) => {
     const claims = await authenticate(request, deps);
     return getAccountView(deps, claims.accountId);
+  });
+
+  app.get(ORDERS_PATH, async (request): Promise<OrdersResponse> => {
+    const claims = await authenticate(request, deps);
+    const query = ordersQuerySchema.safeParse(request.query);
+    if (!query.success) throw validationError(z.prettifyError(query.error));
+    return listOrders(deps, claims.accountId, query.data);
+  });
+
+  // L1 (Gerente, 2026-12-05): la misma lectura que `GET /account`, para que las dos pantallas
+  // coincidan al centavo.
+  app.get(POSITIONS_PATH, async (request): Promise<PositionsResponse> => {
+    const claims = await authenticate(request, deps);
+    const { positions } = await getAccountView(deps, claims.accountId);
+    return { positions };
   });
 }
