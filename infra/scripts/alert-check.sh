@@ -30,6 +30,8 @@ COIN_ALERT_REMIND_SECONDS="${COIN_ALERT_REMIND_SECONDS:-900}"
 ALERT_DIR="$STATE_DIR/alerts"
 DEFAULT_BODY='{"text":"%s","content":"%s"}'
 LOGIN_PATTERN='pasó del 50 % de su techo'
+# market-data dice "feed":"down" hasta su primer tick: recién arrancado no es una caída.
+FEED_GRACE_SECONDS=60
 
 domain="$(env_value COIN_DOMAIN)"
 [ -n "$domain" ] || die "falta COIN_DOMAIN en $COIN_ENV_FILE"
@@ -66,24 +68,34 @@ render() {
 # Manda un aviso. Devuelve 1 si el webhook falla: el estado no se guarda y se reintenta en la
 # próxima vuelta. La URL nunca va al log (puede llevar un token).
 send() {
-  local message="$prefix $1" url template body
+  local message="$prefix $1" url template body_file
   url="$(file_value "$COIN_ALERT_ENV_FILE" COIN_ALERT_WEBHOOK_URL)"
   if [ -z "$url" ]; then
     log "sin webhook configurado: $message"
     return 0
   fi
   template="$(file_value "$COIN_ALERT_ENV_FILE" COIN_ALERT_WEBHOOK_BODY)"
-  body="$(render "${template:-$DEFAULT_BODY}" "$(json_safe "$message")")"
-  # El cuerpo va por la entrada: como argumento, el curl de Windows (prueba local) rompe los
-  # caracteres que no son ASCII.
-  if printf '%s' "$body" | curl -sS -f --max-time 10 -o /dev/null \
-    -H 'Content-Type: application/json' --data-binary @- "$url"; then
+  body_file="$(mktemp "$ALERT_DIR/.body.XXXXXX")"
+  render "${template:-$DEFAULT_BODY}" "$(json_safe "$message")" >"$body_file"
+  # La URL va por la entrada (-K) y el cuerpo en un archivo: así el token no aparece en `ps`, y
+  # el curl de Windows (prueba local) no rompe los caracteres que no son ASCII.
+  if printf 'url = "%s"\n' "$url" | curl -K - -sS -f --max-time 10 -o /dev/null \
+    -H 'Content-Type: application/json' --data-binary @"$body_file"; then
+    rm -f "$body_file"
     log "aviso enviado: $message"
   else
+    rm -f "$body_file"
     log "ERROR: el webhook no aceptó el aviso: $message"
     failed=1
     return 1
   fi
+}
+
+# Número entero guardado en un archivo de estado, o 0.
+read_number() {
+  local value
+  value="$(cat "$1" 2>/dev/null || true)"
+  if [[ "$value" =~ ^[0-9]+$ ]]; then printf '%s' "$value"; else printf 0; fi
 }
 
 if [ "${1:-}" = --test ]; then
@@ -92,16 +104,36 @@ if [ "${1:-}" = --test ]; then
 fi
 [ $# -eq 0 ] || die "uso: alert-check.sh [--test]"
 
-# 1. Avisos de login del 50 %. Se leen los últimos 10 minutos (por si una vuelta falló) y solo
-# cuentan las líneas posteriores a la última avisada (campo `time` de pino, en ms).
+# Una vuelta a la vez: si la anterior sigue (Docker colgado), esta se salta y no repite avisos.
+if command -v flock >/dev/null; then
+  exec 9>"$ALERT_DIR/.run"
+  flock -n 9 || {
+    log "la vuelta anterior sigue corriendo: salto esta"
+    exit 0
+  }
+fi
+
+# 1. Avisos de login del 50 %. Se leen los logs desde la última vuelta que terminó bien (un minuto
+# antes, máximo una hora), así un aviso que no salió se reintenta; solo cuentan las líneas
+# posteriores a la última avisada (campo `time` de pino, en ms).
 check_login() {
-  local api last newest lines line t ip
+  local api last newest checked since now logs lines line t ip
   local ips=()
-  api="$(container_of api)"
+  # Con dos contenedores (la API se está recreando), el más nuevo: `docker ps` lo pone primero.
+  api="$(container_of api | head -n 1)"
   [ -n "$api" ] || return 0
-  last="$(cat "$ALERT_DIR/login-last-ms" 2>/dev/null || echo 0)"
+  now="$(date +%s)"
+  last="$(read_number "$ALERT_DIR/login-last-ms")"
+  checked="$(read_number "$ALERT_DIR/login-checked")"
   newest="$last"
-  lines="$(docker logs --since 10m "$api" 2>&1 | grep -F "$LOGIN_PATTERN" || true)"
+  since=$((checked > 0 ? checked - 60 : now - 600))
+  if [ "$since" -lt $((now - 3600)) ]; then since=$((now - 3600)); fi
+  if ! logs="$(timeout 20 docker logs --since "$since" "$api" 2>&1)"; then
+    log "ERROR: no pude leer los logs de la API"
+    failed=1
+    return 0
+  fi
+  lines="$(grep -F "$LOGIN_PATTERN" <<<"$logs" || true)"
   while IFS= read -r line; do
     t="$(sed -n 's/.*"time":\([0-9]*\).*/\1/p' <<<"$line")"
     if [ -z "$t" ] || [ "$t" -le "$last" ]; then continue; fi
@@ -109,10 +141,12 @@ check_login() {
     ips+=("${ip:-?}")
     if [ "$t" -gt "$newest" ]; then newest="$t"; fi
   done <<<"$lines"
-  [ "${#ips[@]}" -gt 0 ] || return 0
-  if send "ALERTA login: IP al 50 % del techo de fallos: ${ips[*]}. Runbook §6.2 (plan B)."; then
+  if [ "${#ips[@]}" -gt 0 ]; then
+    send "ALERTA login: IP al 50 % del techo de fallos: ${ips[*]}. Runbook §6.2 (plan B)." ||
+      return 0
     printf '%s\n' "$newest" >"$ALERT_DIR/login-last-ms"
   fi
+  printf '%s\n' "$now" >"$ALERT_DIR/login-checked"
 }
 
 # Cuerpo de una salud por Caddy, o vacío si no responde. Sin -f: la API responde 503 si está
@@ -141,22 +175,26 @@ api_state() {
 
 # El feed caído no cambia el `status` de market-data: se mira aparte.
 market_state() {
-  local body problems=()
+  local body uptime problems=()
   body="$(fetch_health /market/health)"
   if [[ "$body" != *'"status":'* ]]; then
     echo "market-data no responde por Caddy. Runbook §5.2."
     return 0
   fi
-  if [[ "$body" == *'"feed":"down"'* ]]; then problems+=("feed de precios caído"); fi
+  uptime="$(sed -n 's/.*"uptimeSeconds":\([0-9]*\).*/\1/p' <<<"$body")"
+  if [[ "$body" == *'"feed":"down"'* ]] && [ "${uptime:-0}" -ge "$FEED_GRACE_SECONDS" ]; then
+    problems+=("feed de precios caído")
+  fi
   if [[ "$body" == *'"status":"degraded"'* ]]; then
     # El feed ya va aparte: no se repite en la lista.
     problems+=("market-data degradado (caído: $(down_checks "${body//'"feed":"down"'/}"))")
   fi
   if [ "${#problems[@]}" -eq 0 ]; then
     echo ok
+  elif [ "${#problems[@]}" -eq 1 ]; then
+    echo "${problems[0]}. Runbook §5.2."
   else
-    local IFS=';'
-    echo "${problems[*]}. Runbook §5.2."
+    echo "${problems[0]}; ${problems[1]}. Runbook §5.2."
   fi
 }
 
@@ -168,10 +206,11 @@ track() {
   if [ -f "$file" ]; then
     old="$(sed -n 1p "$file")"
     sent="$(sed -n 2p "$file")"
+    [[ "$sent" =~ ^[0-9]+$ ]] || sent=0
   fi
   if [ "$state" = "$old" ]; then
     [ "$state" != ok ] || return 0
-    [ $((now - ${sent:-0})) -ge "$COIN_ALERT_REMIND_SECONDS" ] || return 0
+    [ $((now - sent)) -ge "$COIN_ALERT_REMIND_SECONDS" ] || return 0
     send "SIGUE: $state" || return 0
   elif [ "$state" = ok ]; then
     send "recuperado: $old" || return 0

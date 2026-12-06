@@ -324,7 +324,8 @@ por eso esos archivos nunca salen de `/srv/coin/private/` ni van a los respaldos
 - Avisa al pasar de bien a mal (`ALERTA`) y al volver (`recuperado`). Mientras siga mal, repite
   cada 15 minutos (`SIGUE`).
 - No revisa la salud mientras corre un deploy, un rollback o una restauración: esas caídas son
-  esperadas. El aviso de login sí sale.
+  esperadas. El aviso de login sí sale. En los primeros 60 segundos de market-data tampoco
+  avisa del feed: hasta el primer precio dice `"feed":"down"`.
 - Si el webhook falla, lo reintenta en el minuto siguiente y escribe `ERROR` en el log.
 - **El canal es solo del equipo que opera la plataforma, nunca de los participantes:** la IP al
   50 % del techo o el feed caído darían pistas a quien quiera hacer trampa.
@@ -332,11 +333,17 @@ por eso esos archivos nunca salen de `/srv/coin/private/` ni van a los respaldos
 **Instalar** (una vez por servidor, después del primer despliegue):
 
 1. `/srv/coin/env/alert.env`, con `chmod 600`. Lo lee solo `alert-check.sh`: la API no lo recibe.
+   Lleva **una sola** de estas dos formas, según el canal.
+
+   Slack o Discord: basta la URL del webhook (el cuerpo por defecto lleva `text` y `content`).
 
    ```sh
-   # Slack o Discord: basta la URL del webhook (el cuerpo por defecto lleva text y content).
    COIN_ALERT_WEBHOOK_URL=<URL del webhook>
-   # Telegram: URL del bot y cuerpo con el chat del grupo; %s es el mensaje.
+   ```
+
+   Telegram: la URL del bot y un cuerpo con el chat del grupo; `%s` es el mensaje.
+
+   ```sh
    COIN_ALERT_WEBHOOK_URL=https://api.telegram.org/bot<token>/sendMessage
    COIN_ALERT_WEBHOOK_BODY={"chat_id":"<id del grupo>","text":"%s"}
    ```
