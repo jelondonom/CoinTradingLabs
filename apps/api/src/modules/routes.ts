@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import {
   LOGIN_PATH,
   LOGOUT_PATH,
@@ -13,6 +13,7 @@ import { dec } from '../engine/index.js';
 import { invalidQuantity, unauthorized, validationError } from '../errors/app-error.js';
 import { getAccountView } from './accounts/get-account.js';
 import { hashEnrollmentCode } from './auth/enrollment-code.js';
+import { readSession, tokenHash } from './auth/session.js';
 import { signToken, verifyToken, type TokenClaims } from './auth/token.js';
 import type { TradingDeps } from './deps.js';
 import { toOrderDto } from './dto.js';
@@ -26,22 +27,15 @@ const DEVICE_COOKIE_MAX_AGE_S = 90 * 24 * 60 * 60;
 /** 128 bits en base64url. */
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
-/** Huella del token para la lista negra: el token en claro nunca se guarda. */
-function tokenHash(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}
-
 /**
  * Lee la sesión de la cookie `coin_session` (D-04). La cabecera `Authorization` no se mira: con una
  * cookie válida decide la cookie, y un Bearer solo da 401. Un token revocado al cerrar sesión
  * también da 401.
  */
 async function authenticate(request: FastifyRequest, deps: TradingDeps): Promise<TokenClaims> {
-  const token = request.cookies[SESSION_COOKIE_NAME];
-  const claims = token ? verifyToken(token, deps.tokenSecret, deps.now()) : null;
-  if (!token || !claims) throw unauthorized();
-  if (await deps.rateLimits.isSessionRevoked(tokenHash(token))) throw unauthorized();
-  return claims;
+  const session = await readSession(request.cookies[SESSION_COOKIE_NAME], deps);
+  if (!session) throw unauthorized();
+  return session.claims;
 }
 
 /**
@@ -103,7 +97,12 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
   app.post(LOGOUT_PATH, async (request, reply) => {
     const token = request.cookies[SESSION_COOKIE_NAME];
     const claims = token ? verifyToken(token, deps.tokenSecret, deps.now()) : null;
-    if (token && claims) await deps.rateLimits.revokeSession(tokenHash(token), claims.expiresAt);
+    if (token && claims) {
+      const hash = tokenHash(token);
+      await deps.rateLimits.revokeSession(hash, claims.expiresAt);
+      // Los WS de cuenta abiertos con este token se cierran con 4401.
+      deps.events?.revoke(hash);
+    }
     reply.clearCookie(SESSION_COOKIE_NAME, {
       httpOnly: true,
       sameSite: 'strict',
@@ -140,7 +139,7 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
       );
     }
 
-    const { order, replayed } = await placeOrder(deps, claims.accountId, body.data);
+    const { order, replayed } = await placeOrder(deps, claims.accountId, body.data, request.log);
     // 201 si la orden se creó ahora; 200 si es la repetición de un `clientOrderId` ya usado.
     return reply.code(replayed ? 200 : 201).send(toOrderDto(order));
   });

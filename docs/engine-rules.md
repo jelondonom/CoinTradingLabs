@@ -223,12 +223,32 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
 | `POST /auth/logout` | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                 |
 | `POST /orders`      | Sí     | Recibe `placeOrderRequestSchema` y devuelve la orden (`orderSchema`)                   |
 | `GET /account`      | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)     |
+| WS `/ws/account`    | Sí     | Snapshot y eventos de la cuenta (`accountServerMessageSchema`); ver abajo              |
 
 - **`GET /account`** (tarea 6): `account` trae además `realizedPnl` (suma de `realized_pnl` de
   todas las posiciones de la cuenta, abiertas y cerradas) y `unrealizedPnl` (suma de las abiertas,
   valoradas al `bid`, §7). Saldo, posiciones y P&L realizado se leen en una sola transacción de
   solo lectura con `RepeatableRead` (Gerente, 2026-12-02), así que se cumple el invariante 4 de §9
   al centavo aunque una orden se ejecute en medio.
+- **WS de cuenta** (`/ws/account`, tarea 5, D-04):
+  - **`Origin`**: tiene que estar en `API_ALLOWED_ORIGINS` (obligatoria en producción; en
+    desarrollo, `http://localhost:5173`). Fuera de la lista, o sin cabecera `Origin` (B3), responde
+    403 antes de abrir el WS.
+  - **Sesión**: la misma cookie `coin_session`, con la misma validación que REST. Si falta, no es
+    válida, venció o se revocó, el WS abre y cierra con 4401 (`WS_CLOSE_UNAUTHORIZED`), sin
+    mensaje `error` antes. Con el WS abierto también cierra con 4401 cuando la sesión vence y
+    cuando se hace logout con ese token (los demás sockets de la cuenta siguen abiertos).
+  - **Snapshot**: lo primero que llega es `account.snapshot`, con la vista de `GET /account` y las
+    últimas `ORDERS_DEFAULT_LIMIT` (50) órdenes, de la más nueva a la más antigua (D-27). Se arma en
+    la cola de la cuenta, así que ningún evento se pierde ni se repite entre el snapshot y la
+    suscripción.
+  - **Eventos**: tras cada orden ejecutada llegan, en orden, `order.filled`, `position.update` o
+    `position.closed` y `account.update`. Una orden rechazada solo manda `order.rejected`, porque
+    no cambia ni saldo ni posiciones (B2). Una orden repetida por `clientOrderId` no manda nada.
+    Los eventos se publican después del commit y dentro de la cola de la cuenta; si publicar falla,
+    la orden no falla y queda un `error` en el log.
+  - **Mensajes del cliente**: `ping` → `pong`; cualquier otro → `error invalid_message`, sin cerrar.
+  - Los eventos viven en memoria (un solo proceso de API, A2).
 
 - **Ingreso**: un código de inscripción por asistente, sin contraseña (aprobado por
   el Gerente el 2026-11-16). El código se recorta antes de medir su largo (de 4 a 64, DEF-004) y
@@ -241,7 +261,8 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
 - **`Secure`**: una sola condición para `coin_session` y `coin_device`, `NODE_ENV=production`
   (staging y producción, siempre con HTTPS). En desarrollo local por http van sin `Secure`.
 - **Logout** (G2): `POST /auth/logout` borra la cookie y guarda la huella SHA-256 del token en una
-  lista negra de Redis hasta su vencimiento; desde ahí esa cookie da 401. Si Redis cae, la sesión
+  lista negra de Redis hasta su vencimiento; desde ahí esa cookie da 401, y los WS de cuenta
+  abiertos con ese token se cierran con 4401. Si Redis cae, la sesión
   se acepta (falla abierto, como los límites) y queda un aviso en el log. Una sesión robada sin
   logout sigue valiendo hasta que vence (R12 de QA, parcial).
 - **`POST /orders`** responde 201 con la orden, ejecutada o rechazada. Una orden rechazada no es

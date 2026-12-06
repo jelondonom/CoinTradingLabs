@@ -1,27 +1,27 @@
-import {
-  WS_ACCOUNT_PATH,
-  accountClientMessageSchema,
-  parseWsMessage,
-  type AccountServerMessage,
-  type ApiError,
-  type HealthResponse,
-} from '@coin/shared';
+import { type ApiError, type HealthResponse } from '@coin/shared';
 import cookie from '@fastify/cookie';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { AppError, internalError, notFound, validationError } from './errors/app-error.js';
 import type { TradingDeps } from './modules/deps.js';
 import { registerTradingRoutes } from './modules/routes.js';
+import { MemoryAccountEvents } from './ws/account-events.js';
+import { registerAccountWs } from './ws/account-ws.js';
 
 /** Devuelve `true` si la dependencia responde. */
 export type HealthCheck = () => Promise<boolean>;
 
 export type AppOptions = {
   logLevel?: string;
+  /**
+   * Destino de los logs (por defecto, la salida estándar). Sirve para que un test lea lo que la
+   * API escribe, por ejemplo el `warn` de G-B. Solo se usa con `logLevel`.
+   */
+  logStream?: { write(line: string): void };
   checks: Record<string, HealthCheck>;
   /** Tiempo máximo por chequeo de salud. */
   checkTimeoutMs?: number;
-  /** Dependencias de trading. Sin ellas solo se sirven `/health` y el WebSocket. */
+  /** Dependencias de trading. Sin ellas solo se sirve `/health`. */
   trading?: TradingDeps;
   /**
    * IP o CIDR del proxy en el que se confía, separadas por coma (`API_TRUST_PROXY`). Detrás de
@@ -73,7 +73,9 @@ async function runCheck(check: HealthCheck, timeoutMs: number): Promise<'up' | '
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const { checks, checkTimeoutMs = 2000 } = options;
   const app = Fastify({
-    logger: options.logLevel ? { level: options.logLevel } : false,
+    logger: options.logLevel
+      ? { level: options.logLevel, ...(options.logStream && { stream: options.logStream }) }
+      : false,
     trustProxy: options.trustProxy ?? false,
   });
 
@@ -90,7 +92,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   app.setNotFoundHandler((_request, reply) => sendError(reply, notFound('La ruta no existe.')));
 
-  if (options.trading) registerTradingRoutes(app, options.trading);
+  if (options.trading) {
+    // Un solo hub de eventos para las rutas (órdenes y logout) y el WS de cuenta.
+    const trading = {
+      ...options.trading,
+      events:
+        options.trading.events ??
+        new MemoryAccountEvents((error) =>
+          app.log.error({ err: error }, 'ws de cuenta: un oyente falló'),
+        ),
+    };
+    registerTradingRoutes(app, trading);
+    registerAccountWs(app, trading);
+  }
 
   app.get('/health', async (_request, reply) => {
     const entries = await Promise.all(
@@ -106,29 +120,6 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       checks: Object.fromEntries(entries),
     };
     return reply.code(healthy ? 200 : 503).send(body);
-  });
-
-  // WebSocket privado de cuenta. V0: solo valida el contrato y responde ping.
-  // La autenticación y los eventos de cuenta los implementa el Agente Backend.
-  app.get(WS_ACCOUNT_PATH, { websocket: true }, (socket) => {
-    const send = (message: AccountServerMessage) => socket.send(JSON.stringify(message));
-
-    socket.on('message', (raw) => {
-      const message = parseWsMessage(accountClientMessageSchema, raw.toString());
-      if (!message) {
-        send({ type: 'error', code: 'invalid_message', message: 'Mensaje fuera de contrato.' });
-        return;
-      }
-      if (message.type === 'ping') {
-        send({ type: 'pong', ts: Date.now() });
-        return;
-      }
-      send({
-        type: 'error',
-        code: 'not_implemented',
-        message: 'La autenticación aún no está disponible.',
-      });
-    });
   });
 
   return app;

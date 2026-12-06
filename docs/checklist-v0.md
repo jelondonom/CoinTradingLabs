@@ -74,10 +74,10 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] DEF-003: una cantidad que no cabe en `orders.quantity` responde 422 `invalid_quantity`, sin orden y auditada — `tests/security/def-003.integration.test.ts` (ya `it`) y el test DEF-003 de `trading.integration.test.ts` en verde; QA cierra el defecto.
 - [x] Límite de peticiones en login y órdenes (D-13) — tests de `rate-limiter.test.ts`, `counter-store.integration.test.ts` y `trading.integration.test.ts` (límites D-13) en verde; QA valida los números.
 - [x] Tabla de velas (D-18) — migración `20261121000000_candles`; tests de `candles.integration.test.ts` en verde; contrato con Datos en `apps/api/prisma/README.md`.
-- [ ] Login con cookie `httpOnly` y WS de cuenta autenticado (D-04).
+- [x] Login con cookie `httpOnly` y WS de cuenta autenticado (D-04) — cookie en el PR #40; WS en la tarea 5: tests de `apps/api/src/ws/account-ws.integration.test.ts` ("Origin fuera de la lista o ausente → 403", "sin cookie, con cookie falsa, vencida o revocada → 4401", "logout con el WS abierto…" y "la sesión vence con el WS abierto…"), en verde con Postgres.
 - [ ] Orden por monto (D-09) y `POST /positions/:id/close`.
 - [ ] `GET` de posiciones, órdenes e historial.
-- [ ] Eventos del WS de cuenta: orden, posición y saldo.
+- [x] Eventos del WS de cuenta: orden, posición y saldo — tests "el snapshot llega primero…", "compra, venta parcial y cierre…" y "una orden rechazada solo produce order.rejected…" de `apps/api/src/ws/account-ws.integration.test.ts`, en verde con Postgres; el de orden falla si se cambia el orden de los eventos.
 - [x] Umbral obsoleto por símbolo desde `shared`; `stale_price` hacia afuera — PR #23 (test "umbral obsoleto por símbolo desde @coin/shared (D-11)") y test "rechazos" de `trading.integration.test.ts` (`stale_price` tal cual); `toPublicRejectReason` borrado.
 - [x] Errores con el formato `apiError` del contrato v2 — `AppError` toma el estado de `API_ERROR_HTTP_STATUS`; tests "errores del contrato (apiErrorSchema)" de `app.test.ts` y `app-error.test.ts` en verde; DEF-004 de QA ya `it` en `api-conformance.test.ts`.
 - [ ] Ranking por retorno con caché y desempate D-12.
@@ -94,7 +94,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] `vite` actualizado (D-15) y archivos sin uso borrados — `vite` 8.3.8 ya es la última versión y `pnpm audit` no reporta `picomatch`, así que se cierra sin cambio (G2; salida en el PR de `chore/web-vite-testids`). `use-market-feed.ts` y `use-api-health.ts`, borrados.
 - [x] `data-testid` acordados con QA — `docs/qa/data-testid.md` (PR #24). Los de lo que ya existe están aplicados en `chore/web-vite-testids`, con una sola copia por nombre, probada en `apps/web/src/app.test.tsx`.
 - [x] Pantalla de ingreso por código (D-04) — `/ingreso` (PR #37) con la cookie real del Backend (PR #40) y el arreglo de `checkSession` (P1, PR de `fix/web-check-session`). Contra la API real, en 360×740 y 1280×800: `DEMO1-AAAAA` entra con `coin_session` `HttpOnly; SameSite=Strict`, que `document.cookie` no ve; al recargar sigue la sesión (`GET /api/account` 200); Salir responde 204 y al recargar queda en `/ingreso` (401).
-- [ ] Historial de velas y temporalidades 1m, 5m y 1h verificadas.
+- [x] Historial de velas y temporalidades 1m, 5m y 1h verificadas — la gráfica pide `GET /market/candles` y se suscribe con `candleSymbols` solo del símbolo activo (P6, PR #59). Con el historial de Binance (PR #58, `FEED=live`, 186 series al día), en 360×740 y 1280×800: 1m, 5m y 1h salen `data-state="ready"` con 500 velas desde la carga, en BTCUSD, AAPL, XAUUSD y EURUSD; sin scroll horizontal ni `data-testid` repetidos. Capturas en el PR de `docs/web-velas-casilla`.
 - [ ] Estado del símbolo: en vivo, sin precio o no disponible (D-05).
 - [ ] Ticket por monto conectado a `POST /orders`, con confirmación y mínimo de 10 USD.
 - [ ] Posiciones con P&L vivo y botón Cerrar.
