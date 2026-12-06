@@ -1,7 +1,11 @@
 import { MAX_TICK_FUTURE_MS } from '@coin/shared';
 import { describe, expect, it } from 'vitest';
+import { dec, roundMoneyUp } from './decimal.js';
 import {
+  executeAmountOrder,
   executeMarketOrder,
+  quantityForAmount,
+  type AmountOrderInput,
   type MarketOrderFilled,
   type MarketOrderInput,
   type MarketOrderResult,
@@ -379,5 +383,145 @@ describe('ejemplo completo de docs/engine-rules.md', () => {
     expect(unrealized.toFixed(2)).toBe('597.00');
     expect(total.toFixed(2)).toBe('100995.00');
     expect(total.minus('100000.00').eq(sell.position.realizedPnl.plus(unrealized))).toBe(true);
+  });
+});
+
+describe('orden por monto (D-09)', () => {
+  /** Compra de 1.000 USD de BTCUSD (`quantityPrecision` 5) sobre una cuenta nueva. */
+  function amountInput(overrides: Partial<AmountOrderInput> = {}): AmountOrderInput {
+    const { quantity: _quantity, ...base } = input();
+    return { ...base, amountUsd: '1000', ...overrides };
+  }
+
+  it.each([
+    [0, '33'],
+    [1, '33.3'],
+    [2, '33.33'],
+    [5, '33.33333'],
+    [8, '33.33333333'],
+  ])('floor de 100 / 3 con quantityPrecision %i → %s', (precision, expected) => {
+    expect(quantityForAmount('100', '3', precision).toFixed()).toBe(expected);
+  });
+
+  it('floor redondea hacia abajo aunque falte muy poco para la unidad siguiente', () => {
+    expect(quantityForAmount('99.99', '100', 0).toFixed()).toBe('0');
+    expect(quantityForAmount('0.0299999', '0.01', 0).toFixed()).toBe('2');
+  });
+
+  it('monto o precio no positivos dan cantidad 0', () => {
+    expect(quantityForAmount('0', '3', 2).toFixed()).toBe('0');
+    expect(quantityForAmount('-5', '3', 2).toFixed()).toBe('0');
+    expect(quantityForAmount('5', '0', 2).toFixed()).toBe('0');
+  });
+
+  it('compra: cantidad con el ask; gasta menos que el monto, redondeado hacia arriba (D-01)', () => {
+    // 1.000 / 60.010 = 0,0166638… → 0,01666. Monto: 0,01666 × 60.010 = 999,7666 → 999,77.
+    const { quantity, result } = executeAmountOrder(amountInput());
+    expect(quantity.toFixed()).toBe('0.01666');
+    const fill = filled(result);
+    expect(fill.price.toFixed()).toBe('60010');
+    expect(fill.notional.toFixed(2)).toBe('999.77');
+    expect(fill.position.quantity.toFixed()).toBe('0.01666');
+  });
+
+  it('venta: cantidad con el bid; recibe el monto redondeado hacia abajo', () => {
+    // 1.000 / 60.000 = 0,016666… → 0,01666. Monto: 0,01666 × 60.000 = 999,60.
+    const { quantity, result } = executeAmountOrder(
+      amountInput({
+        side: 'sell',
+        position: { quantity: '1', costBasis: '60000.00', realizedPnl: '0' },
+      }),
+    );
+    expect(quantity.toFixed()).toBe('0.01666');
+    const fill = filled(result);
+    expect(fill.price.toFixed()).toBe('60000');
+    expect(fill.notional.toFixed(2)).toBe('999.60');
+  });
+
+  it('sin precio vigente la cantidad es 0 y el motivo es el de siempre (A3)', () => {
+    const cases: Array<[Partial<AmountOrderInput>, string]> = [
+      [
+        { instrument: { tradable: false, quantityPrecision: 5, minQuantity: '0.00001' } },
+        'market_closed',
+      ],
+      [{ now: NOW + 5000 }, 'market_closed'],
+      [{ tick: null }, 'no_price'],
+      [{ tick: { bid: '60000.00', ask: '60010.00', ts: NOW - 60_000 } }, 'stale_price'],
+    ];
+    for (const [overrides, expected] of cases) {
+      const { quantity, result } = executeAmountOrder(amountInput(overrides));
+      expect(quantity.toFixed()).toBe('0');
+      expect(reason(result)).toBe(expected);
+    }
+  });
+
+  it('un monto que no alcanza una unidad da invalid_quantity con cantidad 0, antes que below_minimum', () => {
+    // 10 / 60.010 con 2 decimales = 0.
+    const { quantity, result } = executeAmountOrder(
+      amountInput({
+        amountUsd: '10',
+        instrument: { tradable: true, quantityPrecision: 2, minQuantity: '0.01' },
+      }),
+    );
+    expect(quantity.toFixed()).toBe('0');
+    expect(reason(result)).toBe('invalid_quantity');
+  });
+
+  it('una cantidad calculada bajo minQuantity da invalid_quantity con esa cantidad', () => {
+    const { quantity, result } = executeAmountOrder(
+      amountInput({ instrument: { tradable: true, quantityPrecision: 5, minQuantity: '0.1' } }),
+    );
+    expect(quantity.toFixed()).toBe('0.01666');
+    expect(reason(result)).toBe('invalid_quantity');
+  });
+
+  it('bajo 10 USD da below_minimum; por más que el saldo, insufficient_funds', () => {
+    expect(reason(executeAmountOrder(amountInput({ amountUsd: '9.99' })).result)).toBe(
+      'below_minimum',
+    );
+    expect(
+      reason(executeAmountOrder(amountInput({ amountUsd: '2000', balance: '1000.00' })).result),
+    ).toBe('insufficient_funds');
+  });
+
+  it('venta por más que la posición: insufficient_position, sin recortar (T2)', () => {
+    const { quantity, result } = executeAmountOrder(
+      amountInput({
+        side: 'sell',
+        amountUsd: '1000',
+        position: { quantity: '0.01', costBasis: '600.00', realizedPnl: '0' },
+      }),
+    );
+    expect(quantity.toFixed()).toBe('0.01666');
+    expect(reason(result)).toBe('insufficient_position');
+  });
+
+  it('nunca gasta más que el monto redondeado al centavo hacia arriba (T1), ni más que el monto con centavos', () => {
+    // Generador determinista: los casos son siempre los mismos.
+    let seed = 7;
+    const next = (): number => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+    let fills = 0;
+    for (let i = 0; i < 2000; i += 1) {
+      const precision = Math.floor(next() * 9);
+      const ask = dec(next() * 100000 + 0.0001).toDecimalPlaces(8);
+      const decimals = i % 2 === 0 ? 2 : 6;
+      const amountUsd = dec(next() * 50000 + 10).toDecimalPlaces(decimals);
+      const { result } = executeAmountOrder(
+        amountInput({
+          amountUsd,
+          tick: { bid: ask.toFixed(), ask: ask.toFixed(), ts: NOW },
+          instrument: { tradable: true, quantityPrecision: precision, minQuantity: '0' },
+        }),
+      );
+      if (result.status !== 'filled') continue;
+      fills += 1;
+      expect(result.notional.lte(roundMoneyUp(amountUsd))).toBe(true);
+      if (decimals === 2) expect(result.notional.lte(amountUsd)).toBe(true);
+    }
+    // La mayoría de los casos se ejecutan: la propiedad no pasa en vacío.
+    expect(fills).toBeGreaterThan(1500);
   });
 });

@@ -63,7 +63,8 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Tarea 4: sesión por cookie, logout y límite de login por dispositivo | PR #40                                                |
 | Tarea 6: `GET /account` con `accountResponseSchema`                  | PR #48                                                |
 | Tarea 5: WS de cuenta con cookie, `Origin`, 4401, snapshot y eventos | PR #62                                                |
-| Listas: `GET /orders` y `GET /positions`                             | PR de `feat/api-lists`                                |
+| Listas: `GET /orders` y `GET /positions`                             | PR #67                                                |
+| Tarea 7: orden por monto (D-09)                                      | PR de `feat/api-orden-por-monto`                      |
 
 Con la tarea 4 están hechos:
 
@@ -130,7 +131,7 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
 - **Se verifica:** marca la casilla "`GET` de posiciones, órdenes e historial".
 - **Estimado:** 1 sesión.
 
-## Paso 4 — Tarea 7: orden por monto (D-09)
+## Paso 4 — Tarea 7: orden por monto (D-09) (hecho; se fusiona después del PR de QA)
 
 - **Objetivo:** aceptar `amountUsd` y guardar `Order.amountUsd`.
 - **Archivos:** `engine/market-order.ts` o un helper nuevo en `engine/`, `place-order.ts`,
@@ -154,6 +155,13 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
   - motor: floor con `quantityPrecision` de 0 a 8;
   - integración: compra por monto, rechazo con `quantity = 0`, repetición del `clientOrderId` y
     monto que no cabe.
+- **Gerente, 2026-12-06:** plan aprobado. T1 A: se acepta un monto con más de 2 decimales; lo
+  gastado nunca supera el monto redondeado al centavo hacia arriba (§6). T2 A: venta por más que
+  la posición → `insufficient_position`, sin recortar. T3: QA avisado; este PR se fusiona después
+  del de QA con sus propiedades, y si salen como `it.fails`, se voltean aquí (D-21).
+- **Hecho así:** `executeAmountOrder` y `quantityForAmount` en el motor, aparte de
+  `executeMarketOrder`, cuya firma y resultado no cambian (el arnés de QA lo usa con `toEqual`).
+  Migración `20261206000000_order_amount`.
 - **Estimado:** 1 sesión.
 
 ## Paso 5 — Tarea 8: `POST /positions/:id/close`
