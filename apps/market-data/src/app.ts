@@ -1,5 +1,4 @@
 import {
-  CANDLE_INTERVALS,
   WS_MARKET_PATH,
   marketClientMessageSchema,
   parseWsMessage,
@@ -143,12 +142,10 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     lastTicks.set(tick.symbol, tick);
     const tickPayload = JSON.stringify({ type: 'tick', data: tick } satisfies MarketServerMessage);
     const candlePayloads = new Map<CandleInterval, string>();
-    const closedCandles: Candle[] = [];
-    for (const interval of CANDLE_INTERVALS) {
-      const { candle, closed } = candles.update(tick, interval);
-      if (closed) closedCandles.push(closed);
+    const { candles: currentCandles, closed: closedCandles } = candles.update(tick);
+    for (const candle of currentCandles) {
       candlePayloads.set(
-        interval,
+        candle.interval,
         JSON.stringify({ type: 'candle', data: candle } satisfies MarketServerMessage),
       );
     }
@@ -183,10 +180,18 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     }
   }
 
-  /** Historial de Binance (paso 2): velas terminadas al almacén y la vela en curso al agregador. */
+  /**
+   * Historial de Binance (paso 2): velas terminadas al almacén y la vela en curso al agregador. Las
+   * de 1m también se suman a las velas mayores (paso 3); las mayores que eso termina o completa van
+   * al almacén en la misma escritura. Lo del agregador pasa en el acto, antes de cualquier tick.
+   */
   async function applyHistory(closed: readonly Candle[], current: Candle | undefined) {
-    if (closed.length > 0) await candleStore.addClosed(closed);
-    if (current) candles.seed(current);
+    const derivedClosed = [
+      ...candles.foldHistory(closed),
+      ...(current ? candles.seed(current) : []),
+    ];
+    const toStore = [...closed, ...derivedClosed];
+    if (toStore.length > 0) await candleStore.addClosed(toStore);
   }
 
   async function lastClosedOpenTime(symbol: InstrumentSymbol, interval: CandleInterval) {
