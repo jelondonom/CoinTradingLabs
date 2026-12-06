@@ -97,6 +97,45 @@ describe('market-data', () => {
       expect(candles.at(-1)).toMatchObject({ high: 113, low: 103, close: 110 });
     });
 
+    it('el historial de 1m de una reconexión completa la vela de 1h que cerró el feed (paso 3)', async () => {
+      app = await buildApp();
+      const hour = 60 * minute;
+      const historyMinute = (index: number, high: number, close: number) => ({
+        symbol: 'BTCUSD' as const,
+        interval: '1m' as const,
+        openTime: start + index * minute,
+        open: 100,
+        high,
+        low: 100,
+        close,
+        volume: 4,
+      });
+      app.publishTick(tickAt(100, start + 1_000));
+      // El feed se cae y vuelve a las hh:03: ese tick cierra la vela de 1h solo con lo visto.
+      app.publishTick(tickAt(120, start + hour + 3 * minute + 1_000));
+
+      await app.applyHistory([historyMinute(1, 130, 125), historyMinute(59, 150, 140)], undefined);
+
+      const response = await app.server.inject({
+        method: 'GET',
+        url: '/candles?symbol=BTCUSD&interval=1h',
+      });
+      const { candles } = candlesResponseSchema.parse(response.json());
+      expect(candles).toEqual([
+        {
+          symbol: 'BTCUSD',
+          interval: '1h',
+          openTime: start,
+          open: 100,
+          high: 150,
+          low: 100,
+          close: 140,
+          volume: 0,
+        },
+        expect.objectContaining({ openTime: start + hour, open: 120, close: 120 }),
+      ]);
+    });
+
     it('devuelve las velas terminadas y la vela en curso al final', async () => {
       app = await buildApp();
       app.publishTick(tickAt(100, start + 1_000));
