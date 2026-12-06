@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alertas del servidor (D-32, ADR-0006, docs/runbook.md §6). Corre por cron cada minuto:
+# Alertas del servidor (D-32, ADR-0006, docs/runbook.md §9). Corre por cron cada minuto:
 #
 #   * * * * * /srv/coin/bin/alert-check.sh 2>&1 | logger -t coin-alert
 #   alert-check.sh --test       manda un mensaje de prueba al canal
@@ -74,8 +74,10 @@ send() {
   fi
   template="$(file_value "$COIN_ALERT_ENV_FILE" COIN_ALERT_WEBHOOK_BODY)"
   body="$(render "${template:-$DEFAULT_BODY}" "$(json_safe "$message")")"
-  if curl -sS -f --max-time 10 -o /dev/null -H 'Content-Type: application/json' \
-    --data-binary "$body" "$url"; then
+  # El cuerpo va por la entrada: como argumento, el curl de Windows (prueba local) rompe los
+  # caracteres que no son ASCII.
+  if printf '%s' "$body" | curl -sS -f --max-time 10 -o /dev/null \
+    -H 'Content-Type: application/json' --data-binary @- "$url"; then
     log "aviso enviado: $message"
   else
     log "ERROR: el webhook no aceptó el aviso: $message"

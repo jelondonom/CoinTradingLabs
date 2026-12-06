@@ -17,7 +17,8 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 | P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | Hecho (#46)   | 1        |
 | P5   | Producción local con Caddy    | Caddy con HTTPS y un solo origen | Nada                            | Hecho (#57)   | 1,5      |
 | P6   | Scripts de operación          | Scripts de despliegue…           | P5                              | Hecho (#60)   | 1        |
-| P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | En PR         | 0,5      |
+| P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | Hecho (#65)   | 0,5      |
+| P7.1 | Script de alertas (D-32)      | —                                | P6, P7                          | En PR         | 0,5      |
 | P8   | Ruleset de `main`             | —                                | Gerente                         | No            | 0        |
 | P9   | Staging                       | Staging desplegado               | D-06, servidor, dominio, P5, P6 | No            | 1        |
 
@@ -212,7 +213,30 @@ validate`.
   propio paso cuando el Gerente confirme el canal) y el congelamiento como "fecha del evento − 7
   días" (P7-3). Prueba local del 2026-12-05: plan B en 8 s desde la alerta hasta que entra un
   dispositivo nuevo; `restart` no relee `coin.env` y `up -d --no-deps` sí; casos 5.1 a 5.3
-  reproducidos.
+  reproducidos. Fusionado en #65.
+
+## P7.1 — Script de alertas (D-32)
+
+- **Objetivo:** que el equipo se entere sin mirar logs del aviso de login del 50 %, del feed
+  caído y de la salud degradada o sin respuesta.
+- **Archivos:** `infra/scripts/alert-check.sh` (nuevo), `lib.sh` (`file_value`, `lock_busy`),
+  `docs/runbook.md` §9, §6.1 y §1, `.env.example`.
+- **Decisiones del Gerente (2026-12-06):** webhook genérico, sin cambiar código para Slack,
+  Discord o Telegram; A1 la URL en `/srv/coin/env/alert.env` (600), aparte de `coin.env`: la API
+  no la recibe; A2 cuerpo por defecto con `text` y `content`, Telegram con
+  `COIN_ALERT_WEBHOOK_BODY`; A3 recordatorio cada 15 minutos mientras siga mal. El canal es solo
+  del equipo que opera, nunca de los participantes.
+- **Cómo funciona:** cron cada minuto; avisa al cambiar de estado (`ALERTA`, `recuperado`) y
+  repite (`SIGUE`); no revisa la salud con el candado de un deploy, rollback o restauración; si el
+  webhook falla, no guarda el estado y reintenta; la URL nunca va al log.
+- **Verificación:** prueba local del 2026-12-06 con la compose de producción y un receptor de
+  webhook: `--test`; aviso de login con la IP tras 12 fallos (una sola vez); API degradada con
+  `postgres` parado, recordatorio y `recuperado`; webhook con 500 → `exit 1` y reintento;
+  market-data parado → "no responde"; candado vivo → no revisa, candado muerto → sí; feed caído
+  con el WebSocket de Binance inalcanzable → alerta y `recuperado`; cuerpo de Telegram; sin URL
+  → solo log; JSON válido con comillas, `&` y `%s` en el mensaje. shellcheck limpio.
+- **Falta:** el canal real (probablemente un grupo de Telegram); con él, `--test` en staging (P9).
+- **Estado:** en PR (`feat/infra-alertas`).
 
 ## P8 — Ruleset de `main`
 
@@ -254,11 +278,11 @@ validate`.
 
 ## Decisiones pendientes del Gerente
 
-| Decisión                                   | Afecta a          | Recomendación                                                                       |
-| ------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------- |
-| D-06: hosting y región                     | P9                | Elegir entre las opciones de P3                                                     |
-| Dominio o subdominio por entorno           | P5 (local no), P9 | Un subdominio para staging y otro para producción                                   |
-| Canal de alertas (aviso del 50 %, caídas)  | P7                | `cron` en el servidor que lea los logs y avise por un canal que se lea en el evento |
-| Activar el ruleset                         | P8                | Activarlo ya, con el repo público                                                   |
-| `minimatch` si el override rompe el lint   | P1                | Riesgo aceptado: es moderada y solo de desarrollo                                   |
-| Fecha del evento (congelamiento de 7 días) | P7                | [SIN VERIFICAR]: no está en el repo                                                 |
+| Decisión                                   | Afecta a          | Recomendación                                        |
+| ------------------------------------------ | ----------------- | ---------------------------------------------------- |
+| D-06: hosting y región                     | P9                | Elegir entre las opciones de P3                      |
+| Dominio o subdominio por entorno           | P5 (local no), P9 | Un subdominio para staging y otro para producción    |
+| Canal de alertas (aviso del 50 %, caídas)  | P7.1              | Grupo de Telegram del equipo; lo confirma el Gerente |
+| Activar el ruleset                         | P8                | Activarlo ya, con el repo público                    |
+| `minimatch` si el override rompe el lint   | P1                | Riesgo aceptado: es moderada y solo de desarrollo    |
+| Fecha del evento (congelamiento de 7 días) | P7                | [SIN VERIFICAR]: no está en el repo                  |

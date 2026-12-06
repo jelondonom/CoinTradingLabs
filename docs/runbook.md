@@ -7,8 +7,11 @@ de staging (P9).
 Reglas que no cambian:
 
 - A producción solo llega un commit de `main` con el CI en verde y con el OK del Gerente.
-- Los secretos viven en `/srv/coin/env/coin.env` (permisos 600), nunca en el repo ni en un chat.
-  El Gerente guarda una copia fuera del servidor (gestor de contraseñas).
+- Los secretos viven en `/srv/coin/env/coin.env` y `/srv/coin/env/alert.env` (permisos 600),
+  nunca en el repo ni en un chat. El Gerente guarda una copia fuera del servidor (gestor de
+  contraseñas).
+- El canal de alertas es **solo del equipo que opera la plataforma**, nunca de los participantes
+  (sección 9).
 - Todos los comandos se corren en el servidor, con un usuario del grupo `docker`.
 - Cada caso sigue el mismo orden: **síntoma → qué revisar → qué hacer → cómo saber que quedó
   bien**.
@@ -25,13 +28,16 @@ Reglas que no cambian:
 | Historial de despliegues     | `cat /srv/coin/state/history.log`               |
 | Respaldos                    | `ls -lh /srv/coin/backups/`                     |
 | Espacio en disco             | `df -h /` y `docker system df`                  |
+| Alertas de hoy               | `journalctl -t coin-alert --since today`        |
+| Probar el canal de alertas   | `/srv/coin/bin/alert-check.sh --test`           |
 
 `compose.sh` es `docker compose` con la versión desplegada: acepta lo mismo (`ps`, `logs`, `up`,
 `restart`, `exec`). **Ojo:** `restart` no vuelve a leer `coin.env`. Después de cambiar una variable
 hay que recrear el servicio: `compose.sh up -d --no-deps --wait <servicio>`.
 
-Salud correcta: `"status":"ok"`. La API revisa `postgres` y `redis`; market-data revisa `feed` y
-`redis`. Si algo falla, el estado es `"degraded"` y `checks` dice qué.
+Salud correcta: `"status":"ok"`. La API revisa `postgres` y `redis`; market-data revisa `redis`.
+Si algo falla, el estado es `"degraded"` y `checks` dice qué. El feed de precios no cambia el
+estado: se mira en `checks.feed` (`up` o `down`, caso 5.2).
 
 ## 2. Preparar un servidor
 
@@ -71,6 +77,7 @@ Una sola vez por servidor (staging y producción, un subdominio cada uno, D-32).
 
 5. Primer despliegue (sección 3). Después, los scripts quedan en `/srv/coin/bin/`.
 6. Cron de respaldos (sección 4).
+7. Alertas: `alert.env` y su cron (sección 9).
 
 ## 3. Desplegar y volver atrás
 
@@ -230,7 +237,9 @@ minutos, D-23). Con el techo agotado, un dispositivo nuevo de esa IP recibe 429.
 Cuando una IP pasa del 50 % de su techo, la API escribe una vez por IP y por ventana un `warn` con
 el texto `login: la IP pasó del 50 % de su techo de fallos` y el campo `ip`.
 
-Mientras no exista el aviso automático (D-32, cuando el Gerente confirme el canal), durante la
+`alert-check.sh` la manda al canal del equipo en el minuto siguiente, con la IP (sección 9).
+
+Si el canal falla (`journalctl -t coin-alert` muestra `ERROR`) o no está configurado, durante la
 apertura del evento se deja abierta una terminal con:
 
 ```sh
@@ -240,7 +249,7 @@ apertura del evento se deja abierta una terminal con:
 Después de recrear la API (plan B), de un deploy o de un rollback, cerrar ese comando y abrirlo
 otra vez: sigue al contenedor que existía cuando empezó.
 
-Cada línea que aparezca es una alerta: avisar al Gerente y decidir el plan B. La meta de QA es de
+Cada aviso (o línea) es una alerta: avisar al Gerente y decidir el plan B. La meta de QA es de
 5 minutos o menos desde la alerta hasta que los dispositivos nuevos vuelven a entrar.
 
 ### 6.2 Plan B: subir el techo
@@ -301,8 +310,51 @@ ls -la /srv/coin/private/
 **Listo:** `ls` ya no los muestra. En discos SSD o de nube, `shred` no garantiza borrar los bloques;
 por eso esos archivos nunca salen de `/srv/coin/private/` ni van a los respaldos.
 
-## 9. Pendiente para las próximas versiones del runbook
+## 9. Alertas automáticas (D-32)
 
-- Aviso automático de la alerta del 50 % por el canal que confirme el Gerente (D-32).
+`alert-check.sh` corre cada minuto y avisa por un webhook:
+
+| Alerta                    | Cuándo                                                 | Caso          |
+| ------------------------- | ------------------------------------------------------ | ------------- |
+| `ALERTA login`            | una IP pasa del 50 % de su techo de fallos (con la IP) | 6             |
+| `feed de precios caído`   | `/market/health` con `"feed":"down"`                   | 5.2           |
+| `API degradada`           | `/api/health` con `"degraded"` (dice qué check cayó)   | 5.1, 5.3      |
+| `… no responde por Caddy` | la API o market-data no contestan (o Caddy está caído) | 5.1, 5.2, 5.4 |
+
+- Avisa al pasar de bien a mal (`ALERTA`) y al volver (`recuperado`). Mientras siga mal, repite
+  cada 15 minutos (`SIGUE`).
+- No revisa la salud mientras corre un deploy, un rollback o una restauración: esas caídas son
+  esperadas. El aviso de login sí sale.
+- Si el webhook falla, lo reintenta en el minuto siguiente y escribe `ERROR` en el log.
+- **El canal es solo del equipo que opera la plataforma, nunca de los participantes:** la IP al
+  50 % del techo o el feed caído darían pistas a quien quiera hacer trampa.
+
+**Instalar** (una vez por servidor, después del primer despliegue):
+
+1. `/srv/coin/env/alert.env`, con `chmod 600`. Lo lee solo `alert-check.sh`: la API no lo recibe.
+
+   ```sh
+   # Slack o Discord: basta la URL del webhook (el cuerpo por defecto lleva text y content).
+   COIN_ALERT_WEBHOOK_URL=<URL del webhook>
+   # Telegram: URL del bot y cuerpo con el chat del grupo; %s es el mensaje.
+   COIN_ALERT_WEBHOOK_URL=https://api.telegram.org/bot<token>/sendMessage
+   COIN_ALERT_WEBHOOK_BODY={"chat_id":"<id del grupo>","text":"%s"}
+   ```
+
+2. Probar el canal: `/srv/coin/bin/alert-check.sh --test`. Debe llegar
+   `[COIN <dominio>] mensaje de prueba…`.
+3. Cron (`crontab -e`, junto al de respaldos):
+
+   ```cron
+   * * * * * /srv/coin/bin/alert-check.sh 2>&1 | logger -t coin-alert
+   ```
+
+**Listo:** el mensaje de prueba llegó y `journalctl -t coin-alert --since today` no tiene `ERROR`.
+Sin `alert.env` el script solo escribe los avisos en el log (`sin webhook configurado`).
+
+## 10. Pendiente para las próximas versiones del runbook
+
+- Canal de alertas real (probablemente un grupo de Telegram del equipo): lo confirma el Gerente;
+  después, `--test` con ese canal.
 - Copia diaria de respaldos al Object Storage y su restauración (P9).
 - Comandos probados en staging, con el dominio real (P9), y el simulacro de QA.
