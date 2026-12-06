@@ -46,6 +46,7 @@ const app = await buildApp({
     tokenTtlMs: env.authTokenTtlMs,
     rateLimits: new TradingRateLimits(rateLimiter, env.rateLimits),
     secureCookies: env.nodeEnv === 'production',
+    allowedOrigins: env.allowedOrigins,
   },
   checks: {
     postgres: async () => {

@@ -260,6 +260,48 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
     expect((await app.inject({ method: 'POST', url: '/auth/logout' })).statusCode).toBe(204);
   });
 
+  it('G-B en la ruta (D-27): un solo warn cuando la IP pasa del 50 % de su techo de fallos', async () => {
+    const lines: string[] = [];
+    const logged = await buildApp({
+      checks: {},
+      logLevel: 'warn',
+      logStream: { write: (line) => void lines.push(line) },
+      trading: {
+        db,
+        ticks,
+        queue: new AccountQueue(),
+        now: () => now,
+        tokenSecret: SECRET,
+        tokenTtlMs: 60 * 60 * 1000,
+        // Techo de 4 fallos por IP: el 50 % se pasa en el tercero.
+        rateLimits: rateLimits(() => now, {
+          loginFailuresPer15Min: 4,
+          loginFailuresPerDevicePer15Min: 10,
+          ordersPerMinute: 30,
+          ordersPerDay: 1000,
+        }),
+      },
+    });
+    try {
+      const warnings = () =>
+        lines
+          .map((line) => JSON.parse(line) as { level: number; msg: string; ip?: string })
+          .filter((entry) => entry.msg.includes('50 % de su techo'));
+      const fail = () =>
+        logged.inject({ method: 'POST', url: '/auth/login', payload: { code: 'XXXXX-XXXXX' } });
+
+      expect((await fail()).statusCode).toBe(401);
+      expect((await fail()).statusCode).toBe(401);
+      expect(warnings()).toEqual([]);
+      expect((await fail()).statusCode).toBe(401);
+      expect((await fail()).statusCode).toBe(401);
+      expect(warnings()).toHaveLength(1);
+      expect(warnings()[0]).toMatchObject({ level: 40, ip: '127.0.0.1' });
+    } finally {
+      await logged.close();
+    }
+  });
+
   it('con secureCookies, coin_session y coin_device llevan Secure (una sola condición)', async () => {
     const secure = await buildApp({
       checks: {},

@@ -21,9 +21,24 @@ describe('loadEnv', () => {
       REDIS_URL: 'redis://redis:6379',
     };
     expect(() => loadEnv(production)).toThrow(/AUTH_TOKEN_SECRET/);
-    const env = loadEnv({ ...production, AUTH_TOKEN_SECRET: 'x'.repeat(32) });
+    const withSecret = { ...production, AUTH_TOKEN_SECRET: 'x'.repeat(32) };
+    expect(() => loadEnv(withSecret)).toThrow(/API_ALLOWED_ORIGINS/);
+    const env = loadEnv({ ...withSecret, API_ALLOWED_ORIGINS: 'https://coin.example' });
     expect(env.databaseUrl).toBe('postgresql://u:p@db:5432/coin');
     expect(env.authTokenSecret).toBe('x'.repeat(32));
+    expect(env.allowedOrigins).toEqual(['https://coin.example']);
+  });
+
+  it('API_ALLOWED_ORIGINS: en desarrollo vale Vite (5173); acepta solo orígenes exactos', () => {
+    expect(loadEnv({}).allowedOrigins).toEqual(['http://localhost:5173']);
+    expect(loadEnv({ API_ALLOWED_ORIGINS: '' }).allowedOrigins).toEqual(['http://localhost:5173']);
+    expect(
+      loadEnv({ API_ALLOWED_ORIGINS: 'https://coin.example, https://staging.coin.example:8443' })
+        .allowedOrigins,
+    ).toEqual(['https://coin.example', 'https://staging.coin.example:8443']);
+    for (const bad of ['coin.example', 'https://coin.example/', 'https://coin.example/app', '*']) {
+      expect(() => loadEnv({ API_ALLOWED_ORIGINS: bad })).toThrow(/API_ALLOWED_ORIGINS/);
+    }
   });
 
   it('rechaza un secreto corto y usa 7 días de sesión por defecto', () => {

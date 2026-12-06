@@ -27,9 +27,10 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
   5. Traer `main` y repetir los tests.
   6. Push y PR con la plantilla llena.
   7. El merge lo hace el Gerente.
-- **Base de pruebas compartida** (Gerente, 2026-12-02): Backend y QA usan la misma base
-  `coin_api_test`. Antes de correr tests de integración (`pnpm test`) se avisa al Gerente y se
-  espera su OK; nunca a la vez que QA. `pnpm lint` y `pnpm build` no tocan la base.
+- **Base de pruebas** (Gerente, 2026-12-05; reemplaza la regla del 2026-12-02): la base local
+  (`coin_api_test` y las demás `coin_api_test_*`) es del Backend, que corre `pnpm test` sin pedir
+  permiso. QA valida sus cambios en el CI, salvo cuando escribe tests de integración nuevos: ahí
+  el Gerente avisa al Backend, que no corre tests de integración hasta que la base quede libre.
 - **Una sola voz:** lo que haga falta de otro agente se le pide al Gerente en un mensaje G<n>, con
   opciones y recomendación. Nunca directamente a otro agente.
 - **Reglas del motor:** si una tarea cambia una regla, actualiza `docs/engine-rules.md` y avisa a QA
@@ -37,7 +38,11 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 - **D-21:** el PR que arregla un defecto voltea solo su `it.fails`, en cualquier archivo de
   `tests/`, y lo dice en la descripción. Nada más de `tests/`.
 - **Migraciones:** nunca `prisma migrate dev`; se generan con `prisma migrate diff` más SQL a mano,
-  y se revisa que no quede drift.
+  y se revisa que no quede drift. Toda migración es compatible hacia atrás (Gerente, 2026-12-05):
+  la versión anterior del código funciona con la base ya migrada, porque el deploy revierte la
+  imagen si la salud falla, pero no la base. Agregar columnas, tablas o índices, o relajar un
+  CHECK, sí; borrar o renombrar en el mismo deploy, no. Si hace falta romperla, se avisa en el plan
+  y se despliega en dos pasos. Cada plan con migración dice si es compatible y por qué.
 - **Dependencias:** solo con OK del Gerente; la versión exacta se confirma en npm y va en el PR.
 - **Arnés de QA:** construye `TradingRateLimits` con `loadEnv({}).rateLimits` y arma `TradingDeps`
   a mano. Una variable o dependencia nueva necesita default o ser opcional.
@@ -56,7 +61,8 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Alerta alta de `effect`                                              | PR #30 del Arquitecto, verificado; QA lo cerró en Q10 |
 | Tarea 3: errores del contrato, `stale_price` hacia afuera y DEF-004  | PR #34                                                |
 | Tarea 4: sesión por cookie, logout y límite de login por dispositivo | PR #40                                                |
-| Tarea 6: `GET /account` con `accountResponseSchema`                  | PR de `feat/api-account-v2`                           |
+| Tarea 6: `GET /account` con `accountResponseSchema`                  | PR #48                                                |
+| Tarea 5: WS de cuenta con cookie, `Origin`, 4401, snapshot y eventos | PR de `feat/api-ws-account`                           |
 
 Con la tarea 4 están hechos:
 
@@ -83,34 +89,23 @@ con datos inventados, y la 11 va al final. Motivo: el Frontend necesita primero 
   invariante en cuenta nueva, compra, venta parcial y cierre, y una posición sin tick valorada a su
   precio de entrada. La misma vista sirve para el snapshot del WS (paso 2).
 
-## Paso 2 — Tarea 5: WS de cuenta
+## Paso 2 — Tarea 5: WS de cuenta (hecho)
 
-- **Objetivo:** `/ws/account` autenticado con la cookie, que revisa `Origin`, cierra con 4401 y
-  manda los eventos del contrato `ws-account`.
-- **Archivos:** `app.ts` (o `apps/api/src/ws/`), `env.ts`, `.env.example`, `place-order.ts` y
-  tests nuevos con `app.injectWS`.
-- **Comportamiento:**
-  - `API_ALLOWED_ORIGINS` (obligatoria en producción con `https://<dominio>`). Un `Origin` fuera de
-    la lista → 403 en el handshake, sin 4401.
-  - Sin sesión válida → 4401 al conectar. También cuando la sesión vence (`expiresAt`) o se revoca
-    con logout. No se manda un mensaje `error` antes del 4401.
-  - `account.snapshot` al conectar. Después de cada ejecución, en orden: `order.filled` u
-    `order.rejected`, `position.update` o `position.closed`, y `account.update`.
-  - Eventos por memoria detrás de una interfaz `AccountEvents` (un solo proceso, A2). Se publican
-    después del commit, nunca dentro de la transacción.
-  - `account.snapshot` trae las últimas 50 órdenes (D-27), con `ORDERS_DEFAULT_LIMIT` de
-    `@coin/shared`, sin copiar el número.
-- **Depende de:** nada (D-27 resolvió el snapshot).
-- **Tests:**
-  - `Origin` malo → 403;
-  - sin cookie, vencida o revocada → 4401;
-  - el snapshot llega primero;
-  - una orden produce los tres eventos en orden;
-  - el vencimiento con el WS abierto da 4401 (reloj falso);
-  - el `warn` de D-23 (G-B) también a nivel de ruta (D-27).
-- **Se verifica:** tests en verde. Marca las casillas "Login con cookie… y WS de cuenta
-  autenticado (D-04)" y "Eventos del WS de cuenta".
-- **Estimado:** 1,5 sesiones.
+Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/engine-rules.md`
+§11 ("WS de cuenta").
+
+- `apps/api/src/ws/account-ws.ts`: `Origin` contra `API_ALLOWED_ORIGINS` (403, también sin
+  `Origin`, B3), sesión con la misma `readSession` que REST (`modules/auth/session.ts`), 4401 al
+  conectar sin sesión, al vencer y al hacer logout con ese token, snapshot en la cola de la cuenta
+  con las últimas `ORDERS_DEFAULT_LIMIT` órdenes (D-27), `ping`/`pong`.
+- `apps/api/src/ws/account-events.ts`: `AccountEvents` en memoria (A2), opcional en `TradingDeps`;
+  `buildApp` pone uno si falta, así el arnés de QA no cambia.
+- `place-order.ts` publica después del commit y dentro de la cola: `order.filled`,
+  `position.update` o `position.closed` y `account.update`; un rechazo solo `order.rejected` (B2).
+- `API_ALLOWED_ORIGINS` en `env.ts` y `.env.example`, obligatoria en producción.
+- Tests: `ws/account-ws.integration.test.ts` (base `coin_api_test_ws`), `ws/account-events.test.ts`,
+  `env.test.ts` y el `warn` de G-B en la ruta (D-27) en `trading.integration.test.ts`, con
+  `logStream` de `buildApp`.
 
 ## Paso 3 — Listas: `GET /orders` y `GET /positions` (contrato 2.1)
 
@@ -146,7 +141,10 @@ con datos inventados, y la 11 va al final. Motivo: el Frontend necesita primero 
     (A4);
   - se quita el bloqueo temporal de `place-order.ts`.
 - **Migración:** columna `orders.amount_usd`. El CHECK `orders_quantity_positive` pasa a
-  `quantity > 0 OR (status = 'rejected' AND amount_usd IS NOT NULL)`.
+  `quantity > 0 OR (status = 'rejected' AND amount_usd IS NOT NULL)`. Compatible hacia atrás: la
+  columna es nueva y admite nulos, el CHECK solo se relaja (el código viejo siempre guarda
+  `quantity > 0`) y el código viejo puede leer una orden con `quantity = 0`, porque `orderSchema`
+  acepta `quantity` no negativa.
 - **Depende de:** QA, que pone al día sus propiedades en su propio PR antes de fusionar, porque
   cambia una regla del motor.
 - **Tests:**
@@ -184,7 +182,9 @@ con datos inventados, y la 11 va al final. Motivo: el Frontend necesita primero 
   - `live` no se guarda: se calcula en memoria con caché de pocos segundos, nunca en cada petición
     (A8). El enum `leaderboard_cutoff` se queda con `two_day` y `thirty_day`;
   - una foto por corte y por cuenta, con trigger que no deja cambiar ni borrar filas, tomada en una
-    transacción a la hora del corte. Migración: la llave única deja de incluir `taken_at`;
+    transacción a la hora del corte. Migración: la llave única deja de incluir `taken_at`.
+    Compatible hacia atrás: ningún código anterior lee ni escribe `leaderboard_snapshots`, así
+    que cambiar su llave y agregar el trigger no afecta a la versión anterior;
   - `return_pct` sigue como fracción en `DECIMAL(12,6)`: se trunca hacia −∞ antes de guardar y se
     multiplica por 100 solo al armar la respuesta (5,12349 % → `5.1234`; −5,12341 % → `-5.1235`);
   - desempate D-25: mayor retorno; luego menos fills; luego la hora más temprana del último fill
@@ -267,6 +267,9 @@ G9 (desempate) quedó resuelto por D-25; el snapshot, el 404 y el `warn` en la r
   - plan de la tarea 6 aprobado; B1: lectura en transacción de solo lectura con `RepeatableRead`;
   - de acuerdo con las notas del Backend a A8–A10 del Arquitecto;
   - base de pruebas `coin_api_test` compartida con QA: avisar antes de correr tests de integración.
+- **Gerente, 2026-12-04:**
+  - plan de la tarea 5 aprobado. B2 (un rechazo solo manda `order.rejected`) y B3 (sin `Origin` → 403) se aprobaron con el plan sin marcar opción: se aplicó la recomendación del Backend en los
+    dos.
 - **Arquitecto, 2026-12-02 (contrato 2.1, PR #46, ADR-0005):**
   - A8: `GET /leaderboard` (`live` en memoria, porcentaje truncado hacia −∞, puestos seguidos,
     `me` siempre);
