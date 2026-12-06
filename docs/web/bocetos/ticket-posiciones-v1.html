@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bocetos F6 y F7 · ticket y posiciones · COIN Trading Labs</title>
+    <style>
+      :root {
+        --ink: #1b1f26;
+        --mid: #6a7280;
+        --line: #b9bfc9;
+        --fill: #eef0f3;
+        --paper: #ffffff;
+        --page: #f4f5f7;
+        --note: #b4540a;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: var(--ink);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        padding: 24px 16px 64px;
+        font-size: 13px;
+        line-height: 1.35;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 40px 0 4px;
+      }
+      p.lead {
+        margin: 0 0 16px;
+        color: var(--mid);
+        max-width: 760px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      .scroll {
+        overflow-x: auto;
+        padding-bottom: 8px;
+      }
+
+      /* Marco de teléfono */
+      .phone {
+        width: 360px;
+        height: 720px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 18px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+      .desk {
+        width: 1280px;
+        height: 760px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 260px 1fr 300px;
+        grid-template-rows: 52px 1fr 210px;
+      }
+
+      /* Piezas */
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      .h48 {
+        height: 48px;
+      }
+      .h52 {
+        height: 52px;
+      }
+      .sp {
+        flex: 1;
+      }
+      .logo {
+        font-weight: 800;
+        letter-spacing: 0.5px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--ink);
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .pill.dash {
+        border-style: dashed;
+      }
+      .pill.solid {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 8px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .chip.on {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+      .muted {
+        color: var(--mid);
+      }
+      .small {
+        font-size: 11px;
+      }
+      .big {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .b {
+        font-weight: 700;
+      }
+      .chart {
+        position: relative;
+        background: var(--fill);
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .chart .attr {
+        position: absolute;
+        left: 8px;
+        bottom: 6px;
+        font-size: 10px;
+        color: var(--mid);
+      }
+      .chart .tag {
+        position: absolute;
+        right: 0;
+        font-size: 10px;
+        background: var(--ink);
+        color: var(--paper);
+        padding: 1px 5px;
+      }
+      .chart .posline {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-top: 1.5px dashed var(--ink);
+      }
+      .chart .poslabel {
+        position: absolute;
+        left: 8px;
+        font-size: 10px;
+        background: var(--paper);
+        border: 1px solid var(--ink);
+        padding: 1px 5px;
+      }
+      .tabs {
+        display: flex;
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      .tabs > div {
+        flex: 1;
+        text-align: center;
+        padding: 12px 4px;
+        color: var(--mid);
+      }
+      .tabs > div.on {
+        color: var(--ink);
+        font-weight: 700;
+        box-shadow: inset 0 -3px 0 var(--ink);
+      }
+      .body {
+        flex: 1;
+        padding: 12px;
+        overflow: hidden;
+      }
+      .field {
+        border: 1.5px solid var(--ink);
+        border-radius: 8px;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        gap: 8px;
+      }
+      .btns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .btn {
+        border: 2px solid var(--ink);
+        border-radius: 10px;
+        min-height: 56px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+      }
+      .btn.fill {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .btn.h44 {
+        min-height: 44px;
+      }
+      .btn span {
+        font-weight: 400;
+        font-size: 11px;
+      }
+      .nav {
+        display: flex;
+        border-top: 1px solid var(--ink);
+        height: 56px;
+        flex: none;
+      }
+      .nav > div {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--mid);
+        gap: 2px;
+      }
+      .nav > div.on {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .nav i {
+        width: 18px;
+        height: 18px;
+        border: 1.5px solid currentColor;
+        border-radius: 4px;
+        display: block;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 52px;
+        border-bottom: 1px solid var(--line);
+        padding: 6px 0;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--paper);
+        border-top: 2px solid var(--ink);
+        border-radius: 16px 16px 0 0;
+        padding: 16px;
+      }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(27, 31, 38, 0.45);
+      }
+      .kv {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 0;
+        border-bottom: 1px dashed var(--line);
+      }
+      .toast {
+        border: 1.5px solid var(--ink);
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-top: 12px;
+        background: var(--fill);
+      }
+      .n {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--note);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 700;
+        flex: none;
+      }
+      .abs {
+        position: absolute;
+        z-index: 2;
+      }
+      ol.notes {
+        margin: 10px 0 0;
+        padding: 0;
+        list-style: none;
+        max-width: 360px;
+      }
+      ol.notes.wide {
+        max-width: 900px;
+        columns: 2;
+        column-gap: 32px;
+      }
+      ol.notes li {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 6px;
+        break-inside: avoid;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        white-space: nowrap;
+      }
+      th {
+        font-size: 11px;
+        color: var(--mid);
+        font-weight: 600;
+      }
+      .cell {
+        border-right: 1px solid var(--line);
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+        max-width: 1100px;
+      }
+      .states .card {
+        background: var(--paper);
+        margin: 0;
+      }
+      .banner {
+        border: 1.5px dashed var(--ink);
+        padding: 6px 10px;
+        margin-top: 8px;
+        font-size: 12px;
+      }
+      /* Añadidos de F6 y F7 */
+      .dep {
+        border: 1.5px dashed var(--note);
+        border-radius: 8px;
+        padding: 8px 12px;
+        max-width: 980px;
+        background: var(--paper);
+      }
+      .tid {
+        display: inline-block;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 10px;
+        color: var(--mid);
+        border: 1px dotted var(--mid);
+        border-radius: 4px;
+        padding: 0 4px;
+        font-weight: 400;
+      }
+      .tid.inv {
+        color: var(--paper);
+        border-color: var(--paper);
+      }
+      .btn.off {
+        border-style: dashed;
+        color: var(--mid);
+        border-color: var(--line);
+      }
+      .col {
+        width: 300px;
+        flex: none;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        padding: 12px;
+        min-height: 330px;
+      }
+      .colh {
+        font-weight: 700;
+        margin: -12px -12px 12px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+        background: var(--fill);
+      }
+      .panel {
+        width: 1280px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        overflow: visible;
+      }
+      .pop {
+        position: absolute;
+        right: 8px;
+        top: 38px;
+        width: 300px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 10px;
+        padding: 10px;
+        text-align: left;
+        white-space: normal;
+        z-index: 3;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Bocetos F6 y F7 · ticket por monto y posiciones · V1 (baja fidelidad)</h1>
+    <p class="lead">
+      Agente Frontend + Gráficas + UX · Tareas P4 (F6) y P5 (F7) del plan V0.1 · Aprobado por el
+      Gerente el 2026-12-05 (respuestas en la sección 6). Sin colores ni marca: solo estructura,
+      jerarquía y textos. Los valores son de ejemplo y coherentes entre sí (BTCUSD: ask 42.827,30,
+      bid 42.818,90). Los círculos naranjas remiten a las notas bajo cada pantalla. En gris
+      punteado, el nombre del
+      <code>data-testid</code> acordado con QA.
+    </p>
+    <div class="dep">
+      <b>Depende de (nada de esto se programa antes):</b> Backend tarea 7 (<code>amountUsd</code>,
+      D-09) para enviar la orden por monto · tarea 8 (<code>POST /positions/:id/close</code>) para
+      Cerrar · tarea 5 (WS de cuenta: <code>order.filled</code>, <code>position.update</code>,
+      <code>position.closed</code>, <code>account.update</code>) para el P&amp;L y el saldo en vivo
+      · <code>GET /positions</code> y <code>GET /orders</code> (contrato v2/2.1) para cargar al
+      entrar. Hoy en <code>main</code> solo existen <code>POST /orders</code> por cantidad y
+      <code>GET /account</code>.
+    </div>
+
+    <!-- ============================ F6 MÓVIL ============================ -->
+    <h2>1. F6 · Ticket por monto · móvil 360 px</h2>
+    <div class="row">
+      <!-- A: listo -->
+      <figure>
+        <figcaption>A · Listo para comprar</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span><span class="sp"></span
+            ><span class="num"
+              ><span class="muted small">Disponible</span><br /><span class="b"
+                >98.620,41 USD</span
+              ></span
+            ><span class="n">1</span>
+          </div>
+          <div class="bar h52">
+            <span class="b" style="font-size: 15px">BTCUSD ▾</span><span class="sp"></span
+            ><span class="b">42.823,10</span>
+          </div>
+          <div class="chart" style="height: 190px">
+            <svg data-candles viewBox="0 0 360 190" preserveAspectRatio="none"></svg>
+            <span class="attr">TradingView</span>
+          </div>
+          <div class="tabs">
+            <div class="on">Operar</div>
+            <div>Posiciones (2)</div>
+            <div>Historial</div>
+          </div>
+          <div class="body">
+            <div class="muted small" style="margin-bottom: 4px">¿Cuánto quieres invertir?</div>
+            <div class="field">
+              <span class="muted">USD</span><span class="big">1.000</span><span class="sp"></span
+              ><span class="tid">ticket-amount</span>
+            </div>
+            <div class="small" style="margin: 6px 0">
+              ≈ 0,02334 BTC · costo estimado <span class="b">999,59 USD</span>
+              <span class="n">2</span> <span class="tid">ticket-estimate</span>
+            </div>
+            <div style="display: flex; gap: 6px; margin: 8px 0 10px">
+              <span class="chip">100 USD</span><span class="chip on">1.000 USD</span
+              ><span class="chip">5.000 USD</span>
+            </div>
+            <div class="btns">
+              <div class="btn">▼ Vender<span>42.818,90</span></div>
+              <div class="btn fill">▲ Comprar<span>42.827,30</span></div>
+            </div>
+            <div class="muted small" style="margin-top: 8px">
+              Tienes 0,02334 BTC (≈ 999,40 USD) <span class="n">3</span>
+              <span class="tid">ticket-status = ready</span>
+            </div>
+          </div>
+          <div class="nav">
+            <div class="on"><i></i>Terminal</div>
+            <div><i></i>Mercados</div>
+            <div><i></i>Ranking</div>
+            <div><i></i>Cuenta</div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">1</span
+            ><span
+              >Con sesión, la barra muestra «Disponible» (<code>balance</code> de
+              <code>accountView</code>), no el saldo inicial.</span
+            >
+          </li>
+          <li>
+            <span class="n">2</span
+            ><span
+              >Estimación con el <code>ask</code>: cantidad redondeada hacia abajo a
+              <code>quantityPrecision</code> (D-09) y costo con el centavo hacia arriba (D-01). Solo
+              informa: el precio final lo pone el servidor.</span
+            >
+          </li>
+          <li>
+            <span class="n">3</span
+            ><span
+              >«Vender» vende ese monto de lo que ya tienes (solo largos, D-02). Sin posición en el
+              símbolo, se desactiva con el motivo (pantalla B).</span
+            >
+          </li>
+        </ol>
+      </figure>
+
+      <!-- B: bloqueos -->
+      <figure>
+        <figcaption>B · Bloqueos con el motivo escrito</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span><span class="sp"></span
+            ><span class="num"
+              ><span class="muted small">Disponible</span><br /><span class="b"
+                >98.620,41 USD</span
+              ></span
+            >
+          </div>
+          <div class="bar h52">
+            <span class="b" style="font-size: 15px">ETHUSD ▾</span><span class="sp"></span
+            ><span class="b">1.302,64</span>
+          </div>
+          <div class="body">
+            <div class="muted small" style="margin-bottom: 4px">¿Cuánto quieres invertir?</div>
+            <div class="field"><span class="muted">USD</span><span class="big">5</span></div>
+            <div class="small" style="margin: 6px 0">≈ 0,0038 ETH · costo estimado 4,95 USD</div>
+            <div class="btns" style="margin-top: 10px">
+              <div class="btn off">▼ Vender<span>1.302,51</span></div>
+              <div class="btn off">▲ Comprar<span>1.302,64</span></div>
+            </div>
+            <div class="banner">
+              ⓘ El monto mínimo por orden es 10,00 USD. <span class="n">1</span><br /><span
+                class="tid"
+                >ticket-status = below-minimum</span
+              >
+            </div>
+            <div class="banner">ⓘ No tienes ETHUSD para vender. <span class="n">2</span></div>
+            <div class="muted small" style="margin: 14px 0 6px">Otros motivos, mismo lugar:</div>
+            <div class="kv small">
+              <span class="tid">offline</span
+              ><span>No se puede operar mientras se recupera la conexión.</span>
+            </div>
+            <div class="kv small">
+              <span class="tid">stale</span><span>ETHUSD no recibe precios por ahora.</span>
+            </div>
+            <div class="kv small">
+              <span class="tid">unavailable</span
+              ><span>ETHUSD no está disponible para operar ahora.</span>
+            </div>
+            <div class="kv small">
+              <span class="tid">no-session</span
+              ><span>Ingresa con tu código para operar. <u>Ingresar</u></span>
+            </div>
+            <div class="kv small">
+              <span class="tid">insufficient</span><span>No te alcanza: disponible 420,00 USD.</span
+              ><span class="n">3</span>
+            </div>
+          </div>
+          <div class="nav">
+            <div class="on"><i></i>Terminal</div>
+            <div><i></i>Mercados</div>
+            <div><i></i>Ranking</div>
+            <div><i></i>Cuenta</div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">1</span
+            ><span
+              >Bloqueo por el costo estimado contra <code>MIN_ORDER_USD</code> (importado de
+              <code>@coin/shared</code>). Si el precio cambia y el servidor igual responde
+              <code>below_minimum</code>, se ve en el resultado.</span
+            >
+          </li>
+          <li>
+            <span class="n">2</span
+            ><span
+              >Solo se desactiva «Vender»; «Comprar» sigue igual. Vender todo se hace con «Cerrar»
+              en Posiciones (sin mínimo, D-31).</span
+            >
+          </li>
+          <li>
+            <span class="n">3</span
+            ><span
+              >Aprobado (P2): avisar antes de enviar si el costo supera lo disponible, solo como
+              aviso. El servidor decide con <code>insufficient_funds</code>.</span
+            >
+          </li>
+        </ol>
+      </figure>
+
+      <!-- C: confirmación -->
+      <figure>
+        <figcaption>C · Confirmación en hoja inferior</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span>
+          </div>
+          <div class="chart" style="height: 260px">
+            <svg data-candles viewBox="0 0 360 260" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="big" style="margin-bottom: 8px">Confirmar compra</div>
+            <div class="kv">
+              <span class="muted">Símbolo</span><span class="b">BTCUSD · Bitcoin</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Monto</span><span class="b">1.000,00 USD</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Recibes aprox.</span><span class="b">0,02334 BTC</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Precio de compra ahora</span><span class="b">42.827,30</span
+              ><span class="n">1</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Costo estimado</span><span class="b">999,59 USD</span>
+            </div>
+            <div class="muted small" style="margin: 8px 0 12px">
+              Orden a mercado: se ejecuta al precio del momento, que puede variar un poco. Dinero
+              ficticio de práctica. <span class="n">2</span>
+            </div>
+            <div class="btns">
+              <div class="btn h44">Cancelar<span class="tid">ticket-cancel</span></div>
+              <div class="btn fill h44">
+                ▲ Confirmar compra<span class="tid inv">ticket-confirm</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">1</span
+            ><span
+              >El precio y la estimación siguen vivos mientras la hoja está abierta. Si el símbolo
+              pasa a <code>stale</code> o se cae la conexión, «Confirmar» se desactiva con el
+              motivo.</span
+            >
+          </li>
+          <li>
+            <span class="n">2</span
+            ><span
+              >Toda orden pide confirmación. Escape, tocar fuera o «Cancelar» cierran sin enviar. El
+              foco entra a la hoja y vuelve al botón que la abrió.</span
+            >
+          </li>
+        </ol>
+      </figure>
+
+      <!-- D: envío y resultado -->
+      <figure>
+        <figcaption>D · Enviando y resultado</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span><span class="sp"></span
+            ><span class="num"
+              ><span class="muted small">Disponible</span><br /><span class="b"
+                >97.620,82 USD</span
+              ></span
+            >
+          </div>
+          <div class="body">
+            <div class="muted small" style="margin-bottom: 6px">Mientras se envía:</div>
+            <div class="btns">
+              <div class="btn off">▼ Vender</div>
+              <div class="btn fill">◌ Enviando…</div>
+            </div>
+            <div class="muted small" style="margin: 4px 0 12px">
+              <span class="tid">ticket-status = sending</span> <span class="n">1</span>
+            </div>
+
+            <div class="toast">
+              <span class="b">✓ Compra ejecutada</span>
+              <span class="tid">ticket-result = success</span><br />
+              <span class="small">0,02334 BTC a 42.828,10 · Ver posición</span>
+              <span class="n">2</span>
+            </div>
+            <div class="toast" style="border-style: dashed">
+              <span class="b">✕ Orden rechazada</span>
+              <span class="tid">error · insufficient_funds</span><br />
+              <span class="small">No tienes saldo suficiente para esta compra.</span>
+              <span class="n">3</span>
+            </div>
+            <div class="toast" style="border-style: dotted">
+              <span class="b">? No supimos si la orden llegó</span>
+              <span class="tid">error · network</span><br />
+              <span class="small"
+                >El servidor tardó demasiado. Revisa Historial o reintenta: no se duplica.</span
+              >
+              <div class="btn h44" style="margin-top: 8px; min-height: 36px">Reintentar</div>
+              <span class="n">4</span>
+            </div>
+          </div>
+          <div class="nav">
+            <div class="on"><i></i>Terminal</div>
+            <div><i></i>Mercados</div>
+            <div><i></i>Ranking</div>
+            <div><i></i>Cuenta</div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">1</span
+            ><span
+              >Los dos botones se bloquean: no hay doble envío ni reintento automático (cada intento
+              gasta cupo, B3).</span
+            >
+          </li>
+          <li>
+            <span class="n">2</span
+            ><span
+              >Cantidad y precio tal como los responde el servidor (<code>orderSchema</code>). El
+              saldo se actualiza con <code>account.update</code> o volviendo a pedir
+              <code>GET /account</code>. Se borra a los 6 s o al tocar otra cosa.</span
+            >
+          </li>
+          <li>
+            <span class="n">3</span
+            ><span
+              >Un texto llano por motivo de rechazo (ya están en <code>i18n</code>), con
+              <code>data-error-code</code> crudo (D-22). Queda hasta que el usuario cambie
+              algo.</span
+            >
+          </li>
+          <li>
+            <span class="n">4</span
+            ><span
+              >Tiempo agotado: «Reintentar» reutiliza el mismo <code>clientOrderId</code>; si la
+              orden ya existía, el servidor la devuelve (200) sin crear otra.</span
+            >
+          </li>
+        </ol>
+      </figure>
+    </div>
+
+    <!-- ============================ F6 ESCRITORIO ============================ -->
+    <h2>2. F6 · Ticket por monto · escritorio 1280 px (columna derecha, 300 px)</h2>
+    <p class="lead">
+      El resto de la terminal no cambia. En escritorio la confirmación ocupa la misma columna del
+      ticket, sin tapar la gráfica (aprobado, P1). Se muestran las cinco etapas una al lado de otra.
+    </p>
+    <div class="scroll">
+      <div class="row" style="flex-wrap: nowrap; gap: 16px">
+        <div class="col">
+          <div class="colh">Listo</div>
+          <div class="muted small">¿Cuánto quieres invertir?</div>
+          <div class="field" style="height: 40px">
+            <span class="muted">USD</span><span class="big">1.000</span>
+          </div>
+          <div class="small" style="margin: 6px 0">≈ 0,02334 BTC · costo est. 999,59 USD</div>
+          <div style="display: flex; gap: 4px; margin-bottom: 10px">
+            <span class="chip">100</span><span class="chip on">1.000</span
+            ><span class="chip">5.000</span>
+          </div>
+          <div class="btns">
+            <div class="btn">▼ Vender<span>42.818,90</span></div>
+            <div class="btn fill">▲ Comprar<span>42.827,30</span></div>
+          </div>
+          <div class="kv small" style="margin-top: 10px">
+            <span class="muted">Disponible</span><span>98.620,41 USD</span>
+          </div>
+          <div class="kv small">
+            <span class="muted">Tu posición</span><span>0,02334 · ▲ +12,68 USD</span>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="colh">Debajo del mínimo</div>
+          <div class="muted small">¿Cuánto quieres invertir?</div>
+          <div class="field" style="height: 40px">
+            <span class="muted">USD</span><span class="big">5</span>
+          </div>
+          <div class="small" style="margin: 6px 0">≈ 0,00011 BTC · costo est. 4,72 USD</div>
+          <div class="btns" style="margin-top: 34px">
+            <div class="btn off">▼ Vender</div>
+            <div class="btn off">▲ Comprar</div>
+          </div>
+          <div class="banner">ⓘ El monto mínimo por orden es 10,00 USD.</div>
+        </div>
+
+        <div class="col">
+          <div class="colh">Confirmación</div>
+          <div class="big" style="margin-bottom: 6px">Confirmar compra</div>
+          <div class="kv small">
+            <span class="muted">Símbolo</span><span class="b">BTCUSD</span>
+          </div>
+          <div class="kv small">
+            <span class="muted">Monto</span><span class="b">1.000,00 USD</span>
+          </div>
+          <div class="kv small">
+            <span class="muted">Recibes aprox.</span><span class="b">0,02334 BTC</span>
+          </div>
+          <div class="kv small">
+            <span class="muted">Precio ahora</span><span class="b">42.827,30</span>
+          </div>
+          <div class="kv small">
+            <span class="muted">Costo estimado</span><span class="b">999,59 USD</span>
+          </div>
+          <div class="muted small" style="margin: 6px 0 10px">
+            Orden a mercado: el precio puede variar un poco.
+          </div>
+          <div class="btns">
+            <div class="btn h44">Cancelar</div>
+            <div class="btn fill h44">▲ Confirmar</div>
+          </div>
+          <div class="muted small" style="margin-top: 6px">Enter confirma · Esc cancela</div>
+        </div>
+
+        <div class="col">
+          <div class="colh">Enviando</div>
+          <div class="muted small">¿Cuánto quieres invertir?</div>
+          <div class="field" style="height: 40px; opacity: 0.5">
+            <span class="muted">USD</span><span class="big">1.000</span>
+          </div>
+          <div class="btns" style="margin-top: 46px">
+            <div class="btn off">▼ Vender</div>
+            <div class="btn fill">◌ Enviando…</div>
+          </div>
+          <div class="muted small" style="margin-top: 6px">Campo y botones bloqueados.</div>
+        </div>
+
+        <div class="col">
+          <div class="colh">Resultado</div>
+          <div class="toast" style="margin-top: 0">
+            <span class="b">✓ Compra ejecutada</span><br /><span class="small"
+              >0,02334 BTC a 42.828,10 · Ver posición</span
+            >
+          </div>
+          <div class="toast" style="border-style: dashed">
+            <span class="b">✕ Orden rechazada</span><br /><span class="small"
+              >El precio de este símbolo no está al día. Espera a que vuelva a moverse.</span
+            >
+          </div>
+          <div class="muted small" style="margin-top: 8px">
+            Bajo los botones, en el mismo lugar que en móvil. El ticket vuelve a «Listo» con el
+            mismo monto.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================ F7 MÓVIL ============================ -->
+    <h2>3. F7 · Posiciones con P&amp;L vivo y Cerrar · móvil 360 px</h2>
+    <div class="row">
+      <!-- E: lista -->
+      <figure>
+        <figcaption>E · Pestaña «Posiciones»</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span><span class="sp"></span
+            ><span class="num"
+              ><span class="muted small">Patrimonio</span><br /><span class="b"
+                >100.004,48 USD</span
+              ></span
+            >
+          </div>
+          <div class="bar h52">
+            <span class="b" style="font-size: 15px">BTCUSD ▾</span><span class="sp"></span
+            ><span class="b">43.375,20</span>
+          </div>
+          <div class="chart" style="height: 130px">
+            <svg data-candles viewBox="0 0 360 130" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="tabs">
+            <div>Operar</div>
+            <div class="on">Posiciones (2)</div>
+            <div>Historial</div>
+          </div>
+          <div class="body">
+            <div class="card">
+              <div style="display: flex">
+                <span class="b">BTCUSD</span><span class="sp"></span
+                ><span class="b">▲ +12,68 USD</span>&nbsp;<span class="small">(+1,27 %)</span>
+              </div>
+              <div class="muted small" style="margin: 4px 0 2px">
+                0,02334 BTC · entrada 42.828,10 · ahora 43.371,40
+              </div>
+              <div class="muted small" style="margin-bottom: 8px">
+                Valor 1.012,29 USD <span class="n">1</span>
+              </div>
+              <div class="btn h44">Cerrar posición</div>
+              <div class="tid" style="margin-top: 4px">
+                position-row-BTCUSD · position-pnl-BTCUSD · position-close-BTCUSD
+              </div>
+            </div>
+            <div class="card">
+              <div style="display: flex">
+                <span class="b">AAPL</span><span class="sp"></span
+                ><span class="b">▼ −8,20 USD</span>&nbsp;<span class="small">(−0,59 %)</span>
+              </div>
+              <div class="muted small" style="margin: 4px 0 8px">
+                4 AAPL · entrada 346,93 · ahora 344,88 · valor 1.379,52 USD
+              </div>
+              <div class="btn h44">Cerrar posición</div>
+            </div>
+            <div class="kv small">
+              <span class="muted">Resultado abierto</span><span class="b">▲ +4,48 USD</span
+              ><span class="n">2</span>
+            </div>
+          </div>
+          <div class="nav">
+            <div class="on"><i></i>Terminal</div>
+            <div><i></i>Mercados</div>
+            <div><i></i>Ranking</div>
+            <div><i></i>Cuenta</div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">1</span
+            ><span
+              >«Ahora» es el <code>bid</code> (D-10). Entre eventos del servidor, el P&amp;L se
+              recalcula con el <code>bid</code> solo para mostrar; cada
+              <code>position.update</code> lo reemplaza.</span
+            >
+          </li>
+          <li>
+            <span class="n">2</span
+            ><span
+              >El total y el patrimonio salen de
+              <code>accountView</code> (<code>unrealizedPnl</code>, <code>equity</code>), no de
+              sumar en el cliente. Tocar una tarjeta lleva la gráfica a ese símbolo. Sin posiciones:
+              «Aún no tienes posiciones abiertas.» (<code>positions-empty</code>).</span
+            >
+          </li>
+        </ol>
+      </figure>
+
+      <!-- F: confirmar cierre -->
+      <figure>
+        <figcaption>F · Confirmar cierre</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span>
+          </div>
+          <div class="chart" style="height: 300px">
+            <svg data-candles viewBox="0 0 360 300" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="big" style="margin-bottom: 8px">¿Cerrar tu posición en BTCUSD?</div>
+            <div class="kv">
+              <span class="muted">Vendes</span><span class="b">0,02334 BTC (todo)</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Precio de venta ahora</span><span class="b">43.371,40</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Recibes aprox.</span><span class="b">1.012,29 USD</span>
+            </div>
+            <div class="kv">
+              <span class="muted">Resultado aprox.</span><span class="b">▲ +12,68 USD</span>
+            </div>
+            <div class="muted small" style="margin: 8px 0 12px">
+              Se vende todo a mercado; el precio puede variar un poco. Se permite aunque valga menos
+              de 10 USD. <span class="n">1</span>
+            </div>
+            <div class="btns">
+              <div class="btn h44">Cancelar<span class="tid">position-cancel</span></div>
+              <div class="btn fill h44">
+                Cerrar posición<span class="tid inv">position-confirm</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">1</span
+            ><span
+              >Excepción del mínimo (D-31): Cerrar nunca se bloquea por monto. Sí se bloquea sin
+              conexión, con el precio <code>stale</code> o sin sesión, con el motivo escrito.</span
+            >
+          </li>
+        </ol>
+      </figure>
+
+      <!-- G: resultado e historial -->
+      <figure>
+        <figcaption>G · Cerrada, y la pestaña «Historial»</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span><span class="sp"></span
+            ><span class="num"
+              ><span class="muted small">Patrimonio</span><br /><span class="b"
+                >100.004,46 USD</span
+              ></span
+            >
+          </div>
+          <div class="tabs">
+            <div>Operar</div>
+            <div>Posiciones (1)</div>
+            <div class="on">Historial</div>
+          </div>
+          <div class="body">
+            <div class="toast" style="margin: 0 0 10px">
+              <span class="b">✓ Posición cerrada</span><br /><span class="small"
+                >Vendiste 0,02334 BTC a 43.370,80 · resultado ▲ +12,66 USD</span
+              >
+              <span class="n">1</span>
+            </div>
+            <div class="item">
+              <span
+                ><span class="b">▼ Venta BTCUSD</span><br /><span class="muted small"
+                  >0,02334 a 43.370,80 · 14:52</span
+                ></span
+              ><span class="sp"></span><span class="small">Ejecutada</span>
+            </div>
+            <div class="item">
+              <span
+                ><span class="b">▲ Compra ETHUSD</span><br /><span class="muted small"
+                  >5,00 USD · 14:40</span
+                ></span
+              ><span class="sp"></span
+              ><span class="small" style="text-align: right"
+                >Rechazada<br /><span class="muted">Mínimo 10,00 USD</span></span
+              >
+            </div>
+            <div class="item">
+              <span
+                ><span class="b">▲ Compra BTCUSD</span><br /><span class="muted small"
+                  >0,02334 a 42.828,10 · 14:31</span
+                ></span
+              ><span class="sp"></span><span class="small">Ejecutada</span>
+            </div>
+            <div class="item">
+              <span
+                ><span class="b">▲ Compra AAPL</span><br /><span class="muted small"
+                  >4 a 346,93 · 10:15</span
+                ></span
+              ><span class="sp"></span><span class="small">Ejecutada</span>
+            </div>
+            <div class="muted small" style="padding-top: 8px">
+              Ver más <span class="n">2</span>
+              <span class="tid">history-row · data-order-id · data-state</span>
+            </div>
+          </div>
+          <div class="nav">
+            <div class="on"><i></i>Terminal</div>
+            <div><i></i>Mercados</div>
+            <div><i></i>Ranking</div>
+            <div><i></i>Cuenta</div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">1</span
+            ><span
+              >La tarjeta desaparece con <code>position.closed</code> y el resultado real lo da el
+              servidor. Un error (por ejemplo, 404 si ya estaba cerrada, D-27) se muestra en la
+              misma tarjeta.</span
+            >
+          </li>
+          <li>
+            <span class="n">2</span
+            ><span
+              >Historial: <code>GET /orders</code>, de la más nueva a la más antigua, 50 por página
+              con «Ver más» (<code>nextCursor</code>, D-26). Rechazadas con su motivo en texto
+              llano.</span
+            >
+          </li>
+        </ol>
+      </figure>
+    </div>
+
+    <!-- ============================ F7 ESCRITORIO ============================ -->
+    <h2>4. F7 · Posiciones e historial · escritorio 1280 px (panel inferior)</h2>
+    <p class="lead">
+      Panel inferior con pestañas «Posiciones», «Historial» y «Ranking» (D-29). Cerrar abre una
+      confirmación pequeña junto al botón, con los mismos datos que en móvil (aprobado, P3).
+    </p>
+    <div class="scroll">
+      <div class="panel">
+        <div class="tabs" style="max-width: 460px; border-bottom: none">
+          <div class="on">Posiciones (2)</div>
+          <div>Historial</div>
+          <div>Ranking</div>
+        </div>
+        <table>
+          <tr>
+            <th>Símbolo</th>
+            <th class="num">Cantidad</th>
+            <th class="num">Precio de entrada</th>
+            <th class="num">Precio actual (bid)</th>
+            <th class="num">Valor</th>
+            <th class="num">Resultado</th>
+            <th class="num">Abierta</th>
+            <th></th>
+          </tr>
+          <tr style="background: var(--fill)">
+            <td class="b">BTCUSD</td>
+            <td class="num">0,02334</td>
+            <td class="num">42.828,10</td>
+            <td class="num">43.371,40</td>
+            <td class="num">1.012,29 USD</td>
+            <td class="num b">▲ +12,68 USD (+1,27 %)</td>
+            <td class="num">14:31</td>
+            <td class="num" style="position: relative">
+              <span class="chip on">Cerrar</span>
+              <div class="pop">
+                <div class="b">¿Cerrar BTCUSD?</div>
+                <div class="small" style="margin: 4px 0 8px">
+                  Vendes 0,02334 BTC · recibes ≈ 1.012,29 USD · resultado ≈ ▲ +12,68 USD
+                </div>
+                <div style="display: flex; gap: 6px; justify-content: flex-end">
+                  <span class="chip">Cancelar</span><span class="chip on">Cerrar posición</span>
+                </div>
+                <div class="tid" style="margin-top: 6px">position-cancel · position-confirm</div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td class="b">AAPL</td>
+            <td class="num">4</td>
+            <td class="num">346,93</td>
+            <td class="num">344,88</td>
+            <td class="num">1.379,52 USD</td>
+            <td class="num b">▼ −8,20 USD (−0,59 %)</td>
+            <td class="num">10:15</td>
+            <td class="num"><span class="chip">Cerrar</span></td>
+          </tr>
+          <tr>
+            <td colspan="5" class="muted small">Resultado abierto (servidor)</td>
+            <td class="num b">▲ +4,48 USD</td>
+            <td colspan="2"></td>
+          </tr>
+        </table>
+        <div style="height: 70px"></div>
+      </div>
+      <div class="panel" style="margin-top: 16px">
+        <div class="tabs" style="max-width: 460px; border-bottom: none">
+          <div>Posiciones (1)</div>
+          <div class="on">Historial</div>
+          <div>Ranking</div>
+        </div>
+        <table>
+          <tr>
+            <th>Hora</th>
+            <th>Símbolo</th>
+            <th>Lado</th>
+            <th class="num">Monto pedido</th>
+            <th class="num">Cantidad</th>
+            <th class="num">Precio</th>
+            <th>Estado</th>
+          </tr>
+          <tr>
+            <td>14:52</td>
+            <td class="b">BTCUSD</td>
+            <td>▼ Venta (cierre)</td>
+            <td class="num">—</td>
+            <td class="num">0,02334</td>
+            <td class="num">43.370,80</td>
+            <td>Ejecutada</td>
+          </tr>
+          <tr>
+            <td>14:40</td>
+            <td class="b">ETHUSD</td>
+            <td>▲ Compra</td>
+            <td class="num">5,00 USD</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td>Rechazada · El monto mínimo por orden es 10,00 USD.</td>
+          </tr>
+          <tr>
+            <td>14:31</td>
+            <td class="b">BTCUSD</td>
+            <td>▲ Compra</td>
+            <td class="num">1.000,00 USD</td>
+            <td class="num">0,02334</td>
+            <td class="num">42.828,10</td>
+            <td>Ejecutada</td>
+          </tr>
+        </table>
+        <div class="muted small" style="padding: 8px 10px">
+          Ver más · 50 por página · <span class="tid">history-row</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================ ESTADOS ============================ -->
+    <h2>5. Estados y nombres para QA</h2>
+    <div class="states">
+      <div class="card">
+        <b><code>ticket-status</code></b>
+        <p>
+          <code>ready</code>, <code>below-minimum</code>, <code>sending</code> (D-29),
+          <code>offline</code>, <code>stale</code>, <code>no-session</code> y, de P6,
+          <code>unavailable</code>. Se quita <code>engine-off</code> cuando la orden por monto esté
+          en <code>main</code>. Un solo aviso a QA con todos.
+        </p>
+      </div>
+      <div class="card">
+        <b><code>ticket-result</code></b>
+        <p>
+          <code>data-state</code> <code>success</code> o <code>error</code>; con error,
+          <code>data-error-code</code> crudo del contrato, <code>http</code>,
+          <code>invalid_response</code> o <code>network</code> (D-22).
+        </p>
+      </div>
+      <div class="card">
+        <b>Posiciones</b>
+        <p>
+          <code>position-row-&lt;SÍMBOLO&gt;</code>, <code>position-pnl-&lt;SÍMBOLO&gt;</code> con
+          <code>data-value</code>, <code>position-close-&lt;SÍMBOLO&gt;</code> y
+          <code>positions-empty</code>. La confirmación del cierre usa nombres nuevos:
+          <code>position-confirm</code> y <code>position-cancel</code> (P4). Van en el mismo aviso a
+          QA que <code>ticket-status</code>.
+        </p>
+      </div>
+      <div class="card">
+        <b>Texto del pie del ticket</b>
+        <p>
+          Hoy dice «Precios simulados de práctica», que no es cierto con <code>FEED=live</code>.
+          Aprobado (P5), con la redacción del reglamento (D-08,
+          <code>docs/qa/reglamento-anti-trampa.md</code>): «Dinero ficticio de práctica. Precios de
+          Binance que pueden diferir de los de la bolsa; vale el precio de la plataforma.» No dice
+          «perpetuos» porque las criptomonedas y EURUSD salen de spot.
+        </p>
+      </div>
+    </div>
+
+    <h2>6. Respuestas del Gerente (2026-12-05)</h2>
+    <ol class="notes" style="max-width: 900px">
+      <li>
+        <span class="n">1</span
+        ><span>Confirmación de escritorio en la columna del ticket, sin tapar la gráfica.</span>
+      </li>
+      <li>
+        <span class="n">2</span
+        ><span
+          >Aviso si el costo supera lo disponible, solo como aviso; decide el servidor con
+          <code>insufficient_funds</code>.</span
+        >
+      </li>
+      <li>
+        <span class="n">3</span
+        ><span>Cierre en escritorio con confirmación pequeña junto a «Cerrar».</span>
+      </li>
+      <li>
+        <span class="n">4</span
+        ><span
+          >Nombres nuevos <code>position-confirm</code> y <code>position-cancel</code>, en el aviso
+          a QA junto con <code>ticket-status</code>.</span
+        >
+      </li>
+      <li>
+        <span class="n">5</span
+        ><span>Pie del ticket nuevo dentro de F6, con la redacción del reglamento (D-08).</span>
+      </li>
+      <li>
+        <span class="n">6</span
+        ><span
+          >«Vender» desactivado con su motivo si no hay posición; vender todo va por «Cerrar»
+          (D-31).</span
+        >
+      </li>
+    </ol>
+    <p class="lead">
+      Cada pantalla se programa cuando su endpoint esté en <code>main</code>; el Gerente avisa con
+      el número de PR.
+    </p>
+
+    <script>
+      // Velas de relleno, deterministas, solo para dar forma al boceto.
+      for (const svg of document.querySelectorAll('svg[data-candles]')) {
+        const [, , w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+        const n = Math.round(w / 12);
+        let seed = 7;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        let y = h * 0.62;
+        let out = '';
+        for (let k = 1; k < 4; k++) {
+          out += `<line x1="0" x2="${w}" y1="${(h * k) / 4}" y2="${(h * k) / 4}" stroke="#d5d9e0"/>`;
+        }
+        for (let i = 0; i < n; i++) {
+          const d = (rnd() - 0.44) * h * 0.09;
+          const top = Math.max(12, Math.min(h - 34, y - d));
+          const up = top < y;
+          const a = Math.min(y, top);
+          const b = Math.max(y, top);
+          const x = i * 12 + 6;
+          out += `<line x1="${x}" x2="${x}" y1="${a - rnd() * 8}" y2="${b + rnd() * 8}" stroke="#1b1f26"/>`;
+          out += `<rect x="${x - 3.5}" y="${a}" width="7" height="${Math.max(2, b - a)}" fill="${up ? '#fff' : '#1b1f26'}" stroke="#1b1f26"/>`;
+          y = top;
+        }
+        svg.innerHTML = out;
+      }
+    </script>
+  </body>
+</html>

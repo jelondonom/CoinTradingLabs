@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-05 · `main` revisado en `0234ad5` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-05 · `main` revisado en `e9f70df` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -156,7 +156,16 @@ Plan original:
   - Bloqueo en el cliente con el costo estimado contra `MIN_ORDER_USD` (Q9): cantidad redondeada
     hacia abajo a `quantityPrecision`, por el `ask`, con el centavo hacia arriba. Nunca se bloquea la
     venta que cierra toda la posición.
-- **Depende de:** Backend, tarea 7 (`amountUsd`, D-09). Hoy la API no lo acepta.
+- **Diseño aprobado (2026-12-05):** `docs/web/bocetos/ticket-posiciones-v1.html`.
+  - Confirmación en hoja inferior en móvil y en la misma columna del ticket en escritorio.
+  - Aviso (no bloqueo) si el costo estimado supera lo disponible; decide `insufficient_funds`.
+  - "Vender" desactivado con su motivo sin posición en el símbolo; vender todo va por "Cerrar".
+  - Pie nuevo con la redacción del reglamento (D-08): "Dinero ficticio de práctica. Precios de
+    Binance que pueden diferir de los de la bolsa; vale el precio de la plataforma."
+  - Un solo aviso a QA: `ticket-status` (`ready`, `below-minimum`, `sending`, `unavailable`, sin
+    `engine-off`) y `position-confirm`/`position-cancel` de P5.
+- **Depende de:** Backend, tarea 7 (`amountUsd`, D-09). Hoy la API no lo acepta. Se programa
+  cuando esté en `main`; el Gerente avisa con el número de PR.
 - **Entregable:** casilla del ticket. Los valores nuevos de `ticket-status` (`below-minimum`,
   `sending`, `ready`…) se proponen al Gerente.
 - **Estimado:** 1 sesión.
@@ -168,8 +177,12 @@ Plan original:
     entre ejecuciones (ADR-0004), solo para mostrar.
   - Botón `position-close-<SÍMBOLO>` con confirmación; el mínimo nunca lo bloquea.
   - Historial `history-row`, con `data-order-id` igual a `Order.id`.
+- **Diseño aprobado (2026-12-05):** mismo boceto. Tarjetas en móvil y tabla en el panel inferior
+  de escritorio; cierre con confirmación (hoja en móvil, pequeña junto a "Cerrar" en escritorio),
+  con `position-confirm` y `position-cancel`; historial con "Ver más" (`nextCursor`).
 - **Depende de:**
   - Backend, tarea 8: `POST /positions/:id/close` (`closePositionRequestSchema` y `orderSchema`).
+  - `GET /positions` y `GET /orders` para cargar al entrar.
   - Backend, tarea 5: `position.update` y `position.closed`.
 - **Entregable:** casilla de posiciones.
 - **Estimado:** 1 sesión.
@@ -277,5 +290,6 @@ el G8.
 | G8       | Gerente    | P2 ahora; P3 cuando la tarea 5 esté en `main` (el Gerente avisa con el número de PR)                                          | P2, P3     |
 | G9       | Gerente    | Estado de P6 ahora; "no disponible" probado con mensajes y casilla sin marcar hasta M3; ignorar avisos de P3 sin número de PR | P3, P6     |
 | 12-04    | Gerente    | P2 aprobado: solo dividir; `React.lazy` para la gráfica solo si P7 mide más de 3 s en 4G                                      | P2, P7     |
+| 12-05b   | Gerente    | Bocetos F6 y F7 aprobados (P1–P6); cada pantalla se programa con su endpoint en `main`                                        | P4, P5     |
 | 12-05    | Gerente    | Velas de P6: historial otra vez al reconectar, tras 0 a 3 s al azar; casilla solo con historial visible                       | P6         |
 | 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)        | P1         |
