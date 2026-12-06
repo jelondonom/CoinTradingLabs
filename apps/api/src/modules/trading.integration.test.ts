@@ -4,7 +4,9 @@ import {
   accountSchema,
   apiErrorSchema,
   orderSchema,
+  ordersResponseSchema,
   positionSchema,
+  positionsResponseSchema,
   SESSION_COOKIE_NAME,
   staleAfterMs,
 } from '@coin/shared';
@@ -751,6 +753,189 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
     const fits = await raw('1e19');
     expect(fits.statusCode).toBe(201);
     expect(fits.json()).toMatchObject({ status: 'rejected', rejectReason: 'insufficient_funds' });
+  });
+
+  describe('listas: GET /orders y GET /positions (contrato 2.1)', () => {
+    type Seeded = { id: string; createdAt: Date };
+
+    /**
+     * Órdenes rechazadas escritas directo en la base, con fechas elegidas: así se arman páginas
+     * grandes y empates de `createdAt` sin pasar por el límite de órdenes por minuto. De a tres
+     * comparten el mismo milisegundo, para que el empate lo resuelva el `id`.
+     */
+    async function seedOrders(accountId: string, count: number, base: number): Promise<Seeded[]> {
+      const rows = Array.from({ length: count }, (_, index) => ({
+        id: randomUUID(),
+        accountId,
+        clientOrderId: randomUUID(),
+        symbol: 'BTCUSD',
+        side: 'buy' as const,
+        quantity: '0.001',
+        status: 'rejected' as const,
+        rejectReason: 'no_price' as const,
+        createdAt: new Date(base + Math.floor(index / 3) * 1000),
+      }));
+      await db.order.createMany({ data: rows });
+      return rows.map(({ id, createdAt }) => ({ id, createdAt }));
+    }
+
+    /** Orden esperada: `createdAt DESC, id DESC` (el UUID en minúsculas ordena igual que Postgres). */
+    function newestFirst(rows: Seeded[]): string[] {
+      return [...rows]
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .map((row) => row.id);
+    }
+
+    async function listOrders(headers: Session, query = '') {
+      const response = await app.inject({ method: 'GET', url: `/orders${query}`, headers });
+      expect(response.statusCode).toBe(200);
+      return ordersResponseSchema.parse(response.json());
+    }
+
+    async function listPositions(headers: Session) {
+      const response = await app.inject({ method: 'GET', url: '/positions', headers });
+      expect(response.statusCode).toBe(200);
+      return positionsResponseSchema.parse(response.json());
+    }
+
+    it('exigen sesión', async () => {
+      for (const url of ['/orders', '/positions']) {
+        expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
+        const forged = { cookie: `${SESSION_COOKIE_NAME}=abc.def` };
+        expect((await app.inject({ method: 'GET', url, headers: forged })).statusCode).toBe(401);
+      }
+    });
+
+    it('GET /orders: 120 órdenes en páginas de 50, 50 y 20, sin huecos ni repetidas', async () => {
+      const trader = await newTrader();
+      const seeded = await seedOrders(trader.accountId, 120, START - DAY_MS);
+
+      const first = await listOrders(trader.headers);
+      expect(first.orders).toHaveLength(50);
+      expect(first.nextCursor).not.toBeNull();
+      const second = await listOrders(trader.headers, `?cursor=${first.nextCursor}`);
+      expect(second.orders).toHaveLength(50);
+      const third = await listOrders(trader.headers, `?limit=50&cursor=${second.nextCursor}`);
+      expect(third.orders).toHaveLength(20);
+      expect(third.nextCursor).toBeNull();
+
+      const ids = [...first.orders, ...second.orders, ...third.orders].map((item) => item.id);
+      expect(ids).toEqual(newestFirst(seeded));
+      expect(first.orders.every((item) => item.accountId === trader.accountId)).toBe(true);
+    });
+
+    it('GET /orders: una orden nueva no corre las páginas y una página exacta cierra con null', async () => {
+      const trader = await newTrader();
+      const seeded = await seedOrders(trader.accountId, 4, START - DAY_MS);
+      const expected = newestFirst(seeded);
+
+      const first = await listOrders(trader.headers, '?limit=2');
+      expect(first.orders.map((item) => item.id)).toEqual(expected.slice(0, 2));
+      // Llega una orden más nueva entre una página y la siguiente.
+      setBtc('60000.00', '60010.00');
+      const placed = await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        quantity: 0.001,
+      });
+      expect(placed.statusCode).toBe(201);
+
+      const second = await listOrders(trader.headers, `?limit=2&cursor=${first.nextCursor}`);
+      expect(second.orders.map((item) => item.id)).toEqual(expected.slice(2, 4));
+      // Quedan justo 2: la página llena no sabe si hay más hasta pedir una de más.
+      expect(second.nextCursor).toBeNull();
+
+      const fresh = await listOrders(trader.headers, '?limit=1');
+      expect(fresh.orders[0]?.id).toBe(placed.json().id);
+    });
+
+    it('GET /orders: cada cuenta ve solo las suyas, aunque use el cursor de otra', async () => {
+      const owner = await newTrader();
+      const other = await newTrader();
+      await seedOrders(owner.accountId, 3, START - DAY_MS);
+
+      expect(await listOrders(other.headers)).toEqual({ orders: [], nextCursor: null });
+      const page = await listOrders(owner.headers, '?limit=1');
+      expect(await listOrders(other.headers, `?cursor=${page.nextCursor}`)).toEqual({
+        orders: [],
+        nextCursor: null,
+      });
+    });
+
+    it('GET /orders: limit vacío vale 50; cursor o limit fuera de contrato dan 400 (L2)', async () => {
+      const trader = await newTrader();
+      await seedOrders(trader.accountId, 2, START - DAY_MS);
+      expect((await listOrders(trader.headers, '?limit=&cursor=')).orders).toHaveLength(2);
+
+      const notUuid = Buffer.from('1765000000123:abc').toString('base64url');
+      const bad = [
+        '?limit=0',
+        '?limit=101',
+        '?limit=1.5',
+        '?limit=abc',
+        '?cursor=***',
+        `?cursor=${notUuid}`,
+        `?cursor=${'a'.repeat(257)}`,
+      ];
+      for (const query of bad) {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/orders${query}`,
+          headers: trader.headers,
+        });
+        expect(response.statusCode, query).toBe(400);
+        expect(apiErrorSchema.parse(response.json()).error.code, query).toBe('validation_error');
+      }
+    });
+
+    it('GET /positions: las mismas posiciones de GET /account, al centavo (L1)', async () => {
+      const trader = await newTrader();
+      expect(await listPositions(trader.headers)).toEqual({ positions: [] });
+
+      setBtc('60005.55', '60010.37');
+      await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        quantity: 0.123,
+      });
+      ticks.set('ETHUSD', { bid: '3000.00', ask: '3001.00', ts: now });
+      await order(trader.headers, { symbol: 'ETHUSD', side: 'buy', type: 'market', quantity: 1 });
+      setBtc('61234.56', '61240.00');
+      const bought = await listPositions(trader.headers);
+      expect(bought.positions).toHaveLength(2);
+      expect(bought.positions).toEqual((await accountView(trader.headers)).positions);
+
+      await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'sell',
+        type: 'market',
+        quantity: 0.05,
+      });
+      const partial = await listPositions(trader.headers);
+      expect(partial.positions.find((item) => item.symbol === 'BTCUSD')).toMatchObject({
+        quantity: 0.073,
+        marketPrice: 61234.56,
+        unrealizedPnl: 89.36,
+        realizedPnl: 61.2,
+      });
+      expect(partial.positions).toEqual((await accountView(trader.headers)).positions);
+
+      await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'sell',
+        type: 'market',
+        quantity: 0.073,
+      });
+      const closed = await listPositions(trader.headers);
+      expect(closed.positions.map((item) => item.symbol)).toEqual(['ETHUSD']);
+      expect(closed.positions).toEqual((await accountView(trader.headers)).positions);
+
+      // Otra cuenta no ve estas posiciones.
+      const other = await newTrader();
+      expect(await listPositions(other.headers)).toEqual({ positions: [] });
+    });
   });
 
   describe('límites de peticiones (D-13)', () => {
