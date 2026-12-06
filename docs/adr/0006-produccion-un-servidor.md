@@ -34,8 +34,8 @@ un paso.
 - `POSTGRES_PASSWORD` solo lleva letras y números: va dentro de `DATABASE_URL` sin codificar.
 - La compose fija lo que no debe cambiar entre entornos: `NODE_ENV=production` (decide el `Secure`
   de `coin_session` y `coin_device`), las URL internas y `API_TRUST_PROXY`.
-- `API_ALLOWED_ORIGINS=https://<COIN_DOMAIN>` va desde ya. Es obligatoria en producción cuando
-  entre la tarea 5 del Backend; antes, la API la ignora.
+- `API_ALLOWED_ORIGINS=https://<COIN_DOMAIN>`: obligatoria en producción desde la tarea 5 del
+  Backend (#62); sin ella la API no arranca.
 
 **Caddy** (`infra/Caddyfile`) replica la tabla de ADR-0004 y sirve la web con `index.html` (sin
 caché) en toda ruta que no sea `/api/*`, `/market/*`, `/ws/*` ni `/assets/*`. `/assets/*` tiene

@@ -42,7 +42,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] Scripts de despliegue, rollback, respaldo y restauración, listos para un VPS con Docker — `infra/scripts/` (ADR-0006); prueba local del 2026-12-05 con la compose de producción: respaldo → volumen borrado → restauración con 3 cuentas y 5 asientos que cuadran; un saldo alterado hace fallar la reconciliación y deja la API apagada; rollback en 10 s; salud rota → vuelta automática en 9 s; el candado frena un respaldo y un deploy durante una restauración; migración con `DROP COLUMN` y salud rota → se detiene sin revertir y muestra cómo volver. En un VPS real, en staging (P9).
 - [x] Opciones de hosting entregadas al Gerente (D-06) — `docs/hosting-opciones.md`: Oracle Bogotá, Vultr Ciudad de México y Hetzner, con precios oficiales del 2026-12-03 y recomendación.
 - [ ] Staging desplegado (después de D-06).
-- [ ] `docs/runbook.md` en borrador.
+- [x] `docs/runbook.md` en borrador — despliegue, rollback, respaldos (cron cada hora y cada 15 minutos en el congreso), restauración, incidentes (API, feed, base, servidor), alerta del 50 % y plan B, borrados de G6 y congelamiento; con `infra/scripts/compose.sh`. Prueba local del 2026-12-05: plan B en 8 s desde la alerta hasta que entra un dispositivo nuevo, y casos de API, feed y base reproducidos. El simulacro de QA, en staging (P9).
 
 ## Agente Datos de Mercado y Tiempo Real
 

@@ -9,8 +9,8 @@
 # respalda: guarda precios y límites, que se regeneran solos.
 #
 # Cron del servidor (lo instala el Gerente; ver docs/runbook.md):
-#   0 * * * *    /srv/coin/bin/db-backup.sh hourly >> /srv/coin/backups/cron.log 2>&1
-#   */15 * * * * /srv/coin/bin/db-backup.sh hourly >> /srv/coin/backups/cron.log 2>&1  (congreso)
+#   0 * * * *    /srv/coin/bin/db-backup.sh hourly 2>&1 | logger -t coin-backup
+#   */15 * * * * /srv/coin/bin/db-backup.sh hourly 2>&1 | logger -t coin-backup   (congreso)
 
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
