@@ -51,7 +51,7 @@ Una sola vez por servidor (staging y producción, un subdominio cada uno, D-32).
 4. `/srv/coin/env/coin.env`, con `chmod 600`. Mínimo:
 
    ```sh
-   COIN_DOMAIN=<subdominio>
+   COIN_DOMAIN=<nombre completo del host, por ejemplo trading.ejemplo.com>
    POSTGRES_USER=coin
    POSTGRES_DB=coin
    POSTGRES_PASSWORD=<openssl rand -hex 32>
@@ -60,6 +60,8 @@ Una sola vez por servidor (staging y producción, un subdominio cada uno, D-32).
    LOG_LEVEL=info
    ```
 
+   - `COIN_DOMAIN`: el nombre completo del host, sin `https://` ni barra. De él salen el certificado
+     y `API_ALLOWED_ORIGINS`.
    - `POSTGRES_PASSWORD`: 24 caracteres o más, solo letras y números (va dentro de `DATABASE_URL`).
    - `API_ALLOWED_ORIGINS` no va aquí: la compose la arma como `https://$COIN_DOMAIN`, y lo que
      fija la compose gana sobre `coin.env`. Es obligatoria en producción: sin ella la API no
@@ -95,7 +97,9 @@ migraciones → arranque → salud por Caddy. Al final escribe `desplegado <comm
   Lo que se operó entre el respaldo y la restauración se pierde: son pocos minutos.
 
 - **Si las migraciones fallan**, los contenedores siguen en la versión anterior. Revisar el error y
-  avisar al Backend por el Gerente. Si la base quedó mal, `db-restore.sh` con el `pre-deploy`.
+  avisar al Backend por el Gerente. **Siempre** restaurar después el `pre-deploy` con
+  `db-restore.sh`, aunque la base parezca bien: Prisma deja la migración marcada como fallida y
+  todo deploy siguiente se detiene (error P3009) hasta que se restaura o el Backend la resuelve.
 - `otro script de operación está corriendo`: hay un deploy, un rollback o una restauración en
   curso. Esperar a que termine.
 
@@ -129,15 +133,16 @@ Cron del servidor (`crontab -e`). Lo instala el Gerente; **una sola de las dos l
 
 ```cron
 # Operación normal: cada hora.
-0 * * * * /srv/coin/bin/db-backup.sh hourly >> /srv/coin/backups/cron.log 2>&1
+0 * * * * /srv/coin/bin/db-backup.sh hourly 2>&1 | logger -t coin-backup
 # Los 2 días del congreso: cada 15 minutos (cambiar la línea de arriba por esta).
-*/15 * * * * /srv/coin/bin/db-backup.sh hourly >> /srv/coin/backups/cron.log 2>&1
+*/15 * * * * /srv/coin/bin/db-backup.sh hourly 2>&1 | logger -t coin-backup
 ```
 
 Con 72 respaldos cada 15 minutos quedan 18 horas en el servidor; la copia diaria cubre el resto.
-Si el cron coincide con un deploy o una restauración, se salta ese turno y lo dice en `cron.log`.
+Si el cron coincide con un deploy o una restauración, se salta ese turno y lo dice en el log.
+La salida va al log del sistema (`logger`), que se rota solo: `journalctl -t coin-backup --since today`.
 
-**Listo:** `ls -lh /srv/coin/backups/` muestra un archivo nuevo en cada turno y `cron.log` no tiene
+**Listo:** `ls -lh /srv/coin/backups/` muestra un archivo nuevo en cada turno y `journalctl -t coin-backup` no tiene
 `ERROR`.
 
 ### 4.1 Restaurar un respaldo
@@ -203,9 +208,13 @@ y **reconcilia**: en cada cuenta, el saldo debe ser la suma del libro contable y
 - **Qué hacer:**
   1. Servidor nuevo en la misma región y preparado como en la sección 2, con el `coin.env` de la
      copia del Gerente.
-  2. Desplegar el mismo commit que estaba: `deploy.sh <commit>` (lo dice `history.log` o el último
-     PR fusionado).
+  2. Desplegar el mismo commit que estaba, con la ruta del clon (en un servidor nuevo todavía no
+     existe `/srv/coin/bin/`): `/srv/coin/repo/infra/scripts/deploy.sh <commit>` (el commit lo
+     dice el último PR fusionado).
   3. Traer a `/srv/coin/backups/` el respaldo más reciente del Object Storage y restaurarlo (4.1).
+     **Hasta P9 no hay copia fuera del servidor:** si el servidor se pierde antes de eso, se pierden
+     los datos. Mientras tanto, el Gerente decide si baja a mano el respaldo más reciente, por
+     ejemplo una vez al día: `scp <usuario>@<servidor>:/srv/coin/backups/<archivo>.dump .`
   4. Cambiar el registro DNS a la IP nueva (con TTL de 300 s, unos 5 minutos). Caddy pide el
      certificado solo cuando el DNS ya apunta al servidor.
 - **Listo:** la salud en `ok` por el dominio y `reconciliación ok`.
@@ -228,6 +237,9 @@ apertura del evento se deja abierta una terminal con:
 /srv/coin/bin/compose.sh logs -f --since 15m api | grep --line-buffered '50 % de su techo'
 ```
 
+Después de recrear la API (plan B), de un deploy o de un rollback, cerrar ese comando y abrirlo
+otra vez: sigue al contenedor que existía cuando empezó.
+
 Cada línea que aparezca es una alerta: avisar al Gerente y decidir el plan B. La meta de QA es de
 5 minutos o menos desde la alerta hasta que los dispositivos nuevos vuelven a entrar.
 
@@ -248,7 +260,9 @@ Cada línea que aparezca es una alerta: avisar al Gerente y decidir el plan B. L
    /srv/coin/bin/compose.sh up -d --no-deps --wait api
    ```
 
-   La API se va unos segundos: las conexiones de la cuenta se reconectan solas.
+   La API se va unos segundos y se cortan las conexiones de la cuenta. Hasta que la web reconecte
+   sola el WebSocket de la cuenta (Frontend), avisar a los participantes que recarguen la página si
+   su panel no se actualiza.
 
 3. Comprobar el valor y la salud:
 
