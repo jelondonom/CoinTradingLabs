@@ -64,22 +64,34 @@ take_lock() {
   export COIN_LOCK_HELD=1
   at_exit "rm -f $(printf '%q' "$LOCK_DIR/pid"); rmdir $(printf '%q' "$LOCK_DIR")"
 }
+# `true` si otro proceso vivo tiene el candado (un deploy, un rollback o una restauración).
+lock_busy() {
+  local pid
+  [ -d "$LOCK_DIR" ] || return 1
+  pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+  [ -z "$pid" ] || kill -0 "$pid" 2>/dev/null
+}
 lock_or_die() {
   take_lock || die "otro script de operación está corriendo (candado $LOCK_DIR, pid $(cat "$LOCK_DIR/pid" 2>/dev/null || echo ?))"
 }
 
 is_git_bash() { case "$(uname -s)" in MINGW* | MSYS*) return 0 ;; *) return 1 ;; esac }
 
-# Valor de una variable del archivo de secretos, sin ejecutarlo (`source` correría su contenido).
-env_value() {
+# Valor de una variable de un archivo KEY=valor, sin ejecutarlo (`source` correría su contenido):
+# file_value <archivo> <variable>. Vacío si el archivo o la variable no existen.
+file_value() {
   local value
-  value="$(sed -n "s/^$1=//p" "$COIN_ENV_FILE" | tail -n 1 | tr -d '\r')"
+  [ -f "$1" ] || return 0
+  value="$(sed -n "s/^$2=//p" "$1" | tail -n 1 | tr -d '\r')"
   value="${value#\"}"
   value="${value%\"}"
   value="${value#\'}"
   value="${value%\'}"
   printf '%s' "$value"
 }
+
+# Valor de una variable del archivo de secretos.
+env_value() { file_value "$COIN_ENV_FILE" "$1"; }
 
 # Revisa el archivo de secretos antes de desplegar.
 check_env_file() {
