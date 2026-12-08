@@ -1,11 +1,21 @@
 import { staleAfterMs, type PlaceOrderRequest } from '@coin/shared';
 import { isUniqueViolation, type Tx } from '../../db/prisma.js';
-import { dec, executeMarketOrder, type EngineTick } from '../../engine/index.js';
-import { notFound, validationError } from '../../errors/app-error.js';
+import {
+  ZERO,
+  dec,
+  executeAmountOrder,
+  executeMarketOrder,
+  type Decimal,
+  type EngineTick,
+  type MarketOrderInput,
+  type MarketOrderResult,
+} from '../../engine/index.js';
+import { notFound } from '../../errors/app-error.js';
 import type { Order as OrderRow } from '../../generated/prisma/client.js';
 import { getAccountView } from '../accounts/get-account.js';
 import type { TradingDeps } from '../deps.js';
 import { toOrderDto } from '../dto.js';
+import { fitsQuantityColumn } from './quantity-column.js';
 
 export type PlaceOrderResult = {
   order: OrderRow;
@@ -24,8 +34,8 @@ function text(value: { toFixed(): string }): string {
 }
 
 /**
- * Ejecuta una orden market para la cuenta. El cliente solo aporta símbolo, lado, cantidad y
- * `clientOrderId`: el precio sale del último tick del servidor.
+ * Ejecuta una orden market para la cuenta. El cliente solo aporta símbolo, lado, cantidad o monto
+ * en USD (D-09) y `clientOrderId`: el precio sale del último tick del servidor.
  *
  * Orden, fill, posición, asiento contable, saldo y auditoría se escriben en una sola
  * transacción: o queda todo, o no queda nada.
@@ -118,6 +128,28 @@ async function publishOrderEvents(
   }
 }
 
+/**
+ * Corre el motor con la cantidad pedida o, si la orden es por monto, con la que calcula el motor
+ * (D-09). Una cantidad calculada que no cabe en `orders.quantity` (monto enorme sobre un precio
+ * muy bajo) se rechaza con `invalid_quantity` y se guarda con cantidad 0: se puede guardar porque
+ * la orden lleva su `amountUsd`, y el monto ya se validó contra su columna en la ruta.
+ */
+function sizeAndExecute(
+  input: Omit<MarketOrderInput, 'quantity'>,
+  request: PlaceOrderRequest,
+): { quantity: Decimal; result: MarketOrderResult } {
+  if (request.amountUsd === undefined) {
+    if (request.quantity === undefined) throw new Error('El contrato exige quantity o amountUsd.');
+    const quantity = dec(request.quantity);
+    return { quantity, result: executeMarketOrder({ ...input, quantity }) };
+  }
+  const sized = executeAmountOrder({ ...input, amountUsd: request.amountUsd });
+  if (!fitsQuantityColumn(sized.quantity)) {
+    return { quantity: ZERO, result: { status: 'rejected', reason: 'invalid_quantity' } };
+  }
+  return sized;
+}
+
 async function executeInTransaction(
   tx: Tx,
   input: { accountId: string; request: PlaceOrderRequest; tick: EngineTick | null; now: number },
@@ -140,12 +172,7 @@ async function executeInTransaction(
     where: { accountId, symbol: request.symbol, closedAt: null },
   });
 
-  // TEMPORAL (contrato v2, PR del Arquitecto): la orden por monto (D-09) la implementa el Backend.
-  if (request.quantity === undefined) {
-    throw validationError('La orden por monto todavía no está disponible.');
-  }
-  const quantity = dec(request.quantity);
-  const result = executeMarketOrder({
+  const engineInput: Omit<MarketOrderInput, 'quantity'> = {
     now,
     window: {
       startsAt: account.competition.startsAt.getTime(),
@@ -167,8 +194,9 @@ async function executeInTransaction(
       realizedPnl: position.realizedPnl.toString(),
     },
     side: request.side,
-    quantity,
-  });
+  };
+  const { quantity, result } = sizeAndExecute(engineInput, request);
+  const amountUsd = request.amountUsd === undefined ? null : text(dec(request.amountUsd));
 
   const orderBase = {
     accountId,
@@ -177,6 +205,7 @@ async function executeInTransaction(
     side: request.side,
     type: request.type,
     quantity: text(quantity),
+    amountUsd,
     createdAt: at,
   };
   const tickAudit = tick && { bid: text(dec(tick.bid)), ask: text(dec(tick.ask)), ts: tick.ts };

@@ -20,6 +20,7 @@ export function toOrderDto(row: OrderRow): Order {
     side: row.side,
     type: row.type,
     quantity: toNumber(row.quantity),
+    amountUsd: row.amountUsd ? toNumber(row.amountUsd) : null,
     status: row.status,
     filledPrice: row.filledPrice ? toNumber(row.filledPrice) : null,
     rejectReason: row.rejectReason,

@@ -1,5 +1,6 @@
 import { MAX_TICK_FUTURE_MS, MIN_ORDER_USD } from '@coin/shared';
 import {
+  Dec,
   ZERO,
   dec,
   roundMoney,
@@ -84,12 +85,19 @@ function reject(reason: RejectReason): MarketOrderRejected {
   return { status: 'rejected', reason };
 }
 
+type MarketCheckInput = Pick<
+  MarketOrderInput,
+  'now' | 'window' | 'instrument' | 'tick' | 'staleAfterMs'
+>;
+
 /**
- * Ejecuta una orden market contra el último tick. Función pura: no lee reloj, red ni base.
- * V0: solo largos, 1:1, sin comisiones. Una venta solo reduce o cierra una posición larga.
+ * Filas 1 a 4 de `docs/engine-rules.md` §5: mercado abierto y precio vigente. Devuelve el `bid` y
+ * el `ask` del tick, o el rechazo.
  */
-export function executeMarketOrder(input: MarketOrderInput): MarketOrderResult {
-  const { now, window, instrument, tick, side } = input;
+function checkMarket(
+  input: MarketCheckInput,
+): MarketOrderRejected | { bid: Decimal; ask: Decimal } {
+  const { now, window, instrument, tick } = input;
 
   if (!instrument.tradable) return reject('market_closed');
   if (now < window.startsAt || now >= window.endsAt) return reject('market_closed');
@@ -101,6 +109,68 @@ export function executeMarketOrder(input: MarketOrderInput): MarketOrderResult {
   if (now - tick.ts > input.staleAfterMs) return reject('stale_price');
   // Un tick del futuro tampoco es confiable: sin esto seguiría vigente aunque el feed se caiga.
   if (tick.ts - now > MAX_TICK_FUTURE_MS) return reject('stale_price');
+  return { bid, ask };
+}
+
+/**
+ * Cantidad de una orden por monto (D-09): `amountUsd / precio`, con `quantityPrecision` decimales,
+ * redondeada hacia abajo. Así `cantidad × precio ≤ amountUsd`.
+ */
+export function quantityForAmount(
+  amountUsd: DecimalInput,
+  price: DecimalInput,
+  quantityPrecision: number,
+): Decimal {
+  const amount = dec(amountUsd);
+  const divisor = dec(price);
+  if (!amount.isFinite() || amount.lte(0) || !divisor.isFinite() || divisor.lte(0)) return ZERO;
+  return amount.div(divisor).toDecimalPlaces(quantityPrecision, Dec.ROUND_DOWN);
+}
+
+export type AmountOrderInput = Omit<MarketOrderInput, 'quantity'> & {
+  /** Monto en USD que el participante quiere comprar o vender (D-09). */
+  amountUsd: DecimalInput;
+};
+
+export type AmountOrderResult = {
+  /**
+   * Cantidad calculada con la que se evaluó la orden. 0 si no había precio con qué calcularla
+   * (`market_closed`, `no_price`, `stale_price`) o si el monto no alcanza una unidad de
+   * `quantityPrecision`.
+   */
+  quantity: Decimal;
+  result: MarketOrderResult;
+};
+
+/**
+ * Orden market por monto (D-09). Sin precio vigente no hay cantidad: se rechaza como cualquier
+ * orden. Con precio, la cantidad sale de `quantityForAmount` con el precio de ejecución (`ask` en
+ * compras, `bid` en ventas) y la orden sigue exactamente como una por cantidad: `invalid_quantity`,
+ * D-01 (redondeo en contra y mínimo de 10 USD), saldo y posición.
+ *
+ * Una venta por más que la posición da `insufficient_position`: no se recorta (T2, Gerente,
+ * 2026-12-06). Vender todo va por `POST /positions/:id/close` (D-31).
+ */
+export function executeAmountOrder(input: AmountOrderInput): AmountOrderResult {
+  const market = checkMarket(input);
+  if ('status' in market) return { quantity: ZERO, result: market };
+
+  const { amountUsd, ...rest } = input;
+  const price = input.side === 'buy' ? market.ask : market.bid;
+  const quantity = quantityForAmount(amountUsd, price, input.instrument.quantityPrecision);
+  return { quantity, result: executeMarketOrder({ ...rest, quantity }) };
+}
+
+/**
+ * Ejecuta una orden market contra el último tick. Función pura: no lee reloj, red ni base.
+ * V0: solo largos, 1:1, sin comisiones. Una venta solo reduce o cierra una posición larga.
+ */
+export function executeMarketOrder(input: MarketOrderInput): MarketOrderResult {
+  const { instrument, side } = input;
+
+  const market = checkMarket(input);
+  if ('status' in market) return market;
+  const { bid, ask } = market;
 
   const quantity = dec(input.quantity);
   if (

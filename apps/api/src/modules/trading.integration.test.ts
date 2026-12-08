@@ -755,6 +755,204 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
     expect(fits.json()).toMatchObject({ status: 'rejected', rejectReason: 'insufficient_funds' });
   });
 
+  describe('orden por monto (D-09)', () => {
+    async function rowOf(orderId: string) {
+      return db.order.findUniqueOrThrow({ where: { id: orderId }, include: { fill: true } });
+    }
+
+    it('compra y venta por monto: cantidad con floor al ask y al bid, y amountUsd guardado', async () => {
+      const trader = await newTrader();
+      setBtc('60000.00', '60010.00');
+
+      // 1.000 / 60.010 = 0,0166638… → 0,01666 (BTCUSD, 5 decimales). Paga 999,7666 → 999,77.
+      const buy = await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        amountUsd: 1000,
+      });
+      expect(buy.statusCode).toBe(201);
+      expect(orderSchema.parse(buy.json())).toMatchObject({
+        status: 'filled',
+        quantity: 0.01666,
+        amountUsd: 1000,
+        filledPrice: 60010,
+      });
+      const bought = await rowOf(buy.json().id);
+      expect(bought.amountUsd?.toFixed()).toBe('1000');
+      expect(bought.fill?.notional.toFixed(2)).toBe('999.77');
+      expect(await expectLedgerMatchesBalance(trader.accountId)).toBe('99000.23');
+      const audit = await db.auditLog.findFirstOrThrow({ where: { entityId: buy.json().id } });
+      expect(audit.payload).toMatchObject({ amountUsd: '1000', quantity: '0.01666' });
+
+      // 500 / 60.000 = 0,0083333… → 0,00833. Recibe 499,80.
+      const sell = await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'sell',
+        type: 'market',
+        amountUsd: 500,
+      });
+      expect(sell.statusCode).toBe(201);
+      expect(sell.json()).toMatchObject({ status: 'filled', quantity: 0.00833, amountUsd: 500 });
+      expect(await expectLedgerMatchesBalance(trader.accountId)).toBe('99500.03');
+
+      // Quedan 0,00833 BTC (~499,80 USD): vender 1.000 USD no se recorta (T2).
+      const tooMuch = await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'sell',
+        type: 'market',
+        amountUsd: 1000,
+      });
+      expect(tooMuch.json()).toMatchObject({
+        status: 'rejected',
+        rejectReason: 'insufficient_position',
+        quantity: 0.01666,
+        amountUsd: 1000,
+      });
+
+      // La orden por cantidad sigue igual y guarda amountUsd null.
+      const byQuantity = await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        quantity: 0.001,
+      });
+      expect(byQuantity.json()).toMatchObject({ status: 'filled', amountUsd: null });
+      expect((await rowOf(byQuantity.json().id)).amountUsd).toBeNull();
+    });
+
+    it('rechazos con cantidad 0 que cumplen el CHECK: sin precio (A3) y monto bajo una unidad', async () => {
+      const trader = await newTrader();
+      ticks.set('SOLUSD', null);
+      const noPrice = await order(trader.headers, {
+        symbol: 'SOLUSD',
+        side: 'buy',
+        type: 'market',
+        amountUsd: 100,
+      });
+      expect(noPrice.statusCode).toBe(201);
+      expect(orderSchema.parse(noPrice.json())).toMatchObject({
+        status: 'rejected',
+        rejectReason: 'no_price',
+        quantity: 0,
+        amountUsd: 100,
+      });
+      expect((await rowOf(noPrice.json().id)).quantity.toFixed()).toBe('0');
+
+      // XRPUSD va en unidades enteras: 15 / 20 = 0,75 → 0, antes que below_minimum.
+      ticks.set('XRPUSD', { bid: '19.99', ask: '20.00', ts: now });
+      const belowUnit = await order(trader.headers, {
+        symbol: 'XRPUSD',
+        side: 'buy',
+        type: 'market',
+        amountUsd: 15,
+      });
+      expect(belowUnit.json()).toMatchObject({
+        status: 'rejected',
+        rejectReason: 'invalid_quantity',
+        quantity: 0,
+        amountUsd: 15,
+      });
+
+      // 30 USD sí alcanzan: 30 / 20 = 1,5 → 1 XRP por 20 USD, que pasa el mínimo y se ejecuta.
+      const oneUnit = await order(trader.headers, {
+        symbol: 'XRPUSD',
+        side: 'buy',
+        type: 'market',
+        amountUsd: 30,
+      });
+      expect(oneUnit.json()).toMatchObject({ status: 'filled', quantity: 1, amountUsd: 30 });
+      expect(await expectLedgerMatchesBalance(trader.accountId)).toBe('99980.00');
+    });
+
+    it('la base solo admite cantidad 0 en una orden rechazada con amountUsd', async () => {
+      const trader = await newTrader();
+      const base = {
+        accountId: trader.accountId,
+        symbol: 'BTCUSD',
+        side: 'buy' as const,
+        quantity: '0',
+      };
+      await expect(
+        db.order.create({ data: { ...base, status: 'rejected', rejectReason: 'no_price' } }),
+      ).rejects.toThrow();
+      await expect(
+        db.order.create({ data: { ...base, status: 'filled', amountUsd: '100' } }),
+      ).rejects.toThrow();
+      await expect(
+        db.order.create({
+          data: { ...base, quantity: '1', status: 'rejected', amountUsd: '0' },
+        }),
+      ).rejects.toThrow();
+      await expect(
+        db.order.create({
+          data: { ...base, status: 'rejected', rejectReason: 'no_price', amountUsd: '100' },
+        }),
+      ).resolves.toMatchObject({ amountUsd: expect.anything() });
+    });
+
+    it('repetir el clientOrderId de una orden por monto no ejecuta dos veces', async () => {
+      const trader = await newTrader();
+      setBtc('60000.00', '60010.00');
+      const payload = {
+        clientOrderId: randomUUID(),
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        amountUsd: 1000,
+      };
+      const first = await order(trader.headers, payload);
+      const again = await order(trader.headers, payload);
+      expect(first.statusCode).toBe(201);
+      expect(again.statusCode).toBe(200);
+      expect(again.json()).toEqual(first.json());
+      expect(await db.fill.count({ where: { accountId: trader.accountId } })).toBe(1);
+      expect(await expectLedgerMatchesBalance(trader.accountId)).toBe('99000.23');
+    });
+
+    it('A4: un monto que no cabe en la columna responde 422, sin orden, y queda auditado', async () => {
+      const trader = await newTrader();
+      setBtc('60000.00', '60010.00');
+      for (const amountUsd of [1e20, 10.123456789]) {
+        const clientOrderId = randomUUID();
+        const response = await order(trader.headers, {
+          clientOrderId,
+          symbol: 'BTCUSD',
+          side: 'buy',
+          type: 'market',
+          amountUsd,
+        });
+        expect(response.statusCode, String(amountUsd)).toBe(422);
+        expect(apiErrorSchema.parse(response.json()).error.code).toBe('invalid_quantity');
+        const audit = await db.auditLog.findFirstOrThrow({
+          where: { entityId: clientOrderId, action: 'order.refused' },
+        });
+        expect(audit.payload).toMatchObject({ amountUsd: String(amountUsd) });
+        expect(audit.payload).not.toHaveProperty('quantity');
+      }
+      expect(await db.order.count({ where: { accountId: trader.accountId } })).toBe(0);
+    });
+
+    it('una cantidad calculada que no cabe en orders.quantity se guarda como invalid_quantity con 0', async () => {
+      const trader = await newTrader();
+      // 9e19 / 0,285 ≈ 3,2e20 TRX: más de los 20 dígitos enteros de la columna.
+      ticks.set('TRXUSD', { bid: '0.2849', ask: '0.2850', ts: now });
+      const response = await order(trader.headers, {
+        symbol: 'TRXUSD',
+        side: 'buy',
+        type: 'market',
+        amountUsd: 9e19,
+      });
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toMatchObject({
+        status: 'rejected',
+        rejectReason: 'invalid_quantity',
+        quantity: 0,
+        amountUsd: 9e19,
+      });
+    });
+  });
+
   describe('listas: GET /orders y GET /positions (contrato 2.1)', () => {
     type Seeded = { id: string; createdAt: Date };
 

@@ -2,20 +2,25 @@ import type { PlaceOrderRequest } from '@coin/shared';
 import type { Db } from '../../db/prisma.js';
 import { dec, type Decimal } from '../../engine/index.js';
 
-/** `orders.quantity` es `DECIMAL(28,8)`: 20 dígitos enteros y 8 decimales como máximo. */
+/**
+ * `orders.quantity` y `orders.amount_usd` son `DECIMAL(28,8)`: 20 dígitos enteros y 8 decimales
+ * como máximo.
+ */
 const MAX_DECIMALS = 8;
 const LIMIT = dec('1e20');
 
 /**
- * `true` si la cantidad se puede guardar en `orders.quantity`. Una que no cabe no se puede guardar
- * ni como orden rechazada: la base la redondearía a 0 o se desbordaría (DEF-003).
+ * `true` si el valor se puede guardar en `orders.quantity` o en `orders.amount_usd`. Uno que no
+ * cabe no se puede guardar ni como orden rechazada: la base lo redondearía a 0 o se desbordaría
+ * (DEF-003).
  */
 export function fitsQuantityColumn(quantity: Decimal): boolean {
   return quantity.decimalPlaces() <= MAX_DECIMALS && quantity.abs().lt(LIMIT);
 }
 
 /**
- * Deja en `audit_logs` una orden rechazada sin guardar porque su cantidad no cabe en la columna.
+ * Deja en `audit_logs` una orden rechazada sin guardar porque su cantidad o su monto no caben en
+ * la columna.
  * Es evidencia de la conducta 5 del reglamento ("cantidades inválidas"), decidido por el Gerente
  * el 2026-11-21. No hay orden: la entidad es la petición, identificada por su `clientOrderId`.
  */
@@ -35,8 +40,10 @@ export async function recordRefusedOrder(
         symbol: request.symbol,
         side: request.side,
         type: request.type,
-        // Tal como llegó en el JSON (por ejemplo `1e-30`), para reconstruir el intento.
-        quantity: String(request.quantity),
+        // Tal como llegó en el JSON (por ejemplo `1e-30`), para reconstruir el intento. Va solo
+        // el campo que trajo la orden: `quantity` o `amountUsd`.
+        ...(request.quantity !== undefined && { quantity: String(request.quantity) }),
+        ...(request.amountUsd !== undefined && { amountUsd: String(request.amountUsd) }),
         reason: 'invalid_quantity',
         createdAt: now,
       },

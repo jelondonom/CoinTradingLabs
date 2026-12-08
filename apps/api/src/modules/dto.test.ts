@@ -14,6 +14,7 @@ function rejectedOrder(rejectReason: OrderRow['rejectReason']): OrderRow {
     side: 'buy',
     type: 'market',
     quantity: new Prisma.Decimal('0.1'),
+    amountUsd: null,
     status: 'rejected',
     rejectReason,
     filledPrice: null,
@@ -28,5 +29,15 @@ describe('toOrderDto', () => {
       expect(toOrderDto(rejectedOrder(reason)).rejectReason).toBe(reason);
     }
     expect(toOrderDto(rejectedOrder(null)).rejectReason).toBeNull();
+  });
+
+  it('amountUsd sale como número en una orden por monto y null en una por cantidad (D-09)', () => {
+    expect(toOrderDto(rejectedOrder('no_price')).amountUsd).toBeNull();
+    const byAmount = {
+      ...rejectedOrder('no_price'),
+      quantity: new Prisma.Decimal('0'),
+      amountUsd: new Prisma.Decimal('1234.56'),
+    };
+    expect(toOrderDto(byAmount)).toMatchObject({ quantity: 0, amountUsd: 1234.56 });
   });
 });

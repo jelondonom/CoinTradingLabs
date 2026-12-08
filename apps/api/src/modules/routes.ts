@@ -127,12 +127,15 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
 
     // DEF-003: una cantidad que no cabe en `orders.quantity` no se puede guardar ni como orden
     // rechazada. Se responde 422 sin orden y queda el intento en el log y en `audit_logs`. Va
-    // fuera de la transacción de la orden: si no, el 422 revertiría también la auditoría.
-    const { quantity } = body.data;
-    if (quantity !== undefined && !fitsQuantityColumn(dec(quantity))) {
+    // fuera de la transacción de la orden: si no, el 422 revertiría también la auditoría. Un
+    // `amountUsd` que no cabe en `orders.amount_usd` (la misma escala) se trata igual (A4).
+    const { quantity, amountUsd } = body.data;
+    const size = quantity ?? amountUsd;
+    if (size !== undefined && !fitsQuantityColumn(dec(size))) {
+      const field = quantity === undefined ? 'amountUsd' : 'quantity';
       request.log.warn(
-        { accountId: claims.accountId, quantity: String(quantity) },
-        'orden rechazada sin guardar: la cantidad no cabe en orders.quantity (DEF-003)',
+        { accountId: claims.accountId, [field]: String(size) },
+        `orden rechazada sin guardar: ${field} no cabe en su columna (DEF-003)`,
       );
       await recordRefusedOrder(deps.db, {
         accountId: claims.accountId,
@@ -141,7 +144,9 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
         now: deps.now(),
       });
       throw invalidQuantity(
-        'La cantidad tiene más decimales o dígitos de los que se pueden registrar (máximo 8 decimales).',
+        quantity === undefined
+          ? 'El monto tiene más decimales o dígitos de los que se pueden registrar (máximo 8 decimales).'
+          : 'La cantidad tiene más decimales o dígitos de los que se pueden registrar (máximo 8 decimales).',
       );
     }
 

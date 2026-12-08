@@ -47,7 +47,7 @@ del Gerente. Mientras no se decidan, no existen.
 
 - **Cantidad**: debe tener como máximo `quantityPrecision` decimales y ser mayor o igual a
   `minQuantity`. Si no, la orden se rechaza con `invalid_quantity`. El motor nunca redondea una
-  cantidad por su cuenta.
+  cantidad pedida por el cliente; en una orden por monto, la calcula redondeando hacia abajo (§6).
 - **Monto de una ejecución** (`notional`): `cantidad × precio`, redondeado a centavos siempre en
   contra del participante (D-01). En una compra se redondea hacia arriba (`ROUND_CEIL`) y en una
   venta hacia abajo (`ROUND_FLOOR`). Es el único valor que mueve el libro contable.
@@ -63,16 +63,16 @@ del Gerente. Mientras no se decidan, no existen.
 Las validaciones se evalúan en este orden. La primera que falla define el motivo. Una orden
 rechazada se guarda con `status = rejected` y su motivo, y no genera asientos contables.
 
-| Orden | Condición                                                                 | Motivo                  |
-| ----- | ------------------------------------------------------------------------- | ----------------------- |
-| 1     | El instrumento está deshabilitado (`tradable = false`)                    | `market_closed`         |
-| 2     | La hora está fuera de la ventana de la competencia `[startsAt, endsAt)`   | `market_closed`         |
-| 3     | No hay ningún tick del símbolo                                            | `no_price`              |
-| 4     | El tick es obsoleto: `ahora − tick.ts > umbral` o `tick.ts − ahora > 2 s` | `stale_price`           |
-| 5     | La cantidad no cumple `quantityPrecision` o `minQuantity`                 | `invalid_quantity`      |
-| 6     | `notional < 10 USD`, salvo una venta que cierra toda la posición          | `below_minimum`         |
-| 7     | Compra: `notional > saldo`                                                | `insufficient_funds`    |
-| 8     | Venta: no hay posición abierta o `cantidad > cantidad de la posición`     | `insufficient_position` |
+| Orden | Condición                                                                      | Motivo                  |
+| ----- | ------------------------------------------------------------------------------ | ----------------------- |
+| 1     | El instrumento está deshabilitado (`tradable = false`)                         | `market_closed`         |
+| 2     | La hora está fuera de la ventana de la competencia `[startsAt, endsAt)`        | `market_closed`         |
+| 3     | No hay ningún tick del símbolo                                                 | `no_price`              |
+| 4     | El tick es obsoleto: `ahora − tick.ts > umbral` o `tick.ts − ahora > 2 s`      | `stale_price`           |
+| 5     | La cantidad (pedida o calculada) no cumple `quantityPrecision` o `minQuantity` | `invalid_quantity`      |
+| 6     | `notional < 10 USD`, salvo una venta que cierra toda la posición               | `below_minimum`         |
+| 7     | Compra: `notional > saldo`                                                     | `insufficient_funds`    |
+| 8     | Venta: no hay posición abierta o `cantidad > cantidad de la posición`          | `insufficient_position` |
 
 Notas:
 
@@ -93,6 +93,13 @@ Notas:
   antes que la 8.
 - **Idempotencia**: si llega una orden con un `clientOrderId` que la cuenta ya usó, se devuelve la
   orden original sin ejecutar nada.
+- **Orden por monto** (D-09): las filas 1 a 4 van primero porque sin precio no hay cantidad que
+  calcular; ese rechazo se guarda con `quantity = 0` y su `amountUsd` (A3). Con precio, la
+  cantidad se calcula (§6) y la orden sigue desde la fila 5 como una por cantidad. Si la cantidad
+  calculada es 0 (el monto no alcanza una unidad de `quantityPrecision`), la fila 5 rechaza con
+  `invalid_quantity` y `quantity = 0`, antes que `below_minimum`. Una venta por más que la
+  posición da `insufficient_position`, sin recortar (T2, Gerente, 2026-12-06): vender todo va por
+  `POST /positions/:id/close` (D-31).
 
 ## 6. Efecto de una ejecución
 
@@ -116,6 +123,23 @@ Sea `Q` la cantidad de la posición antes de vender y `q` la cantidad vendida.
 4. Asiento contable `trade_sell` por `+notional`. El saldo sube en `notional`.
 5. Posición: `quantity −= q` y `costBasis −= costo liberado`. `avgEntryPrice` no cambia.
 6. Si `quantity` queda en cero, la posición se cierra (`closedAt`) y se emite `position.closed`.
+
+### Orden por monto (D-09)
+
+1. `cantidad = redondearHaciaAbajo(amountUsd / precio)` a `quantityPrecision` decimales, con el
+   precio de ejecución: `ask` en compras y `bid` en ventas (`quantityForAmount` en
+   `apps/api/src/engine/market-order.ts`).
+2. La orden sigue como una por cantidad: §5 desde la fila 5 y la compra o la venta de arriba, con
+   el redondeo de D-01.
+3. **Lo gastado nunca supera el monto redondeado al centavo hacia arriba** (T1, Gerente,
+   2026-12-06): `cantidad × ask ≤ amountUsd` por el redondeo hacia abajo, y el `notional` de la
+   compra es ese producto redondeado hacia arriba al centavo. Con un monto en centavos (lo que
+   manda la web), lo gastado nunca supera el monto. Un `amountUsd` con más de 2 decimales se
+   acepta; en ese caso lo gastado puede pasar el monto por menos de un centavo, nunca su
+   redondeo hacia arriba.
+4. La orden guarda el monto pedido en `orders.amount_usd` y la cantidad calculada en
+   `orders.quantity`. Si esa cantidad no cabe en `DECIMAL(28,8)` (un monto enorme sobre un precio
+   muy bajo), la orden se guarda rechazada con `invalid_quantity` y `quantity = 0`.
 
 El P&L se calcula desde `costBasis` y no desde el precio promedio para que no se pierdan centavos:
 la suma del P&L realizado y no realizado siempre es igual a `equity − saldo inicial`.
@@ -217,15 +241,15 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
   `Retry-After` y un 401 sigue siendo `unauthorized`.
 - Un error no controlado responde 500 `internal` con un mensaje fijo. El detalle va solo al log.
 
-| Ruta                | Sesión | Qué hace                                                                                      |
-| ------------------- | ------ | --------------------------------------------------------------------------------------------- |
-| `POST /auth/login`  | No     | Recibe `loginRequestSchema`; responde `loginResponseSchema` y la cookie `coin_session`        |
-| `POST /auth/logout` | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                        |
-| `POST /orders`      | Sí     | Recibe `placeOrderRequestSchema` y devuelve la orden (`orderSchema`)                          |
-| `GET /account`      | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)            |
-| `GET /orders`       | Sí     | Recibe `ordersQuerySchema`; devuelve `ordersResponseSchema`, de la más nueva a la más antigua |
-| `GET /positions`    | Sí     | Devuelve `positionsResponseSchema`: las posiciones abiertas, como en `GET /account`           |
-| WS `/ws/account`    | Sí     | Snapshot y eventos de la cuenta (`accountServerMessageSchema`); ver abajo                     |
+| Ruta                | Sesión | Qué hace                                                                                        |
+| ------------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| `POST /auth/login`  | No     | Recibe `loginRequestSchema`; responde `loginResponseSchema` y la cookie `coin_session`          |
+| `POST /auth/logout` | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                          |
+| `POST /orders`      | Sí     | Recibe `placeOrderRequestSchema` (`quantity` o `amountUsd`) y devuelve la orden (`orderSchema`) |
+| `GET /account`      | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)              |
+| `GET /orders`       | Sí     | Recibe `ordersQuerySchema`; devuelve `ordersResponseSchema`, de la más nueva a la más antigua   |
+| `GET /positions`    | Sí     | Devuelve `positionsResponseSchema`: las posiciones abiertas, como en `GET /account`             |
+| WS `/ws/account`    | Sí     | Snapshot y eventos de la cuenta (`accountServerMessageSchema`); ver abajo                       |
 
 - **`GET /account`** (tarea 6): `account` trae además `realizedPnl` (suma de `realized_pnl` de
   todas las posiciones de la cuenta, abiertas y cerradas) y `unrealizedPnl` (suma de las abiertas,
@@ -287,6 +311,9 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
   como llegó: es evidencia de la conducta 5 del reglamento (decisión del Gerente, 2026-11-21). Una
   cantidad inválida que sí cabe (por ejemplo 6 decimales en BTCUSD) sigue el camino normal:
   orden rechazada guardada y 201.
+- **Monto que no cabe en `orders.amount_usd`** (A4): la misma escala, `DECIMAL(28,8)`. Un
+  `amountUsd` con más de 8 decimales o de 1e20 o más responde 422 `invalid_quantity` sin orden,
+  con `order.refused` en `audit_logs` y el monto tal como llegó en `amountUsd`.
 - Un campo que el cliente no debe enviar (por ejemplo `price`) se ignora.
 
 ### Límites de peticiones (D-13)

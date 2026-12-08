@@ -213,7 +213,11 @@ model Order {
   symbol        String
   side          OrderSide
   type          OrderType          @default(market)
+  /// 0 solo en una orden por monto rechazada sin cantidad calculable (CHECK de la migración
+  /// `20261206000000_order_amount`).
   quantity      Decimal            @db.Decimal(28, 8)
+  /// Monto pedido en USD si la orden fue por monto (D-09); `null` si fue por cantidad.
+  amountUsd     Decimal?           @map("amount_usd") @db.Decimal(28, 8)
   status        OrderStatus        @default(pending)
   rejectReason  OrderRejectReason? @map("reject_reason")
   filledPrice   Decimal?           @map("filled_price") @db.Decimal(20, 8)
