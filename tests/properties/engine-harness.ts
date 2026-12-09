@@ -19,10 +19,13 @@ import {
 import fc from 'fast-check';
 import {
   dec,
+  executeAmountOrder,
   executeMarketOrder,
   marketValue,
   ZERO,
+  type AmountOrderResult,
   type Decimal,
+  type MarketOrderInput,
   type MarketOrderResult,
 } from '../../apps/api/src/engine/index.js';
 
@@ -67,13 +70,19 @@ export function newSim(): Sim {
   };
 }
 
-/** Ejecuta la orden en el motor real y, si se ejecutó, aplica el resultado al libro simulado. */
-export function apply(sim: Sim, command: Command): MarketOrderResult {
-  const symbol = command.instrument.symbol;
-  const position = sim.positions.get(symbol) ?? null;
-  if (command.tick) sim.lastBid.set(symbol, dec(command.tick.bid));
+/**
+ * Orden por monto (D-09): como `Command`, pero con `amountUsd` en lugar de la cantidad. El monto va
+ * como texto decimal exacto y puede traer más de 2 decimales.
+ */
+export type AmountCommand = Omit<Command, 'quantity'> & { amountUsd: string };
 
-  const result = executeMarketOrder({
+/** Lo que el motor recibe de una orden, sin la cantidad ni el monto. */
+function engineInput(
+  sim: Sim,
+  command: Omit<Command, 'quantity'>,
+): Omit<MarketOrderInput, 'quantity'> {
+  const symbol = command.instrument.symbol;
+  return {
     now: command.now,
     window: WINDOW,
     instrument: {
@@ -88,11 +97,32 @@ export function apply(sim: Sim, command: Command): MarketOrderResult {
     },
     staleAfterMs: staleAfterMs(symbol),
     balance: sim.balance,
-    position,
+    position: sim.positions.get(symbol) ?? null,
     side: command.side,
-    quantity: command.quantity,
-  });
+  };
+}
 
+/** Ejecuta la orden en el motor real y, si se ejecutó, aplica el resultado al libro simulado. */
+export function apply(sim: Sim, command: Command): MarketOrderResult {
+  if (command.tick) sim.lastBid.set(command.instrument.symbol, dec(command.tick.bid));
+  const result = executeMarketOrder({ ...engineInput(sim, command), quantity: command.quantity });
+  record(sim, command.instrument.symbol, result);
+  return result;
+}
+
+/** Como `apply`, para una orden por monto (`executeAmountOrder`, D-09). */
+export function applyAmount(sim: Sim, command: AmountCommand): AmountOrderResult {
+  if (command.tick) sim.lastBid.set(command.instrument.symbol, dec(command.tick.bid));
+  const outcome = executeAmountOrder({
+    ...engineInput(sim, command),
+    amountUsd: command.amountUsd,
+  });
+  record(sim, command.instrument.symbol, outcome.result);
+  return outcome;
+}
+
+/** Aplica al libro simulado una orden ejecutada. Una rechazada no cambia nada. */
+function record(sim: Sim, symbol: string, result: MarketOrderResult): void {
   if (result.status === 'filled') {
     sim.ledger.push(result.ledgerAmount);
     sim.balance = result.balanceAfter;
@@ -107,7 +137,6 @@ export function apply(sim: Sim, command: Command): MarketOrderResult {
       });
     }
   }
-  return result;
 }
 
 export function ledgerSum(sim: Sim): Decimal {
@@ -198,6 +227,32 @@ export function commandNotionalCents(command: Command): bigint {
   const { quantityPrecision } = command.instrument;
   const units = toScaledOrThrow(command.quantity, quantityPrecision);
   return notionalCents(command.side, units, command.tick, quantityPrecision);
+}
+
+/**
+ * Oráculo de D-09 con enteros: las unidades mínimas que compra o vende `amountUsd` al `precio`,
+ * redondeando hacia abajo a `quantityPrecision` (`docs/engine-rules.md` §6). Es decir,
+ * `floor(amountUsd × 10^quantityPrecision / precio)`.
+ */
+export function amountUnits(amountUsd: string, price: string, quantityPrecision: number): bigint {
+  const amountScale = Math.max(decimalsOf(amountUsd), 2);
+  const amount = toScaledOrThrow(amountUsd, amountScale);
+  const priceScaled = toScaledOrThrow(price, 8);
+  return (
+    (amount * 10n ** BigInt(quantityPrecision + 8)) / (priceScaled * 10n ** BigInt(amountScale))
+  );
+}
+
+/** `amountUsd` en centavos, redondeado hacia arriba (T1: el tope de lo gastado en una compra). */
+export function amountCeilCents(amountUsd: string): bigint {
+  const scale = Math.max(decimalsOf(amountUsd), 2);
+  return ceilToCents(toScaledOrThrow(amountUsd, scale), scale);
+}
+
+/** Decimales escritos de un número en texto (`"12.3400"` → 2). */
+function decimalsOf(value: string): number {
+  const fraction = value.split('.')[1] ?? '';
+  return fraction.replace(/0+$/, '').length;
 }
 
 /** Monto mínimo por orden en centavos (D-01): `MIN_ORDER_USD` del contrato, en enteros exactos. */
@@ -412,6 +467,16 @@ function anyIntentArb(instrument: Instrument): fc.Arbitrary<Intent> {
     ),
   });
 }
+
+/**
+ * Monto en USD: casi siempre en centavos (lo que manda la web), a veces con 4 decimales (el contrato
+ * acepta más de 2). Va de 0,01 a 50.000 USD, para cruzar el mínimo de 10 USD y el saldo.
+ */
+export const amountArb: fc.Arbitrary<string> = fc.oneof(
+  { weight: 4, arbitrary: fc.integer({ min: 1, max: 5_000_000 }).map((cents) => scaled(cents, 2)) },
+  { weight: 2, arbitrary: fc.integer({ min: 1, max: 3_000 }).map((cents) => scaled(cents, 2)) },
+  { weight: 1, arbitrary: fc.integer({ min: 1, max: 500_000_000 }).map((n) => scaled(n, 4)) },
+);
 
 /** Secuencia de órdenes sobre uno a tres símbolos, para que compras y ventas se encuentren. */
 function sequenceOf(intentArb: (instrument: Instrument) => fc.Arbitrary<Intent>) {
