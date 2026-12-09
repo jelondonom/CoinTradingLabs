@@ -324,7 +324,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   rompió una regla a la vez en el motor, sin subir nada, y cada propiedad se puso en rojo al menos
   una vez: cantidad redondeada hacia arriba (P1, P3, P3b, P4a, P4b, P5), compra al `bid` (P1, P3,
   P3b, P4b), venta recortada a la posición (P3, P3b, P4b, P5), cantidad 0 como `below_minimum`
-  (P3b, P4a), compra redondeada a la mitad en vez de al techo (P2) y sin mínimo de 10 USD (P3b,
+  (P3b, P4a), compra redondeada a la mitad en vez de al techo (P2), venta redondeada al techo en vez de al piso (P2) y sin mínimo de 10 USD (P3b,
   P4b).
 
 ### Paso 3 — Idempotencia y concurrencia con Postgres (se puede hacer ya; 1 sesión)

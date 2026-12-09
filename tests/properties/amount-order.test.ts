@@ -118,18 +118,28 @@ describe('orden por monto (D-09)', () => {
     );
     const initial = dec(INITIAL_BALANCE_USD);
     let fills = 0;
+    let sellFills = 0;
     fc.assert(
       fc.property(scenarios, ({ instrument, tick, orders }) => {
         const sim = newSim();
         for (const order of orders) {
-          applyAmount(sim, { instrument, tradable: true, tick, now: NOW, ...order });
+          const { result } = applyAmount(sim, {
+            instrument,
+            tradable: true,
+            tick,
+            now: NOW,
+            ...order,
+          });
+          if (result.status === 'filled' && order.side === 'sell') sellFills += 1;
           expect(equityOf(sim).lte(initial), equityOf(sim).toFixed()).toBe(true);
         }
         fills += sim.fills;
       }),
       RUNS,
     );
+    // Las ventas también deben ejecutarse: el redondeo de una venta puede crear dinero.
     expect(fills).toBeGreaterThan(RUNS.numRuns);
+    expect(sellFills).toBeGreaterThan(RUNS.numRuns / 2);
   });
 
   it('P3: cantidad = floor(amountUsd / precio) a quantityPrecision, al ask en compras y al bid en ventas', () => {
@@ -212,29 +222,31 @@ describe('orden por monto (D-09)', () => {
     const below = fc
       .integer({ min: 1, max: Number(minOrderCents()) - 1 })
       .map((amountCents) => scaled(amountCents, 2));
+    let checked = 0;
     fc.assert(
       fc.property(scenarioArb({ amountUsd: below }), (scenario) => {
         const { sim, command } = setup(scenario);
         const units = expectedUnits(command);
         const closes = command.side === 'sell' && units === heldUnits(sim, command.instrument);
         fc.pre(units >= 1n && !closes);
+        checked += 1;
         const { result } = applyAmount(sim, command);
         expect(result).toEqual({ status: 'rejected', reason: 'below_minimum' });
       }),
       RUNS,
     );
+    // `fc.pre` descarta casos: sin este conteo la propiedad podría probar muy pocos.
+    expect(checked).toBe(RUNS.numRuns);
   });
 
   it('P5: vender por más que la posición da insufficient_position, sin recortar la cantidad', () => {
-    const scenarios = scenarioArb({
-      side: fc.constant('sell' as const),
-      holdUsd: fc.oneof(fc.constant(0), fc.integer({ min: 10, max: 40_000 })),
-    }).chain((scenario) =>
+    const scenarios = scenarioArb({ side: fc.constant('sell' as const) }).chain((scenario) =>
       fc.integer({ min: 1_000, max: 1_000_000 }).map((extraCents) => ({
         ...scenario,
         amountUsd: scaled(BigInt(scenario.holdUsd) * 200n + BigInt(extraCents), 2),
       })),
     );
+    let checked = 0;
     fc.assert(
       fc.property(scenarios, (scenario) => {
         const { sim, command } = setup(scenario);
@@ -246,6 +258,7 @@ describe('orden por monto (D-09)', () => {
         fc.pre(
           units > held && notionalCents('sell', units, tick, quantityPrecision) >= minOrderCents(),
         );
+        checked += 1;
         const positionBefore = sim.positions.get(command.instrument.symbol);
         const balanceBefore = sim.balance.toFixed();
 
@@ -257,5 +270,6 @@ describe('orden por monto (D-09)', () => {
       }),
       RUNS,
     );
+    expect(checked).toBe(RUNS.numRuns);
   });
 });
