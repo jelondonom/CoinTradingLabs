@@ -60,8 +60,10 @@ Son hipótesis. Ninguna es un defecto hasta que un test la confirme.
 - El WebSocket de mercado es público y no limita conexiones ni suscripciones por cliente.
 - `GET /account` valora con el último tick aunque sea obsoleto, sin avisarlo en la respuesta.
 - Con D-09 (orden por monto), un monto que no alcanza una unidad deja una orden rechazada con
-  `quantity = 0`, como permite el contrato v2. Pero la columna tiene `CHECK quantity > 0`: guardarla
-  daría el mismo 500 que DEF-003. Hoy no ocurre porque la API todavía no acepta órdenes por monto.
+  `quantity = 0`, como permite el contrato v2. La columna tenía `CHECK quantity > 0`, que daría el
+  mismo 500 que DEF-003. El PR #71 relaja ese `CHECK` (migración `20261206000000_order_amount`:
+  cantidad 0 solo en una orden por monto rechazada) y trae sus propios casos de integración. QA
+  todavía no lo probó contra la API [SIN VERIFICAR por QA].
 
 Descartado al revisar el código: dos posiciones abiertas del mismo símbolo en una cuenta. Las
 impide el índice único parcial `positions_open_account_symbol_key` sobre (`account_id`, `symbol`)
@@ -78,6 +80,14 @@ del bloqueo de la fila.
   vienen de `@coin/shared`, sin copias. Cubren las invariantes 1 a 5 de `docs/engine-rules.md`,
   precio de ejecución, redondeo en contra del participante y mínimo de 10 USD (D-01), ticks del
   futuro (D-11), orden de los rechazos y valoración.
+- **Orden por monto** (`tests/properties/amount-order.test.ts`, hecha, D-09): 7 propiedades sobre
+  `executeAmountOrder` (PR #71), con la cantidad esperada de un oráculo con enteros
+  (`amountUnits`): una compra nunca gasta más que `amountUsd` redondeado al centavo hacia arriba;
+  a precio fijo, ninguna secuencia por monto sube el equity; cantidad = `floor(amountUsd / precio)`
+  a `quantityPrecision`, al `ask` en compras y al `bid` en ventas; el resultado coincide con la
+  tabla de §5 usando esa cantidad; cantidad calculada 0 → `invalid_quantity` (antes que
+  `below_minimum`); bajo 10 USD → `below_minimum`, salvo vender toda la posición; venta por más
+  que la posición → `insufficient_position`, sin recortar.
 - **Idempotencia y concurrencia** (pendiente): la invariante 6 vive en `place-order.ts` y
   necesita Postgres. Mismo `clientOrderId` repetido, en paralelo y desde dos procesos.
 - **Reconciliación en base** (pendiente): consultas SQL en `tests/audit/` que comparan
@@ -209,8 +219,7 @@ mensaje `G<n>` y el Gerente la asigna.
 | Arquitecto       | Entorno de staging con datos sintéticos, k6 disponible y respaldos (depende de D-06)                                                                                                                                                                                            | R7, R11, R16 |
 | Arquitecto       | `API_TRUST_PROXY` con la IP o la subred de Caddy en staging y producción                                                                                                                                                                                                        | R17          |
 | Arquitecto       | Runbook: alerta sobre el `warn` del 50 % del techo por IP y plan B para subir el techo por variable (G-B)                                                                                                                                                                       | R17          |
-| Backend          | Tareas 5, 7, 8 y 9: WS de cuenta (5), orden por monto (7, D-09), cierre (8) y ranking (9); `GET /leaderboard` del contrato 2.1                                                                                                                                                  | R3, R14      |
-| Backend          | Con D-09, guardar una orden por monto rechazada con `quantity = 0` sin violar el `CHECK`                                                                                                                                                                                        | R1           |
+| Backend          | Tareas 8 y 9: cierre (8) y ranking (9); las 5 y 7 ya están en `main` (PR #71 para la 7); `GET /leaderboard` del contrato 2.1                                                                                                                                                    | R3, R14      |
 | Datos de Mercado | `GET /candles` en `apps/market-data` (QA repite V1–V4 contra la ruta)                                                                                                                                                                                                           | R4           |
 | Datos de Mercado | Escritura de `last:{symbol}` en Redis y umbral de obsolescencia en una sola fuente                                                                                                                                                                                              | R4, R10      |
 | Frontend         | P3 a P8 de `docs/web/plan-v0.1.md` (F5 a F8, integración real y ranking) con los `data-testid` de `docs/qa/data-testid.md`; pestaña "Ranking" en escritorio (D-29)                                                                                                              | R14          |
@@ -260,7 +269,7 @@ Cada paso sigue el flujo de `docs/agents/qa-seguridad.md`: plan, OK del Gerente,
 `pnpm infra:up`, `pnpm test` (0 omitidos), `pnpm lint`, `/code-review` y PR. Una casilla del
 checklist se marca solo con su evidencia, en el mismo PR.
 
-### Paso 1 — Cierre de R17 y puesta al día (en curso: rama `chore/qa-paso1-cierre-r17`)
+### Paso 1 — Cierre de R17 y puesta al día (hecho: PR #64)
 
 - **Objetivo:** dejar el estado de QA alineado con la tarea 4 (PR #40).
 - **Archivos:**
@@ -273,7 +282,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
 - **Verificación:** `pnpm --filter @coin/qa test` con 52 o más pasando y 0 omitidos;
   `pnpm audit --json` citado con fecha y commit.
 
-### Paso 2 — Sesión: cuenta ajena, vencida o alterada (en curso: rama `test/qa-paso2-sesion`)
+### Paso 2 — Sesión: cuenta ajena, vencida o alterada (hecho: PR #69)
 
 - **Objetivo:** la casilla "`tests/security/`: cuenta ajena y sesión vencida o alterada" (R5 y
   R12).
@@ -301,6 +310,22 @@ checklist se marca solo con su evidencia, en el mismo PR.
   (en el token y en el temporizador del WS, que lo comprueba aparte), firma, lista negra, Bearer
   aceptado, `GET /orders` sin filtro de cuenta, WS sin `Origin`, eventos a todas las cuentas y
   logout sin cerrar los WS.
+
+### Paso 2b — Propiedades de la orden por monto (prioridad del Gerente, 2026-12-06)
+
+- **Objetivo:** las propiedades de D-09 (tarea 7 del Backend) en `tests/properties/`, sin base.
+- **Archivos:** `tests/properties/amount-order.test.ts`; en `engine-harness.ts`, el oráculo
+  `amountUnits`, `amountCeilCents`, `applyAmount` y `amountArb`.
+- **Cambio sobre el plan aprobado:** el plan pedía `it.fails` (D-21), pero el PR #71 del Backend
+  ya estaba en `main` cuando empezó el trabajo (`385d7a4`, 2026-12-08). Con el motor cumpliendo,
+  un `it.fails` haría fallar el CI, así que las propiedades van con `it`. La forma final es un
+  helper aparte, `executeAmountOrder` (opción B de G4), no `executeMarketOrder` con `amountUsd`.
+- **Verificación (2026-12-08):** 7 propiedades en verde (semilla `20270101`, 500 corridas). Se
+  rompió una regla a la vez en el motor, sin subir nada, y cada propiedad se puso en rojo al menos
+  una vez: cantidad redondeada hacia arriba (P1, P3, P3b, P4a, P4b, P5), compra al `bid` (P1, P3,
+  P3b, P4b), venta recortada a la posición (P3, P3b, P4b, P5), cantidad 0 como `below_minimum`
+  (P3b, P4a), compra redondeada a la mitad en vez de al techo (P2) y sin mínimo de 10 USD (P3b,
+  P4b).
 
 ### Paso 3 — Idempotencia y concurrencia con Postgres (se puede hacer ya; 1 sesión)
 
