@@ -112,7 +112,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] Reglamento actualizado con D-05, D-08, D-12, D-13 y D-19 — `docs/qa/reglamento-anti-trampa.md` v0.4 (límites de D-13 validados y aviso de `coin_device` aprobado por el Gerente el 2026-11-25).
 - [x] `tests/security/`: payloads manipulados contra los esquemas v2 — PR #19: `tests/security/payloads-v2.test.ts` y `api-conformance.test.ts` en verde con `pnpm test`; hallazgos DEF-003 y DEF-004 en `docs/qa/defectos.md`.
 - [x] `tests/security/`: cuenta ajena y sesión vencida o alterada — `tests/security/session.integration.test.ts`: 17 casos en verde (REST, `GET /orders` con cursor, `GET /positions` y WS de cuenta: 401, 4401 y 403); cada regla rota a propósito pone un caso en rojo (`docs/qa/plan.md`, paso 2). Falta `GET /leaderboard`, que todavía no existe.
-- [ ] Idempotencia y concurrencia probadas con Postgres.
+- [x] Idempotencia y concurrencia probadas con Postgres — `tests/security/orders-concurrency.integration.test.ts`: 7 casos en verde con dos instancias de la API sobre la misma base (mismo `clientOrderId` en paralelo, entre cuentas, rechazado o con otro cuerpo; ráfagas de compras y ventas); cada regla rota a propósito pone un caso en rojo (`docs/qa/plan.md`, paso 3).
 - [x] DEF-001 y DEF-002 vueltos a probar y cerrados — `docs/qa/defectos.md` (sección "Cierre"); `tests/properties/engine-defects.test.ts` en verde con `pnpm test`.
 - [ ] E2E con Playwright del flujo completo, en móvil y escritorio.
 - [x] k6 de 500 conexiones WebSocket en local — `docs/qa/k6-ws-local.md`: 1.000/1.000 sesiones correctas, 0 errores, conexión en 11 ms (p95).

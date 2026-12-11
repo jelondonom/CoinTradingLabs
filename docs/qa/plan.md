@@ -88,8 +88,10 @@ del bloqueo de la fila.
   tabla de §5 usando esa cantidad; cantidad calculada 0 → `invalid_quantity` (antes que
   `below_minimum`); bajo 10 USD → `below_minimum`, salvo vender toda la posición; venta por más
   que la posición → `insufficient_position`, sin recortar.
-- **Idempotencia y concurrencia** (pendiente): la invariante 6 vive en `place-order.ts` y
-  necesita Postgres. Mismo `clientOrderId` repetido, en paralelo y desde dos procesos.
+- **Idempotencia y concurrencia** (hecha, paso 3): la invariante 6 vive en `place-order.ts` y
+  necesita Postgres. `tests/security/orders-concurrency.integration.test.ts`: mismo
+  `clientOrderId` en paralelo desde dos instancias, entre cuentas, rechazado y con otro cuerpo;
+  ráfagas de compras y ventas en dos instancias.
 - **Reconciliación en base** (pendiente): consultas SQL en `tests/audit/` que comparan
   `ledger_entries` con `accounts.balance`, y `fills` con `positions`.
 
@@ -327,7 +329,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   (P3b, P4a), compra redondeada a la mitad en vez de al techo (P2), venta redondeada al techo en vez de al piso (P2) y sin mínimo de 10 USD (P3b,
   P4b).
 
-### Paso 3 — Idempotencia y concurrencia con Postgres (se puede hacer ya; 1 sesión)
+### Paso 3 — Idempotencia y concurrencia con Postgres (hecho: rama `test/qa-paso3-concurrencia`)
 
 - **Objetivo:** la casilla "Idempotencia y concurrencia probadas con Postgres" (R6 e invariante 6
   de `docs/engine-rules.md`).
