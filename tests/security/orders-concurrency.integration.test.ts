@@ -253,6 +253,22 @@ describe.skipIf(!databaseUrl)('idempotencia y concurrencia de POST /orders contr
     );
     const openTenths = open.reduce((total, p) => total + Math.round(Number(p.quantity) * 10), 0);
     expect(net).toBeGreaterThanOrEqual(0);
+    // Tampoco a mitad de la ráfaga: en el orden de los asientos, ni el saldo ni la posición
+    // bajan de cero en ningún momento.
+    const ledger = await dbOne.ledgerEntry.findMany({
+      where: { accountId: trader.accountId },
+      orderBy: { id: 'asc' },
+    });
+    const fillById = new Map(fills.map((fill) => [fill.id, fill]));
+    let running = 0;
+    for (const entry of ledger) {
+      expect(entry.balanceAfter.isNegative()).toBe(false);
+      const fill = entry.fillId ? fillById.get(entry.fillId) : undefined;
+      if (!fill) continue;
+      running += (fill.side === 'buy' ? 1 : -1) * Math.round(Number(fill.quantity) * 10);
+      expect(running).toBeGreaterThanOrEqual(0);
+    }
+    expect(running).toBe(net);
     expect(openTenths).toBe(net);
     // Cada orden ejecutada tiene exactamente un fill.
     const filledOrders = await dbOne.order.count({
