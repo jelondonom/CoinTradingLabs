@@ -1,37 +1,48 @@
 import type { MessageKey } from '../../i18n/index.js';
 import type { SessionStatus } from '../../stores/session-store.js';
+import type { SymbolState } from '../symbols/symbol-state.js';
 
-/** Estado del ticket en `data-state` (`docs/qa/data-testid.md`). `ready` llega con la tarea F6. */
-export type TicketStatus = 'ready' | 'offline' | 'no-session' | 'stale' | 'engine-off';
+/** Estado del ticket en `data-state` (`docs/qa/data-testid.md`, D-29 y F6). */
+export type TicketStatus =
+  'ready' | 'sending' | 'offline' | 'no-session' | 'stale' | 'unavailable' | 'below-minimum';
 
-/** Estados en los que el ticket no deja operar. */
-export type TicketBlockedStatus = Exclude<TicketStatus, 'ready'>;
+export type TicketStatusInput = {
+  /** Hay conexión con market-data. */
+  connected: boolean;
+  session: SessionStatus;
+  /** Estado del símbolo activo (`symbolState`). */
+  symbol: SymbolState;
+  /** El costo estimado no llega a `MIN_ORDER_USD`, o no hay monto. */
+  belowMinimum: boolean;
+  /** Hay una orden en camino. */
+  sending: boolean;
+};
 
 /**
- * Por qué el ticket no deja operar, en el orden en que se revisa: la conexión, la sesión, el precio
- * y, mientras el motor no reciba órdenes desde la web, `engine-off`. `no-session` es solo para
- * `anonymous`: si la sesión no se pudo comprobar (`unknown`), la cookie puede seguir vigente y no
- * se le pide a nadie que vuelva a ingresar.
+ * Por qué el ticket deja operar o no, en este orden: una orden en camino, la conexión, la sesión,
+ * el precio del símbolo, su disponibilidad y el monto mínimo.
+ *
+ * `no-session` es solo para `anonymous`. Si la sesión no se pudo comprobar (`unknown`) o se está
+ * comprobando, la cookie puede seguir vigente: no se pide ingresar, pero tampoco se opera, y se
+ * muestra como un problema de conexión. Sin ningún tick no hay precio, igual que `stale`.
  */
-export function ticketStatus({
-  live,
-  stale,
-  session,
-}: {
-  live: boolean;
-  stale: boolean;
-  session: SessionStatus;
-}): TicketBlockedStatus {
-  if (!live) return 'offline';
-  if (session === 'anonymous') return 'no-session';
-  if (stale) return 'stale';
-  return 'engine-off';
+export function ticketStatus(input: TicketStatusInput): TicketStatus {
+  if (input.sending) return 'sending';
+  if (!input.connected) return 'offline';
+  if (input.session === 'anonymous') return 'no-session';
+  if (input.session !== 'authenticated') return 'offline';
+  if (input.symbol === 'stale' || input.symbol === 'no-price') return 'stale';
+  if (input.symbol === 'unavailable') return 'unavailable';
+  if (input.belowMinimum) return 'below-minimum';
+  return 'ready';
 }
 
-/** Texto de cada estado en `i18n`. */
-export const TICKET_STATUS_MESSAGE: Record<TicketBlockedStatus, MessageKey> = {
+/** Texto de cada estado que no deja operar. `ready` lo arma el ticket con el saldo o la posición. */
+export const TICKET_STATUS_MESSAGE: Record<Exclude<TicketStatus, 'ready'>, MessageKey> = {
+  sending: 'ticket.sending',
   offline: 'ticket.offline',
   'no-session': 'ticket.noSession',
   stale: 'ticket.stale',
-  'engine-off': 'ticket.engineOff',
+  unavailable: 'ticket.unavailable',
+  'below-minimum': 'errors.belowMinimum',
 };

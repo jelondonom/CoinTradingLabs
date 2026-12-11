@@ -1,35 +1,175 @@
-import { getInstrument } from '@coin/shared';
-import { useId, useState } from 'react';
+import { getInstrument, MIN_ORDER_USD, type OrderSide } from '@coin/shared';
+import { useEffect, useId, useRef, useState } from 'react';
 import { t } from '../../i18n/index.js';
+import { api } from '../../lib/api/index.js';
 import { cx } from '../../lib/cx.js';
 import { dataValue } from '../../lib/data-value.js';
 import { formatMoney, formatPrice, formatQuantity } from '../../lib/format.js';
 import { LOGIN_ROUTE, navigate } from '../../lib/router.js';
+import { useAccountStore } from '../../stores/account-store.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
-import { estimateQuantity } from './estimate-quantity.js';
+import { symbolState } from '../symbols/symbol-state.js';
+import { estimateOrder, parseAmount, sanitizeAmount } from './order-math.js';
+import { createOrderSender, type OrderIntent } from './order-sender.js';
+import { priceSourceNote } from './price-source.js';
+import { resultView, type ResultView } from './result-view.js';
+import { TicketConfirm } from './ticket-confirm.js';
+import { TicketResult } from './ticket-result.js';
 import { TICKET_STATUS_MESSAGE, ticketStatus } from './ticket-status.js';
 
 const QUICK_AMOUNTS = [100, 1000, 5000] as const;
+/** Un resultado exitoso se borra solo a los 6 s (boceto, pantalla D). Los errores quedan. */
+const SUCCESS_VISIBLE_MS = 6_000;
+
+/** Una sola instancia: el `clientOrderId` pendiente sobrevive si el ticket se oculta (pestañas). */
+const sender = createOrderSender({
+  placeOrder: (order) => api.placeOrder(order),
+  newId: () => crypto.randomUUID(),
+});
 
 /**
- * Ticket simple: el usuario escribe un monto en dólares. Todavía no envía órdenes: el motor de
- * trading no expone el endpoint, así que los botones quedan desactivados con el motivo a la vista.
+ * Ticket por monto (F6, boceto aprobado `ticket-posiciones-v1.html`). El usuario escribe un monto
+ * en USD; Comprar o Vender abren la confirmación y Confirmar envía `POST /api/orders` con
+ * `amountUsd` (D-09). La cantidad, el precio y el resultado los fija el servidor: aquí solo se
+ * estiman para informar.
  */
-export function OrderTicket() {
+export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
   const symbol = useUiStore((state) => state.symbol);
   const tick = useMarketStore((state) => state.ticks[symbol]);
-  const stale = useMarketStore((state) => state.stale[symbol] === true);
-  const live = useMarketStore((state) => state.connection === 'live');
+  const connected = useMarketStore((state) => state.connection === 'live');
+  const symbolNow = useMarketStore((market) =>
+    symbolState({
+      symbol,
+      hasTick: market.ticks[symbol] !== undefined,
+      stale: market.stale[symbol] === true,
+      marketOpen: market.marketOpen[symbol] !== false,
+      connected: market.connection === 'live',
+      msSinceTick: market.clock - (market.receivedAt[symbol] ?? market.clock),
+    }),
+  );
   const session = useSessionStore((state) => state.status);
-  const [amount, setAmount] = useState('1000');
+  const balance = useAccountStore((state) => state.account?.balance);
+  const position = useAccountStore((state) => state.positions.find((p) => p.symbol === symbol));
+
+  const [amountText, setAmountText] = useState('1000');
+  const [confirmSide, setConfirmSide] = useState<OrderSide | null>(null);
+  const [sendingSide, setSendingSide] = useState<OrderSide | null>(null);
+  const [result, setResult] = useState<{ view: ResultView; intent: OrderIntent } | null>(null);
   const inputId = useId();
   const reasonId = useId();
+  const sellReasonId = useId();
+  const buyRef = useRef<HTMLButtonElement>(null);
+  const sellRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<OrderSide | null>(null);
 
   const instrument = getInstrument(symbol);
-  const quantity = estimateQuantity(Number(amount), tick?.ask, instrument.quantityPrecision);
-  const status = ticketStatus({ live, stale, session });
+  const amount = parseAmount(amountText);
+  const estimate = estimateOrder(amount, tick?.ask, instrument.quantityPrecision);
+  const status = ticketStatus({
+    connected,
+    session,
+    symbol: symbolNow,
+    belowMinimum: estimate.belowMinimum,
+    sending: sendingSide !== null,
+  });
+  const ready = status === 'ready';
+  const positionValue = position && tick ? position.quantity * tick.bid : undefined;
+
+  // Otro símbolo: se cierra la confirmación y se borra el resultado de la orden anterior.
+  useEffect(() => {
+    setConfirmSide(null);
+    setResult(null);
+  }, [symbol]);
+
+  useEffect(() => {
+    if (result?.view.state !== 'success') return;
+    const timer = setTimeout(() => setResult(null), SUCCESS_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [result]);
+
+  // Al cerrar la confirmación, el foco vuelve al botón que la abrió. Si se confirmó, espera a que
+  // termine el envío: mientras tanto el botón está desactivado y no puede recibir el foco.
+  useEffect(() => {
+    if (confirmSide !== null || sendingSide !== null || returnFocus.current === null) return;
+    (returnFocus.current === 'buy' ? buyRef : sellRef).current?.focus();
+    returnFocus.current = null;
+  }, [confirmSide, sendingSide]);
+
+  function changeAmount(text: string) {
+    setAmountText(sanitizeAmount(text));
+    setResult(null);
+  }
+
+  function openConfirm(side: OrderSide) {
+    returnFocus.current = side;
+    setResult(null);
+    setConfirmSide(side);
+  }
+
+  async function send(intent: OrderIntent) {
+    setConfirmSide(null);
+    setResult(null);
+    setSendingSide(intent.side);
+    const outcome = await sender.send(intent);
+    setSendingSide(null);
+    if (outcome) setResult({ view: resultView(outcome), intent });
+  }
+
+  const blockedReason = (side: OrderSide): string | null => {
+    if (status !== 'ready') return statusText();
+    if (side === 'sell' && !position) return t('ticket.noPosition', { symbol });
+    return null;
+  };
+
+  function statusText(): string {
+    if (status !== 'ready') {
+      return t(TICKET_STATUS_MESSAGE[status], {
+        symbol,
+        min: formatMoney(MIN_ORDER_USD),
+      });
+    }
+    if (position && positionValue !== undefined) {
+      return t('ticket.holding', {
+        quantity: formatQuantity(position.quantity, instrument.quantityPrecision),
+        symbol,
+        value: formatMoney(positionValue),
+      });
+    }
+    return balance === undefined
+      ? t('ticket.ready')
+      : t('ticket.available', { amount: formatMoney(balance) });
+  }
+
+  const warnings: string[] = [];
+  if (ready && balance !== undefined && estimate.cost !== null && estimate.cost > balance) {
+    warnings.push(t('ticket.overBalance', { amount: formatMoney(balance) }));
+  }
+  if (ready && amount !== null && positionValue !== undefined && amount > positionValue) {
+    warnings.push(t('ticket.overPosition', { symbol, value: formatMoney(positionValue) }));
+  }
+
+  const confirm =
+    confirmSide !== null && amount !== null ? (
+      <TicketConfirm
+        side={confirmSide}
+        symbol={symbol}
+        amountUsd={amount}
+        price={confirmSide === 'buy' ? tick?.ask : tick?.bid}
+        blockedReason={blockedReason(confirmSide)}
+        layout={isDesktop ? 'inline' : 'sheet'}
+        onCancel={() => setConfirmSide(null)}
+        onConfirm={() => void send({ symbol, side: confirmSide, amountUsd: amount })}
+      />
+    ) : null;
+
+  // En escritorio la confirmación ocupa la columna del ticket, sin tapar la gráfica (P1).
+  if (confirm && isDesktop) return confirm;
+
+  const sending = sendingSide !== null;
+  const sellBlocked = blockedReason('sell');
+  const buyBlocked = blockedReason('buy');
 
   return (
     <div className="flex flex-col gap-3 bg-surface p-3">
@@ -43,21 +183,23 @@ export function OrderTicket() {
             id={inputId}
             data-testid="ticket-amount"
             inputMode="decimal"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ''))}
+            value={amountText}
+            disabled={sending}
+            onChange={(event) => changeAmount(event.target.value)}
             className="min-w-0 flex-1 bg-transparent py-2 text-lg font-bold tabular-nums outline-none"
           />
         </div>
         <p
           data-testid="ticket-estimate"
-          data-value={dataValue(quantity)}
+          data-value={dataValue(estimate.quantity ?? undefined)}
           className="mt-1 text-xs text-muted"
         >
-          {quantity === null
+          {estimate.quantity === null || estimate.cost === null
             ? t('ticket.noEstimate')
             : t('ticket.estimate', {
-                quantity: formatQuantity(quantity, instrument.quantityPrecision),
+                quantity: formatQuantity(estimate.quantity, instrument.quantityPrecision),
                 symbol,
+                cost: formatMoney(estimate.cost),
               })}
         </p>
       </div>
@@ -68,11 +210,12 @@ export function OrderTicket() {
             key={option}
             type="button"
             data-testid={`ticket-quick-${option}`}
-            aria-pressed={Number(amount) === option}
-            onClick={() => setAmount(String(option))}
+            aria-pressed={amount === option}
+            disabled={sending}
+            onClick={() => changeAmount(String(option))}
             className={cx(
               'min-h-11 flex-1 rounded-md border text-sm tabular-nums lg:min-h-9',
-              Number(amount) === option
+              amount === option
                 ? 'border-text bg-text font-semibold text-surface'
                 : 'border-line text-muted',
             )}
@@ -84,36 +227,48 @@ export function OrderTicket() {
 
       <div className="grid grid-cols-2 gap-2.5">
         <button
+          ref={sellRef}
           type="button"
           data-testid="ticket-sell"
-          disabled
-          aria-describedby={reasonId}
+          disabled={sellBlocked !== null}
+          aria-describedby={status === 'ready' && sellBlocked ? sellReasonId : reasonId}
+          onClick={() => openConfirm('sell')}
           className="flex min-h-14 flex-col items-center justify-center rounded-xl border-2 border-down font-bold text-down disabled:opacity-60"
         >
           <span>
-            <span aria-hidden="true">▼ </span>
-            {t('ticket.sell')}
+            <span aria-hidden="true">{sendingSide === 'sell' ? '◌ ' : '▼ '}</span>
+            {sendingSide === 'sell' ? t('ticket.sendingButton') : t('ticket.sell')}
           </span>
           <span className="text-xs font-normal tabular-nums">
             {formatPrice(tick?.bid, instrument.pricePrecision)}
           </span>
         </button>
         <button
+          ref={buyRef}
           type="button"
           data-testid="ticket-buy"
-          disabled
+          disabled={buyBlocked !== null}
           aria-describedby={reasonId}
+          onClick={() => openConfirm('buy')}
           className="flex min-h-14 flex-col items-center justify-center rounded-xl border-2 border-up bg-up font-bold text-surface disabled:opacity-60"
         >
           <span>
-            <span aria-hidden="true">▲ </span>
-            {t('ticket.buy')}
+            <span aria-hidden="true">{sendingSide === 'buy' ? '◌ ' : '▲ '}</span>
+            {sendingSide === 'buy' ? t('ticket.sendingButton') : t('ticket.buy')}
           </span>
           <span className="text-xs font-normal tabular-nums">
             {formatPrice(tick?.ask, instrument.pricePrecision)}
           </span>
         </button>
       </div>
+
+      {result && (
+        <TicketResult
+          view={result.view}
+          retryDisabled={sending}
+          onRetry={() => void send(result.intent)}
+        />
+      )}
 
       <p
         id={reasonId}
@@ -122,7 +277,7 @@ export function OrderTicket() {
         className="rounded-md bg-raised px-2.5 py-2 text-xs"
       >
         <span aria-hidden="true">ⓘ </span>
-        {t(TICKET_STATUS_MESSAGE[status], { symbol })}
+        {statusText()}
         {status === 'no-session' && (
           <>
             {' '}
@@ -137,7 +292,19 @@ export function OrderTicket() {
           </>
         )}
       </p>
-      <p className="text-xs text-muted">{t('ticket.simulated')}</p>
+      {ready && !position && (
+        <p id={sellReasonId} className="text-xs text-muted">
+          {t('ticket.noPosition', { symbol })}
+        </p>
+      )}
+      {warnings.map((warning) => (
+        <p key={warning} className="text-xs text-down">
+          <span aria-hidden="true">⚠ </span>
+          {warning}
+        </p>
+      ))}
+      <p className="text-xs text-muted">{priceSourceNote(symbol)}</p>
+      {confirm}
     </div>
   );
 }
