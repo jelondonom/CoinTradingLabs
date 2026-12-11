@@ -7,7 +7,9 @@
   Gerente del 2026-11-23), y la regla 5 tomó D-22: son 42 nombres. El 2026-12-03 se sumaron los
   valores de D-29 (`below-minimum` y `sending` en `ticket-status`, `stale` sin conexión), el
   ranking del contrato 2.1 (`isMe` y `me`), el estado `no-rank` de `ranking-me` (G1 del Gerente) y
-  `tab-ranking`, propuesto por QA hasta que el Frontend lo aplique. Es la lista que aplica
+  `tab-ranking`, propuesto por QA hasta que el Frontend lo aplique. El 2026-12-11, con la tarea F6
+  del Frontend (aviso del Gerente del 2026-12-10), `ticket-status` sumó `unavailable` y quitó
+  `engine-off`, y se sumaron `position-confirm` y `position-cancel`. Es la lista que aplica
   `apps/web` y la que usan las pruebas de `tests/e2e/`.
 - QA mantiene esta lista; el Frontend la aplica. Un nombre, un atributo o un valor de `data-state` no
   se cambia ni se borra sin avisar a QA en el PR, para que QA actualice este archivo.
@@ -100,18 +102,18 @@ del panel inferior. El ranking de escritorio va en esa pestaña (D-29).
 
 ### Ticket
 
-| `data-testid`          | Qué es                                            | Atributos                                                                                         | Propuso                                                            |
-| ---------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `ticket-amount`        | Campo del monto en USD                            | —                                                                                                 | Frontend                                                           |
-| `ticket-quick-<monto>` | Botón de monto rápido: hoy `100`, `1000`, `5000`  | `aria-pressed`                                                                                    | QA                                                                 |
-| `ticket-estimate`      | Cantidad estimada                                 | `data-value`                                                                                      | QA                                                                 |
-| `ticket-status`        | Por qué el ticket está o no habilitado            | `data-state`: `ready`, `offline`, `stale`, `engine-off`, `no-session`, `below-minimum`, `sending` | QA (`no-session`: Frontend, F4; `below-minimum` y `sending`: D-29) |
-| `ticket-buy`           | Botón "Comprar"                                   | —                                                                                                 | Frontend                                                           |
-| `ticket-sell`          | Botón "Vender"                                    | —                                                                                                 | Frontend (Q6)                                                      |
-| `ticket-confirm`       | Botón "Confirmar" de la ventana de confirmación   | —                                                                                                 | Frontend                                                           |
-| `ticket-cancel`        | Botón "Cancelar" de la ventana de confirmación    | —                                                                                                 | QA                                                                 |
-| `ticket-result`        | Mensaje de resultado de la orden                  | `data-state`: `success`, `error`; `data-error-code`                                               | Frontend (los atributos son de QA)                                 |
-| `ticket-login`         | Enlace "Ingresar" del ticket cuando no hay sesión | —                                                                                                 | Frontend (F4)                                                      |
+| `data-testid`          | Qué es                                            | Atributos                                                                                          | Propuso                                                                                         |
+| ---------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `ticket-amount`        | Campo del monto en USD                            | —                                                                                                  | Frontend                                                                                        |
+| `ticket-quick-<monto>` | Botón de monto rápido: hoy `100`, `1000`, `5000`  | `aria-pressed`                                                                                     | QA                                                                                              |
+| `ticket-estimate`      | Cantidad estimada                                 | `data-value`                                                                                       | QA                                                                                              |
+| `ticket-status`        | Por qué el ticket está o no habilitado            | `data-state`: `ready`, `offline`, `stale`, `unavailable`, `no-session`, `below-minimum`, `sending` | QA (`no-session`: Frontend, F4; `below-minimum` y `sending`: D-29; `unavailable`: Frontend, F6) |
+| `ticket-buy`           | Botón "Comprar"                                   | —                                                                                                  | Frontend                                                                                        |
+| `ticket-sell`          | Botón "Vender"                                    | —                                                                                                  | Frontend (Q6)                                                                                   |
+| `ticket-confirm`       | Botón "Confirmar" de la ventana de confirmación   | —                                                                                                  | Frontend                                                                                        |
+| `ticket-cancel`        | Botón "Cancelar" de la ventana de confirmación    | —                                                                                                  | QA                                                                                              |
+| `ticket-result`        | Mensaje de resultado de la orden                  | `data-state`: `success`, `error`; `data-error-code`                                                | Frontend (los atributos son de QA)                                                              |
+| `ticket-login`         | Enlace "Ingresar" del ticket cuando no hay sesión | —                                                                                                  | Frontend (F4)                                                                                   |
 
 `no-session` (F4): el visitante entró como invitado con `login-guest`. Los botones de orden quedan
 deshabilitados con el motivo escrito y `ticket-login` lleva a `/ingreso`.
@@ -119,8 +121,9 @@ deshabilitados con el motivo escrito y `ticket-login` lleva a `/ingreso`.
 `below-minimum` (D-29): el monto estimado no llega a `MIN_ORDER_USD`; ver "Monto menor al mínimo"
 más abajo. `sending` (D-29): la orden salió y todavía no llega la respuesta.
 
-`engine-off` se queda (Gerente, 2026-12-03). La tarea F6 del Frontend todavía puede quitarlo o sumar
-`no-price` y `unavailable`: el Frontend lo avisa en ese PR y QA actualiza esta tabla.
+`unavailable` (F6): el ticket no deja operar el símbolo elegido. `engine-off` sale con F6 (aviso
+del Gerente, 2026-12-10). El detalle de cuándo aparece lo fija el PR de F6; QA lo vuelve a revisar
+contra ese código [SIN VERIFICAR: F6 todavía no está en `main` el 2026-12-11].
 
 ### Cuenta
 
@@ -135,12 +138,14 @@ muestra el saldo inicial fijo (100.000), no el real: ninguna prueba debe depende
 
 ### Posiciones
 
-| `data-testid`              | Qué es                         | Atributos    | Propuso  |
-| -------------------------- | ------------------------------ | ------------ | -------- |
-| `position-row-<símbolo>`   | Fila de una posición abierta   | —            | Frontend |
-| `position-pnl-<símbolo>`   | P&L de esa posición            | `data-value` | Frontend |
-| `position-close-<símbolo>` | Botón "Cerrar" de esa posición | —            | Frontend |
-| `positions-empty`          | Mensaje de "sin posiciones"    | —            | QA       |
+| `data-testid`              | Qué es                                                 | Atributos    | Propuso       |
+| -------------------------- | ------------------------------------------------------ | ------------ | ------------- |
+| `position-row-<símbolo>`   | Fila de una posición abierta                           | —            | Frontend      |
+| `position-pnl-<símbolo>`   | P&L de esa posición                                    | `data-value` | Frontend      |
+| `position-close-<símbolo>` | Botón "Cerrar" de esa posición                         | —            | Frontend      |
+| `position-confirm`         | Botón "Confirmar" de la ventana que confirma el cierre | —            | Frontend (F6) |
+| `position-cancel`          | Botón "Cancelar" de esa ventana                        | —            | Frontend (F6) |
+| `positions-empty`          | Mensaje de "sin posiciones"                            | —            | QA            |
 
 ### Historial
 
@@ -195,7 +200,7 @@ de vista con `nav-*` y `tab-*` antes de cada paso.
 | 2. Ver la gráfica con historial y precio en vivo | Elige el símbolo, espera la gráfica lista y la conexión en vivo, cambia de temporalidad y ve que el precio cambia    | `header-symbol` o `symbols-search`, `symbol-row-<símbolo>`, `chart`, `chart-interval-<intervalo>`, `connection-status`, `header-price` |
 | 3. Comprar por monto                             | Pone el monto, compara la estimación, confirma y lee el resultado. Caso de error: menos de 10 USD da `below_minimum` | `ticket-amount` o `ticket-quick-<monto>`, `ticket-estimate`, `ticket-status`, `ticket-buy`, `ticket-confirm`, `ticket-result`          |
 | 4. Ver la posición con P&L vivo                  | Encuentra la posición y ve cambiar su P&L                                                                            | `position-row-<símbolo>`, `position-pnl-<símbolo>`                                                                                     |
-| 5. Cerrar                                        | Cierra la posición y ve que desaparece y que queda en el historial                                                   | `position-close-<símbolo>`, `positions-empty`, `history-row`                                                                           |
+| 5. Cerrar                                        | Cierra la posición y ve que desaparece y que queda en el historial                                                   | `position-close-<símbolo>`, `position-confirm`, `positions-empty`, `history-row`                                                       |
 | 6. Saldo y P&L realizado                         | Compara saldo, equity y P&L realizado con `GET /account`                                                             | `account-balance`, `account-equity`, `account-realized-pnl`                                                                            |
 | 7. Aparecer en el ranking                        | Abre el ranking (`nav-ranking` en celular, `tab-ranking` en escritorio) y encuentra su fila                          | `ranking-me`, `ranking-row-<puesto>` con `data-me="true"`                                                                              |
 
