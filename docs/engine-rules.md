@@ -241,15 +241,16 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
   `Retry-After` y un 401 sigue siendo `unauthorized`.
 - Un error no controlado responde 500 `internal` con un mensaje fijo. El detalle va solo al log.
 
-| Ruta                | Sesión | Qué hace                                                                                        |
-| ------------------- | ------ | ----------------------------------------------------------------------------------------------- |
-| `POST /auth/login`  | No     | Recibe `loginRequestSchema`; responde `loginResponseSchema` y la cookie `coin_session`          |
-| `POST /auth/logout` | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                          |
-| `POST /orders`      | Sí     | Recibe `placeOrderRequestSchema` (`quantity` o `amountUsd`) y devuelve la orden (`orderSchema`) |
-| `GET /account`      | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)              |
-| `GET /orders`       | Sí     | Recibe `ordersQuerySchema`; devuelve `ordersResponseSchema`, de la más nueva a la más antigua   |
-| `GET /positions`    | Sí     | Devuelve `positionsResponseSchema`: las posiciones abiertas, como en `GET /account`             |
-| WS `/ws/account`    | Sí     | Snapshot y eventos de la cuenta (`accountServerMessageSchema`); ver abajo                       |
+| Ruta                        | Sesión | Qué hace                                                                                            |
+| --------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `POST /auth/login`          | No     | Recibe `loginRequestSchema`; responde `loginResponseSchema` y la cookie `coin_session`              |
+| `POST /auth/logout`         | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                              |
+| `POST /orders`              | Sí     | Recibe `placeOrderRequestSchema` (`quantity` o `amountUsd`) y devuelve la orden (`orderSchema`)     |
+| `GET /account`              | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)                  |
+| `GET /orders`               | Sí     | Recibe `ordersQuerySchema`; devuelve `ordersResponseSchema`, de la más nueva a la más antigua       |
+| `GET /positions`            | Sí     | Devuelve `positionsResponseSchema`: las posiciones abiertas, como en `GET /account`                 |
+| `POST /positions/:id/close` | Sí     | Recibe `closePositionRequestSchema`; vende la posición completa y devuelve la orden (`orderSchema`) |
+| WS `/ws/account`            | Sí     | Snapshot y eventos de la cuenta (`accountServerMessageSchema`); ver abajo                           |
 
 - **`GET /account`** (tarea 6): `account` trae además `realizedPnl` (suma de `realized_pnl` de
   todas las posiciones de la cuenta, abiertas y cerradas) y `unrealizedPnl` (suma de las abiertas,
@@ -265,6 +266,17 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
   ajeno.
 - **`GET /positions`** (contrato 2.1, A10): la misma lectura de `GET /account` (L1, Gerente,
   2026-12-05), así que las dos pantallas coinciden al centavo.
+- **`POST /positions/:id/close`** (tarea 8): vende toda la cantidad de la posición con una orden
+  market al `bid`, aunque valga menos de 10 USD (D-31: la venta de toda la posición está exenta
+  del mínimo, §5). Responde 201 con la orden nueva, ejecutada o rechazada (sin precio, precio
+  obsoleto o mercado cerrado: la posición sigue abierta).
+  - Un `clientOrderId` que la cuenta ya usó devuelve la orden original con 200, sea cual sea y
+    aunque la posición ya no exista (C1, Gerente, 2026-12-10).
+  - Una posición de otra cuenta, ya cerrada o que no existe responde el mismo 404 `not_found`, con
+    el mismo cuerpo: no se revela cuál de los tres casos es (D-27). Un `:id` que no es UUID → 400.
+  - Cuenta en el límite D-13 de órdenes, igual que `POST /orders`. En `audit_logs` la orden lleva
+    `source: 'close_position'` y el `positionId`. Emite los mismos eventos del WS que una venta:
+    `order.filled`, `position.closed` y `account.update`.
 - **WS de cuenta** (`/ws/account`, tarea 5, D-04):
   - **`Origin`**: tiene que estar en `API_ALLOWED_ORIGINS` (obligatoria en producción; en
     desarrollo, `http://localhost:5173`). Fuera de la lista, o sin cabecera `Origin` (B3), responde
