@@ -96,12 +96,14 @@ services:
       context: ..
       dockerfile: infra/docker/market-data.Dockerfile
     image: coin-market-data:${COIN_IMAGE_TAG:-local}
-    # Sin el archivo de secretos: no necesita AUTH_TOKEN_SECRET ni la clave de la base.
+    # Sin el archivo de secretos: no necesita AUTH_TOKEN_SECRET. La base, con el mismo usuario que
+    # la API (G4 de Datos): velas de 1m e instrumentos operables.
     environment:
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
       MARKET_DATA_HOST: 0.0.0.0
       MARKET_DATA_PORT: '3001'
+      DATABASE_URL: postgresql://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
       REDIS_URL: redis://redis:6379
       FEED: ${FEED:-live}
       ALLOW_MOCK_FEED_IN_PRODUCTION: ${ALLOW_MOCK_FEED_IN_PRODUCTION:-false}
@@ -112,6 +114,8 @@ services:
       timeout: 3s
       retries: 20
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
 

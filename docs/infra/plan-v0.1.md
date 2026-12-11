@@ -150,6 +150,17 @@ validate`.
   local con `FEED=live` (ADR-0006, "Consecuencias"). Archivos: `infra/docker/*.Dockerfile`,
   `infra/Caddyfile`, `infra/compose.prod.yml`, `.dockerignore`, `.env.example` y ADR-0006.
 
+## P5.1 — `DATABASE_URL` para market-data (G4 de Datos)
+
+- **Pedido del Gerente (2026-12-10):** market-data lee la base desde el paso 4a de Datos (velas de
+  1m e instrumentos operables). Va primero porque frena ese merge.
+- **Cambio:** en `infra/compose.prod.yml`, market-data recibe `DATABASE_URL` con el mismo usuario
+  de la base que la API y espera a que `postgres` esté sano; `.env.example` lo dice. Sigue sin el
+  archivo de secretos (no ve `AUTH_TOKEN_SECRET`). `db-restore.sh` ya para market-data antes de
+  recrear la base.
+- **Verificación:** `docker compose config` muestra la variable y la dependencia.
+- **Estado:** en PR (`fix/compose-market-data-db`).
+
 ## P6 — Scripts de despliegue, rollback, respaldo y restauración
 
 - **Objetivo:** operar un VPS Linux con Docker sin pasos manuales sueltos.
