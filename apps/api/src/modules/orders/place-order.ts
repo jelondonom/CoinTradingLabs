@@ -1,4 +1,9 @@
-import { staleAfterMs, type PlaceOrderRequest } from '@coin/shared';
+import {
+  staleAfterMs,
+  symbolSchema,
+  type InstrumentSymbol,
+  type PlaceOrderRequest,
+} from '@coin/shared';
 import { isUniqueViolation, type Tx } from '../../db/prisma.js';
 import {
   ZERO,
@@ -34,6 +39,14 @@ function text(value: { toFixed(): string }): string {
 }
 
 /**
+ * Lo que pide el cliente: una orden de `POST /orders`, o cerrar una posición completa con
+ * `POST /positions/:id/close` (tarea 8).
+ */
+type OrderIntent =
+  | { kind: 'order'; request: PlaceOrderRequest }
+  | { kind: 'close'; positionId: string; clientOrderId: string };
+
+/**
  * Ejecuta una orden market para la cuenta. El cliente solo aporta símbolo, lado, cantidad o monto
  * en USD (D-09) y `clientOrderId`: el precio sale del último tick del servidor.
  *
@@ -46,8 +59,39 @@ export function placeOrder(
   request: PlaceOrderRequest,
   log?: OrderEventsLogger,
 ): Promise<PlaceOrderResult> {
+  return runOrder(deps, accountId, { kind: 'order', request }, log);
+}
+
+/**
+ * Cierra la posición completa con una venta market al `bid` (tarea 8). Se permite aunque valga
+ * menos de 10 USD (D-31): el motor exime del mínimo la venta de toda la posición.
+ *
+ * - Un `clientOrderId` ya usado por la cuenta devuelve la orden original, sea cual sea, aunque la
+ *   posición ya no exista (C1, Gerente, 2026-12-10).
+ * - Una posición de otra cuenta, ya cerrada o que no existe da el mismo 404, sin revelar cuál de
+ *   los tres casos es (D-27).
+ * - Sin precio vigente o con el mercado cerrado queda una orden rechazada, como en `POST /orders`.
+ */
+export function closePosition(
+  deps: OrderDeps,
+  accountId: string,
+  input: { positionId: string; clientOrderId: string },
+  log?: OrderEventsLogger,
+): Promise<PlaceOrderResult> {
+  return runOrder(deps, accountId, { kind: 'close', ...input }, log);
+}
+
+const positionNotFound = (): Error => notFound('La posición no existe o ya está cerrada.');
+
+function runOrder(
+  deps: OrderDeps,
+  accountId: string,
+  intent: OrderIntent,
+  log: OrderEventsLogger | undefined,
+): Promise<PlaceOrderResult> {
   return deps.queue.run(accountId, async () => {
-    const clientOrderId = request.clientOrderId ?? null;
+    const clientOrderId =
+      intent.kind === 'order' ? (intent.request.clientOrderId ?? null) : intent.clientOrderId;
 
     const findReplay = async (): Promise<OrderRow | null> =>
       clientOrderId
@@ -59,13 +103,26 @@ export function placeOrder(
     const existing = await findReplay();
     if (existing) return { order: existing, replayed: true };
 
-    const tick = await deps.ticks.getLastTick(request.symbol);
+    // El tick se lee antes de la transacción. En un cierre hace falta el símbolo de la posición;
+    // dentro de la transacción se vuelve a buscar con la cuenta bloqueada.
+    let symbol: InstrumentSymbol;
+    if (intent.kind === 'order') {
+      symbol = intent.request.symbol;
+    } else {
+      const position = await deps.db.position.findFirst({
+        where: { id: intent.positionId, accountId, closedAt: null },
+        select: { symbol: true },
+      });
+      if (!position) throw positionNotFound();
+      symbol = symbolSchema.parse(position.symbol);
+    }
+    const tick = await deps.ticks.getLastTick(symbol);
     const now = deps.now();
 
     let order: OrderRow;
     try {
       order = await deps.db.$transaction((tx) =>
-        executeInTransaction(tx, { accountId, request, tick, now }),
+        executeInTransaction(tx, { accountId, intent, symbol, tick, now }),
       );
     } catch (error) {
       // Otro proceso guardó la misma orden entre la consulta y la escritura.
@@ -128,22 +185,29 @@ async function publishOrderEvents(
   }
 }
 
+/** Tamaño de la orden: una cantidad (pedida o la de la posición que se cierra) o un monto (D-09). */
+type OrderSize = { quantity: Decimal } | { amountUsd: number };
+
+function sizeOf(request: PlaceOrderRequest): OrderSize {
+  if (request.amountUsd !== undefined) return { amountUsd: request.amountUsd };
+  if (request.quantity === undefined) throw new Error('El contrato exige quantity o amountUsd.');
+  return { quantity: dec(request.quantity) };
+}
+
 /**
- * Corre el motor con la cantidad pedida o, si la orden es por monto, con la que calcula el motor
- * (D-09). Una cantidad calculada que no cabe en `orders.quantity` (monto enorme sobre un precio
- * muy bajo) se rechaza con `invalid_quantity` y se guarda con cantidad 0: se puede guardar porque
- * la orden lleva su `amountUsd`, y el monto ya se validó contra su columna en la ruta.
+ * Corre el motor con la cantidad o, si la orden es por monto, con la que calcula el motor (D-09).
+ * Una cantidad calculada que no cabe en `orders.quantity` (monto enorme sobre un precio muy bajo)
+ * se rechaza con `invalid_quantity` y se guarda con cantidad 0: se puede guardar porque la orden
+ * lleva su `amountUsd`, y el monto ya se validó contra su columna en la ruta.
  */
 function sizeAndExecute(
   input: Omit<MarketOrderInput, 'quantity'>,
-  request: PlaceOrderRequest,
+  size: OrderSize,
 ): { quantity: Decimal; result: MarketOrderResult } {
-  if (request.amountUsd === undefined) {
-    if (request.quantity === undefined) throw new Error('El contrato exige quantity o amountUsd.');
-    const quantity = dec(request.quantity);
-    return { quantity, result: executeMarketOrder({ ...input, quantity }) };
+  if ('quantity' in size) {
+    return { quantity: size.quantity, result: executeMarketOrder({ ...input, ...size }) };
   }
-  const sized = executeAmountOrder({ ...input, amountUsd: request.amountUsd });
+  const sized = executeAmountOrder({ ...input, amountUsd: size.amountUsd });
   if (!fitsQuantityColumn(sized.quantity)) {
     return { quantity: ZERO, result: { status: 'rejected', reason: 'invalid_quantity' } };
   }
@@ -152,9 +216,15 @@ function sizeAndExecute(
 
 async function executeInTransaction(
   tx: Tx,
-  input: { accountId: string; request: PlaceOrderRequest; tick: EngineTick | null; now: number },
+  input: {
+    accountId: string;
+    intent: OrderIntent;
+    symbol: InstrumentSymbol;
+    tick: EngineTick | null;
+    now: number;
+  },
 ): Promise<OrderRow> {
-  const { accountId, request, tick, now } = input;
+  const { accountId, intent, symbol, tick, now } = input;
   const at = new Date(now);
 
   // Bloquea la fila de la cuenta: ninguna otra transacción la lee ni la cambia hasta terminar.
@@ -166,11 +236,26 @@ async function executeInTransaction(
     where: { id: accountId },
     include: { competition: true },
   });
-  const instrument = await tx.instrument.findUnique({ where: { symbol: request.symbol } });
-  if (!instrument) throw new Error(`El instrumento ${request.symbol} no está en el catálogo.`);
+  const instrument = await tx.instrument.findUnique({ where: { symbol } });
+  if (!instrument) throw new Error(`El instrumento ${symbol} no está en el catálogo.`);
+  // En un cierre, la misma posición, todavía abierta: otro proceso pudo cerrarla entre la lectura
+  // del tick y el bloqueo de la cuenta. La venta es siempre por toda la cantidad.
   const position = await tx.position.findFirst({
-    where: { accountId, symbol: request.symbol, closedAt: null },
+    where:
+      intent.kind === 'close'
+        ? { id: intent.positionId, accountId, symbol, closedAt: null }
+        : { accountId, symbol, closedAt: null },
   });
+  let side: PlaceOrderRequest['side'];
+  let size: OrderSize;
+  if (intent.kind === 'close') {
+    if (!position) throw positionNotFound();
+    side = 'sell';
+    size = { quantity: dec(position.quantity.toString()) };
+  } else {
+    side = intent.request.side;
+    size = sizeOf(intent.request);
+  }
 
   const engineInput: Omit<MarketOrderInput, 'quantity'> = {
     now,
@@ -186,28 +271,32 @@ async function executeInTransaction(
     tick,
     // El umbral del símbolo sale de la misma función que usa market-data (D-11): si la pantalla
     // muestra el precio vigente, el motor también lo acepta.
-    staleAfterMs: staleAfterMs(request.symbol),
+    staleAfterMs: staleAfterMs(symbol),
     balance: account.balance.toString(),
     position: position && {
       quantity: position.quantity.toString(),
       costBasis: position.costBasis.toString(),
       realizedPnl: position.realizedPnl.toString(),
     },
-    side: request.side,
+    side,
   };
-  const { quantity, result } = sizeAndExecute(engineInput, request);
-  const amountUsd = request.amountUsd === undefined ? null : text(dec(request.amountUsd));
+  const { quantity, result } = sizeAndExecute(engineInput, size);
+  const amountUsd = 'amountUsd' in size ? text(dec(size.amountUsd)) : null;
 
   const orderBase = {
     accountId,
-    clientOrderId: request.clientOrderId ?? null,
-    symbol: request.symbol,
-    side: request.side,
-    type: request.type,
+    clientOrderId:
+      intent.kind === 'order' ? (intent.request.clientOrderId ?? null) : intent.clientOrderId,
+    symbol,
+    side,
+    type: 'market' as const,
     quantity: text(quantity),
     amountUsd,
     createdAt: at,
   };
+  // En la auditoría, de dónde vino la orden: un cierre lleva la posición que pidió cerrar.
+  const source =
+    intent.kind === 'close' ? { source: 'close_position', positionId: intent.positionId } : {};
   const tickAudit = tick && { bid: text(dec(tick.bid)), ask: text(dec(tick.ask)), ts: tick.ts };
 
   if (result.status === 'rejected') {
@@ -221,7 +310,13 @@ async function executeInTransaction(
         action: 'order.rejected',
         entityType: 'order',
         entityId: order.id,
-        payload: { ...orderBase, createdAt: now, reason: result.reason, tick: tickAudit },
+        payload: {
+          ...orderBase,
+          ...source,
+          createdAt: now,
+          reason: result.reason,
+          tick: tickAudit,
+        },
         createdAt: at,
       },
     });
@@ -245,7 +340,7 @@ async function executeInTransaction(
   const savedPosition = position
     ? await tx.position.update({ where: { id: position.id }, data: positionData })
     : await tx.position.create({
-        data: { ...positionData, accountId, symbol: request.symbol, side: 'long', openedAt: at },
+        data: { ...positionData, accountId, symbol, side: 'long', openedAt: at },
       });
 
   const fill = await tx.fill.create({
@@ -253,8 +348,8 @@ async function executeInTransaction(
       orderId: order.id,
       accountId,
       positionId: savedPosition.id,
-      symbol: request.symbol,
-      side: request.side,
+      symbol,
+      side,
       quantity: text(quantity),
       price: text(result.price),
       notional: text(result.notional),
@@ -269,7 +364,7 @@ async function executeInTransaction(
   await tx.ledgerEntry.create({
     data: {
       accountId,
-      type: request.side === 'buy' ? 'trade_buy' : 'trade_sell',
+      type: side === 'buy' ? 'trade_buy' : 'trade_sell',
       amount: text(result.ledgerAmount),
       balanceAfter: text(result.balanceAfter),
       fillId: fill.id,
@@ -290,6 +385,7 @@ async function executeInTransaction(
       entityId: order.id,
       payload: {
         ...orderBase,
+        ...source,
         createdAt: now,
         fillId: fill.id,
         positionId: savedPosition.id,

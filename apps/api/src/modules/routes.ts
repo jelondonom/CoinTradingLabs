@@ -1,10 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import {
+  CLOSE_POSITION_ROUTE,
   LOGIN_PATH,
   LOGOUT_PATH,
   ORDERS_PATH,
   POSITIONS_PATH,
   SESSION_COOKIE_NAME,
+  closePositionRequestSchema,
+  idSchema,
   loginRequestSchema,
   ordersQuerySchema,
   placeOrderRequestSchema,
@@ -23,7 +26,7 @@ import { signToken, verifyToken, type TokenClaims } from './auth/token.js';
 import type { TradingDeps } from './deps.js';
 import { toOrderDto } from './dto.js';
 import { listOrders } from './orders/list-orders.js';
-import { placeOrder } from './orders/place-order.js';
+import { closePosition, placeOrder } from './orders/place-order.js';
 import { fitsQuantityColumn, recordRefusedOrder } from './orders/quantity-column.js';
 
 /** Cookie del dispositivo para el límite de login (D-13). Solo lleva un identificador aleatorio. */
@@ -152,6 +155,25 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
 
     const { order, replayed } = await placeOrder(deps, claims.accountId, body.data, request.log);
     // 201 si la orden se creó ahora; 200 si es la repetición de un `clientOrderId` ya usado.
+    return reply.code(replayed ? 200 : 201).send(toOrderDto(order));
+  });
+
+  // Tarea 8: cierra la posición completa. Mismo límite D-13 que `POST /orders`: también es una
+  // orden.
+  app.post(CLOSE_POSITION_ROUTE, async (request, reply) => {
+    const claims = await authenticate(request, deps);
+    await deps.rateLimits.consumeOrder(claims.accountId);
+    const positionId = idSchema.safeParse((request.params as { id?: unknown }).id);
+    if (!positionId.success) throw validationError('El id de la posición debe ser un UUID.');
+    const body = closePositionRequestSchema.safeParse(request.body);
+    if (!body.success) throw validationError(z.prettifyError(body.error));
+
+    const { order, replayed } = await closePosition(
+      deps,
+      claims.accountId,
+      { positionId: positionId.data, clientOrderId: body.data.clientOrderId },
+      request.log,
+    );
     return reply.code(replayed ? 200 : 201).send(toOrderDto(order));
   });
 
