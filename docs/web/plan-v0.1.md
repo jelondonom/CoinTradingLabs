@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-06 · `main` revisado en `a21a448` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-11 · `main` revisado en `3872d53` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -159,7 +159,7 @@ Plan original:
     órdenes de prueba, se atenúa con la API caída y vuelve con un snapshot nuevo; un logout desde
     fuera cierra con 4401 y lleva a `/ingreso` con "Tu sesión terminó".
 
-### P4. F6: ticket por monto — espera a la tarea 7 del Backend
+### P4. F6: ticket por monto — hecho (2026-12-11)
 
 - **Objetivo:** `POST /api/orders` con `amountUsd` y confirmación, y el resultado en
   `ticket-result`, con `data-state` y `data-error-code`.
@@ -174,8 +174,7 @@ Plan original:
   - Confirmación en hoja inferior en móvil y en la misma columna del ticket en escritorio.
   - Aviso (no bloqueo) si el costo estimado supera lo disponible; decide `insufficient_funds`.
   - "Vender" desactivado con su motivo sin posición en el símbolo; vender todo va por "Cerrar".
-  - Pie nuevo con la redacción del reglamento (D-08): "Dinero ficticio de práctica. Precios de
-    Binance que pueden diferir de los de la bolsa; vale el precio de la plataforma."
+  - Pie según el símbolo (D-33, P2 del 2026-12-10), siempre con "Dinero ficticio de práctica.".
   - Un solo aviso a QA: `ticket-status` (`ready`, `below-minimum`, `sending`, `unavailable`, sin
     `engine-off`) y `position-confirm`/`position-cancel` de P5.
 - **Depende de:** Backend, tarea 7 (`amountUsd`, D-09). Hoy la API no lo acepta. Se programa
@@ -183,6 +182,24 @@ Plan original:
 - **Entregable:** casilla del ticket. Los valores nuevos de `ticket-status` (`below-minimum`,
   `sending`, `ready`…) se proponen al Gerente.
 - **Estimado:** 1 sesión.
+- **Resultado (2026-12-11, con la tarea 7 en `main`, PR #71):**
+  - `order-sender.ts`: el `clientOrderId` se guarda mientras no se sabe si la orden llegó (sin
+    respuesta, error sin el cuerpo del contrato, respuesta inválida o 5xx). Reenviar la misma orden
+    (símbolo, lado y monto) usa el mismo id; otra orden, o la misma tras una respuesta segura,
+    lleva uno nuevo (P1). Nunca dos envíos a la vez.
+  - `ticket-status`: `ready`, `sending`, `offline`, `no-session`, `stale` (también sin ningún
+    precio), `unavailable` y `below-minimum`. Ya no hay `engine-off`. Sesión sin comprobar =
+    `offline`.
+  - Confirmación: hoja modal en 360 px (Esc, "Cancelar" o tocar fuera cierran; Tab no sale) y la
+    columna del ticket en escritorio, con precio y estimación vivos. Mientras está abierta en
+    escritorio no hay `ticket-status`. Enter sostenido no confirma.
+  - `ticket-result`: ejecutada (cantidad, precio y lo gastado o recibido con el centavo del motor),
+    rechazada (motivo y código crudo), 422, 429 con la espera y "No supimos si la orden llegó"
+    con "Reintentar". Un éxito se borra a los 6 s; un error, al cambiar algo.
+  - Verificado contra la API real en 360×740 y 1280×800: compra de 1.000 USD igual a la orden del
+    servidor y al saldo; 10 USD da `below-minimum` (costo estimado 9,53 USD); venta mayor que la
+    posición da `insufficient_position`; con la API apagada, `data-error-code="http"` y
+    "Reintentar" tras encenderla manda el mismo `clientOrderId` y queda una sola orden.
 
 ### P5. F7: posiciones con P&L vivo y Cerrar — espera a las tareas 8 y 5 del Backend
 
@@ -306,5 +323,6 @@ el G8.
 | 12-04    | Gerente    | P2 aprobado: solo dividir; `React.lazy` para la gráfica solo si P7 mide más de 3 s en 4G                                      | P2, P7     |
 | 12-05b   | Gerente    | Bocetos F6 y F7 aprobados (P1–P6); cada pantalla se programa con su endpoint en `main`                                        | P4, P5     |
 | 12-05    | Gerente    | Velas de P6: historial otra vez al reconectar, tras 0 a 3 s al azar; casilla solo con historial visible                       | P6         |
+| 12-10    | Gerente    | F6 aprobado: el monto queda tras ejecutar (id nuevo); pie según el símbolo (D-33); el Gerente avisa a QA                      | P4, P5     |
 | 12-06    | Gerente    | P3 aprobado: en 360 px solo Patrimonio en la barra; Patrimonio sin recálculo hasta P5; invitado con "Saldo inicial"           | P3, P5     |
 | 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)        | P1         |

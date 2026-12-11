@@ -201,7 +201,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
             'min-h-0 flex-1 overflow-y-auto border-line bg-surface lg:block lg:border-l',
           )}
         >
-          <OrderTicket />
+          <OrderTicket isDesktop={isDesktop} />
         </section>
 
         <section

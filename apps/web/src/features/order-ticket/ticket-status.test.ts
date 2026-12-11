@@ -1,36 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.js';
-import { TICKET_STATUS_MESSAGE, ticketStatus } from './ticket-status.js';
+import { TICKET_STATUS_MESSAGE, ticketStatus, type TicketStatusInput } from './ticket-status.js';
 
-const withSession = { session: 'authenticated' as const };
+const READY: TicketStatusInput = {
+  connected: true,
+  session: 'authenticated',
+  symbol: 'live',
+  belowMinimum: false,
+  sending: false,
+};
+const status = (overrides: Partial<TicketStatusInput>) => ticketStatus({ ...READY, ...overrides });
 
 describe('ticketStatus', () => {
+  it('con conexión, sesión, precio vivo y monto suficiente es ready', () => {
+    expect(status({})).toBe('ready');
+  });
+
+  it('una orden en camino es sending, antes que todo', () => {
+    expect(status({ sending: true, connected: false, belowMinimum: true })).toBe('sending');
+  });
+
   it('sin conexión es offline, aunque falte la sesión o el precio esté obsoleto', () => {
-    expect(ticketStatus({ live: false, stale: false, ...withSession })).toBe('offline');
-    expect(ticketStatus({ live: false, stale: true, session: 'anonymous' })).toBe('offline');
+    expect(status({ connected: false })).toBe('offline');
+    expect(status({ connected: false, session: 'anonymous', symbol: 'stale' })).toBe('offline');
   });
 
-  it('con conexión y sin sesión es no-session, antes que el precio obsoleto', () => {
-    expect(ticketStatus({ live: true, stale: false, session: 'anonymous' })).toBe('no-session');
-    expect(ticketStatus({ live: true, stale: true, session: 'anonymous' })).toBe('no-session');
+  it('sin sesión es no-session, antes que el precio obsoleto', () => {
+    expect(status({ session: 'anonymous', symbol: 'stale' })).toBe('no-session');
   });
 
-  it('si la sesión no se pudo comprobar (unknown) o se está comprobando, no pide ingresar', () => {
-    expect(ticketStatus({ live: true, stale: false, session: 'unknown' })).toBe('engine-off');
-    expect(ticketStatus({ live: true, stale: false, session: 'checking' })).toBe('engine-off');
+  it('si la sesión no se pudo comprobar o se está comprobando, no pide ingresar ni deja operar', () => {
+    expect(status({ session: 'unknown' })).toBe('offline');
+    expect(status({ session: 'checking' })).toBe('offline');
   });
 
-  it('con conexión, sesión y precio obsoleto es stale', () => {
-    expect(ticketStatus({ live: true, stale: true, ...withSession })).toBe('stale');
+  it('precio obsoleto o sin ningún precio es stale; deshabilitado es unavailable', () => {
+    expect(status({ symbol: 'stale' })).toBe('stale');
+    expect(status({ symbol: 'no-price' })).toBe('stale');
+    expect(status({ symbol: 'unavailable', belowMinimum: true })).toBe('unavailable');
   });
 
-  it('con conexión, sesión y precio vigente espera al motor: engine-off', () => {
-    expect(ticketStatus({ live: true, stale: false, ...withSession })).toBe('engine-off');
+  it('un monto que no llega al mínimo es below-minimum', () => {
+    expect(status({ belowMinimum: true })).toBe('below-minimum');
   });
 
-  it('cada estado tiene su texto en i18n', () => {
+  it('cada estado que no deja operar tiene su texto', () => {
     for (const key of Object.values(TICKET_STATUS_MESSAGE)) {
-      expect(t(key, { symbol: 'BTCUSD' })).not.toBe('');
+      expect(t(key, { symbol: 'BTCUSD', min: '10,00 USD' })).not.toMatch(/\{|^$/);
     }
   });
 });
