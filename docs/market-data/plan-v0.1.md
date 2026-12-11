@@ -182,9 +182,10 @@ market-data no arranca en producción: bloquea el merge de 4a.
   `gateway/tradable-reader.ts` (lee cada 30 s; si falla conserva la lista y registra la caída y
   la vuelta una vez; símbolos fuera del catálogo se ignoran; sin lecturas superpuestas),
   `stale-tracker.ts` (`symbolStatus(…, enabled)` y `setEnabled`), `index.ts` (primera lectura
-  antes de abrir el puerto, `/health` con `database`), `env.ts` (`DATABASE_URL` obligatoria en
+  antes de abrir el puerto; `/health` con `database` según la última lectura, para responder
+  al momento aunque la base cuelgue), `env.ts` (`DATABASE_URL` obligatoria en
   producción), `testing/test-database.ts` (fuera del build) y `.env.example`.
-- **Evidencia (2026-12-11):** 160 tests de market-data en verde, con el de integración
+- **Evidencia (2026-12-11):** 161 tests de market-data en verde, con el de integración
   `tradable-reader.integration.test.ts` contra Postgres real (base `coin_md_test_tradable`, las
   migraciones del Backend en orden); `pnpm lint` y `pnpm build` en verde. En vivo (`FEED=live`,
   misma base): `/health` con `database: up`; `UPDATE instruments SET tradable = false` en AAPL →

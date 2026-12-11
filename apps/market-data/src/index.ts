@@ -30,8 +30,10 @@ const log = app.server.log;
 const pool = env.databaseUrl
   ? createPool(env.databaseUrl, { error: (details, message) => log.error(details, message) })
   : undefined;
+/** Resultado de la última lectura de `tradable` (cada 30 s), no una consulta nueva: así `/health`
+ * responde al momento aunque Postgres cuelgue. */
 async function databaseUp(): Promise<boolean> {
-  return (await pool?.query('SELECT 1'))?.rowCount === 1;
+  return tradableReader?.healthy ?? false;
 }
 // Sin este manejador, un corte de conexión tumbaría el proceso.
 redis.on('error', (error) => log.debug({ err: error }, 'error de conexión con Redis'));
@@ -70,7 +72,7 @@ async function shutdown(signal: string): Promise<void> {
   await feed?.stop();
   conflator.stop();
   staleTracker.stop();
-  tradableReader?.stop();
+  await tradableReader?.stop();
   await app.server.close();
   redis.disconnect();
   await pool?.end();

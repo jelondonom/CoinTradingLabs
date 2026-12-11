@@ -37,6 +37,7 @@ export class TradableReader {
   private timer: NodeJS.Timeout | undefined;
   private reading: Promise<void> | undefined;
   private failing = false;
+  private readOk = false;
 
   constructor(options: TradableReaderOptions) {
     this.options = options;
@@ -49,9 +50,19 @@ export class TradableReader {
     return this.refresh();
   }
 
-  stop(): void {
+  /** Deja de leer y espera la lectura en curso, para cerrar el pool sin errores falsos. */
+  async stop(): Promise<void> {
     clearInterval(this.timer);
     this.timer = undefined;
+    await this.reading;
+  }
+
+  /**
+   * `true` si la última lectura salió bien. Lo usa `/health`: responde al momento aunque la base
+   * cuelgue, sin esperar los 5 s de una consulta (el healthcheck de Docker corta a los 3 s).
+   */
+  get healthy(): boolean {
+    return this.readOk;
   }
 
   isEnabled(symbol: InstrumentSymbol): boolean {
@@ -71,6 +82,7 @@ export class TradableReader {
     try {
       rows = await this.options.read();
     } catch (error) {
+      this.readOk = false;
       if (!this.failing) {
         this.failing = true;
         this.options.logger.error(
@@ -80,6 +92,7 @@ export class TradableReader {
       }
       return;
     }
+    this.readOk = true;
     if (this.failing) {
       this.failing = false;
       this.options.logger.info({}, 'vuelve la lectura de instruments.tradable');

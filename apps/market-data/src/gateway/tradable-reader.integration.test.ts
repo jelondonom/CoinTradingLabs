@@ -72,15 +72,27 @@ describe.skipIf(!databaseUrl)('instruments.tradable (M3)', () => {
     const url = new URL(databaseUrl as string);
     url.port = '1';
     const deadPool = createPool(url.href, { error: () => {} });
+    let source = pgTradableSource(pool);
     const logged: string[] = [];
     const reader = new TradableReader({
-      read: pgTradableSource(deadPool),
+      read: () => source(),
       onChange: () => {},
       logger: { error: (_d, message) => logged.push(message), info: () => {} },
     });
-    await reader.refresh();
-    expect(logged).toHaveLength(1);
-    expect(reader.isEnabled('AAPL')).toBe(true);
-    await deadPool.end();
+    await pool.query(`UPDATE instruments SET tradable = false WHERE symbol = 'AAPL'`);
+    try {
+      await reader.refresh();
+      expect(reader.isEnabled('AAPL')).toBe(false);
+      expect(reader.healthy).toBe(true);
+
+      source = pgTradableSource(deadPool);
+      await reader.refresh();
+      expect(logged).toHaveLength(1);
+      expect(reader.healthy).toBe(false);
+      expect(reader.isEnabled('AAPL')).toBe(false);
+    } finally {
+      await pool.query(`UPDATE instruments SET tradable = true WHERE symbol = 'AAPL'`);
+      await deadPool.end();
+    }
   });
 });

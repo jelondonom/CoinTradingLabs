@@ -32,7 +32,7 @@ describe('TradableReader (M3)', () => {
     await reader.start();
     expect(reader.isEnabled('AAPL')).toBe(true);
     expect(changes).toEqual([]);
-    reader.stop();
+    await reader.stop();
   });
 
   it('avisa solo cuando un instrumento cambia, y vuelve a avisar al habilitarlo', async () => {
@@ -54,7 +54,7 @@ describe('TradableReader (M3)', () => {
       ['AAPL', false],
       ['AAPL', true],
     ]);
-    reader.stop();
+    await reader.stop();
   });
 
   it('si la lectura falla conserva la última lista y registra la caída y la vuelta una vez', async () => {
@@ -72,7 +72,7 @@ describe('TradableReader (M3)', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(infos.filter((m) => m.startsWith('vuelve'))).toHaveLength(1);
     expect(changes).toEqual([['AAPL', false]]);
-    reader.stop();
+    await reader.stop();
   });
 
   it('la primera lectura no lanza aunque la base falle', async () => {
@@ -80,14 +80,40 @@ describe('TradableReader (M3)', () => {
     await expect(reader.start()).resolves.toBeUndefined();
     expect(errors).toHaveLength(1);
     expect(reader.isEnabled('BTCUSD')).toBe(true);
-    reader.stop();
+    await reader.stop();
+  });
+
+  it('healthy refleja la última lectura y stop espera la lectura en curso', async () => {
+    let fail = false;
+    let finished = 0;
+    const { reader } = setup(async () => {
+      if (fail) throw new Error('base caída');
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      finished++;
+      return [];
+    });
+    expect(reader.healthy).toBe(false);
+    const first = reader.start();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await first;
+    expect(reader.healthy).toBe(true);
+    fail = true;
+    await reader.refresh();
+    expect(reader.healthy).toBe(false);
+    fail = false;
+    const before = finished;
+    void reader.refresh();
+    const stopped = reader.stop();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await stopped;
+    expect(finished).toBe(before + 1);
   });
 
   it('ignora símbolos fuera del catálogo', async () => {
     const { reader, changes } = setup(async () => [{ symbol: 'NOEXISTE', tradable: false }]);
     await reader.start();
     expect(changes).toEqual([]);
-    reader.stop();
+    await reader.stop();
   });
 
   it('no abre una segunda lectura mientras la anterior sigue en curso', async () => {
@@ -104,7 +130,7 @@ describe('TradableReader (M3)', () => {
     expect(calls).toBe(1);
     release([]);
     await first;
-    reader.stop();
+    await reader.stop();
   });
 
   it('pgTradableSource usa solo la consulta del contrato', async () => {
