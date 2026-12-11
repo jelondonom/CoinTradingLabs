@@ -340,6 +340,13 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - lo mismo desde dos instancias de `buildApp` sobre la misma base;
   - órdenes distintas en paralelo en una cuenta: el saldo cuadra con `ledger_entries`.
 - **Verificación:** consultas de conteo en la base y el caso de control.
+- **Hecho (rama `test/qa-paso3-concurrencia`, 2026-12-10):** casos C1 a C7 en
+  `tests/security/orders-concurrency.integration.test.ts` (base `coin_qa_concurrency`), con dos
+  `buildApp` y dos clientes de Prisma. En verde 4 corridas seguidas, solo este archivo. Prueba de
+  romper, una regla a la vez y sin subir nada: sin `FOR UPDATE` (C6, C7), sin repetición tras
+  `isUniqueViolation` (C1, C2, C3), repetición sin `accountId` (C3) y repetición con 201 (C1, C2,
+  C4, C5). Riesgo bajo aceptado (Gerente, 2026-12-10): el mismo `clientOrderId` con otro cuerpo
+  devuelve la orden original sin avisar (C5).
 
 ### Paso 4 — k6 de ráfagas en local (se puede hacer ya; 1 sesión)
 
