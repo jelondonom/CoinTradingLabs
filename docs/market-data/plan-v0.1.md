@@ -1,8 +1,8 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-05 (`main` en `1f7b386`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
+Actualizado: 2026-12-11 (`main` en `3872d53`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
 ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
-órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04 y 2026-12-05. Si este plan choca con
+órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04, 2026-12-05 y 2026-12-10. Si este plan choca con
 `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 Se pone al día en el PR de cada tarea que lo cambie.
 
@@ -13,9 +13,10 @@ Se pone al día en el PR de cada tarea que lo cambie.
 - Flujo: plan del paso → OK del Gerente → código y tests → tests, `pnpm lint` y `pnpm build` →
   `/code-review` → PR con la plantilla llena → CI en verde con `main` al día. El merge lo hace el
   Gerente.
-- Tests: si el cambio no toca la base, basta `pnpm --filter @coin/market-data test` (Gerente,
-  2026-12-03, en G1). Si la toca (paso 4), avisar al Gerente antes de `pnpm test` en la raíz: la
-  base de pruebas se comparte con Backend y QA.
+- Tests: basta `pnpm --filter @coin/market-data test` (Gerente, 2026-12-03, en G1); nunca
+  `pnpm test` en la raíz en local (lo corre el CI). Los de integración usan bases propias
+  `coin_md_test_*` y corren en local sin aviso (Gerente, 2026-12-10, P2 del paso 4); nunca tocan
+  `coin_api_test*` ni `coin_qa_*`.
 - En el mismo PR: la casilla de `docs/checklist-v0.md` (solo con evidencia) y este plan al día.
 - Antes de empezar en una carpeta nueva: `pnpm install` y `pnpm build:shared`.
 
@@ -125,7 +126,7 @@ Se pone al día en el PR de cada tarea que lo cambie.
   inicial (186 pedidos cortos, 11,6 s, peso 720). La prueba con corte real de red es el paso 6;
   la casilla del checklist se marca ahí (Gerente, 2026-12-05).
 
-## Paso 3 — Velas derivadas 5m, 15m, 1h, 4h y 1d — HECHO en `feat/market-data-derived`
+## Paso 3 — Velas derivadas 5m, 15m, 1h, 4h y 1d — HECHO (PR #66)
 
 - **Objetivo:** una sola fuente: las velas mayores salen de las de 1m, en vivo y tras el
   historial de una reconexión. Al reconectar basta pedir 1m: 31 pedidos en vez de 186.
@@ -170,10 +171,32 @@ Se pone al día en el PR de cada tarea que lo cambie.
 
 ## Paso 4 — Guardar en `candles` y leer `tradable` (M3)
 
-- **Objetivo:** las velas sobreviven a un reinicio y `status` marca no operable (D-05, M3).
-- **Archivos:** `apps/market-data/src/candles/pg-candle-store.ts`,
-  `apps/market-data/src/gateway/tradable-reader.ts`, `env.ts` (`DATABASE_URL`, obligatoria en
-  producción), `.env.example`, `package.json` (`pg` 8.23.1 y `@types/pg` 8.23.1, ya aprobados).
+Plan aprobado el 2026-12-10, en dos PR (P1): primero 4a (M3), porque el Frontend lo espera, y
+después 4b (velas en Postgres). G4: el Arquitecto agrega `DATABASE_URL` a market-data en
+`infra/compose.prod.yml` (opción A); un rol de base propio queda para V0.2 (opción B). Sin eso,
+market-data no arranca en producción: bloquea el merge de 4a.
+
+### 4a — `tradable` y `status` M3 — HECHO en `feat/market-data-tradable`
+
+- **Archivos:** `db/pool.ts` (pool de 5, conectar y consultar fallan en 5 s como mucho),
+  `gateway/tradable-reader.ts` (lee cada 30 s; si falla conserva la lista y registra la caída y
+  la vuelta una vez; símbolos fuera del catálogo se ignoran; sin lecturas superpuestas),
+  `stale-tracker.ts` (`symbolStatus(…, enabled)` y `setEnabled`), `index.ts` (primera lectura
+  antes de abrir el puerto; `/health` con `database` según la última lectura, para responder
+  al momento aunque la base cuelgue), `env.ts` (`DATABASE_URL` obligatoria en
+  producción), `testing/test-database.ts` (fuera del build) y `.env.example`.
+- **Evidencia (2026-12-11):** 161 tests de market-data en verde, con el de integración
+  `tradable-reader.integration.test.ts` contra Postgres real (base `coin_md_test_tradable`, las
+  migraciones del Backend en orden); `pnpm lint` y `pnpm build` en verde. En vivo (`FEED=live`,
+  misma base): `/health` con `database: up`; `UPDATE instruments SET tradable = false` en AAPL →
+  `status` `marketOpen: false, stale: false` a los 19,0 s; al habilitarlo, `marketOpen: true` a
+  los 29,9 s; BTCUSD sin cambios y 260 ticks en la prueba; 0 errores en el log.
+
+### 4b — Velas en `candles`
+
+- **Objetivo:** las velas sobreviven a un reinicio de market-data.
+- **Archivos:** `apps/market-data/src/candles/pg-candle-store.ts`, `index.ts` y `history/`
+  (`pg` 8.23.1 y `@types/pg` 8.23.1 ya entraron en 4a con el OK del 2026-11-21).
 - **Comportamiento (contrato en `apps/api/prisma/README.md`):**
   - Pool de máximo 5 conexiones.
   - Upsert por lotes con `unnest` al cerrar velas, sin repetir una vela dentro del lote (queda la
@@ -184,18 +207,14 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - Mientras el `INSERT` no termina, la vela recién cerrada no está ni en el almacén ni como vela
     en curso: un `GET /candles` en esa ventana no la ve. Cerrar ese hueco (por ejemplo, el
     agregador la guarda hasta que se confirme). Hallazgo del `/code-review` del paso 1.
-  - `SELECT symbol, tradable FROM instruments` cada 30 s. Si falla, se conserva la última lista y
-    se registra al caer y al volver.
-  - `symbolStatus()` recibe `enabled`; un cambio de `tradable` publica un `status` nuevo al
-    momento: `marketOpen: false` con `stale: false` si el precio está vigente (M3).
+  - Tras un reinicio el agregador arranca vacío: la primera corrida del historial pide los 6
+    intervalos desde su última vela guardada, no solo 1m, para sembrar las velas mayores.
 - **Depende de:** pasos 1–3. Tabla en `main` (PR #20). Base de tests: ayudante propio en
   `apps/market-data/src/testing/` (D-28).
-- **Tests:** integración con Postgres real (migraciones de `apps/api/prisma/migrations` en orden
-  y un instrumento cargado): lote, upsert del hueco, vela repetida en el lote, lectura de rango;
-  unitarios de `tradable-reader` (falla conserva la lista) y del `status` M3.
-- **Cómo se verifica:** con `pnpm infra:up`, `db:migrate` y `db:seed`, arrancar, reiniciar
-  market-data y ver que `GET /candles` conserva las velas; poner `tradable = false` en un
-  símbolo de la base local y ver en `/ws/market` `marketOpen: false, stale: false` en ≤ 30 s.
+- **Tests:** integración con Postgres real (base `coin_md_test_*`): lote, upsert del hueco, vela
+  repetida en el lote, lectura de rango y CHECK registrada.
+- **Cómo se verifica:** reiniciar market-data y ver que `GET /candles` conserva las velas y que
+  el historial no deja huecos.
 - **Estimado:** 1 sesión.
 
 ## Paso 5 — Feed de repetición

@@ -2,11 +2,16 @@ import { SYMBOLS, staleAfterMs, type InstrumentSymbol, type SymbolStatus } from 
 
 /**
  * Arma el estado de un símbolo. Único lugar donde se decide `marketOpen` (D-05): todo opera 24/7 y
- * un símbolo está cerrado solo si está deshabilitado o su precio está obsoleto. Hoy market-data no
- * tiene fuente de "deshabilitado", así que solo cuenta el precio obsoleto.
+ * un símbolo está cerrado solo si está deshabilitado (`instruments.tradable = false`, M3) o su
+ * precio está obsoleto. Deshabilitado con precio vigente llega `marketOpen: false, stale: false`.
  */
-export function symbolStatus(symbol: InstrumentSymbol, stale: boolean, ts: number): SymbolStatus {
-  return { symbol, stale, marketOpen: !stale, ts };
+export function symbolStatus(
+  symbol: InstrumentSymbol,
+  stale: boolean,
+  ts: number,
+  enabled = true,
+): SymbolStatus {
+  return { symbol, stale, marketOpen: enabled && !stale, ts };
 }
 
 export type StaleTrackerOptions = {
@@ -18,7 +23,13 @@ export type StaleTrackerOptions = {
   now?: () => number;
 };
 
-type State = { stale: boolean; changedAt: number; lastTickAt: number | undefined };
+type State = {
+  stale: boolean;
+  /** `instruments.tradable` (M3). Habilitado hasta que la base diga lo contrario. */
+  enabled: boolean;
+  changedAt: number;
+  lastTickAt: number | undefined;
+};
 
 /**
  * Lleva el estado de cada símbolo. Un símbolo nace desactualizado (todavía no hay precio), pasa a
@@ -39,7 +50,12 @@ export class StaleTracker {
     this.now = options.now ?? Date.now;
     const startedAt = this.now();
     for (const symbol of options.symbols ?? SYMBOLS) {
-      this.states.set(symbol, { stale: true, changedAt: startedAt, lastTickAt: undefined });
+      this.states.set(symbol, {
+        stale: true,
+        enabled: true,
+        changedAt: startedAt,
+        lastTickAt: undefined,
+      });
     }
   }
 
@@ -68,15 +84,28 @@ export class StaleTracker {
     }
   }
 
+  /**
+   * Habilita o deshabilita un símbolo (M3). Si eso cambia `marketOpen`, publica el estado nuevo al
+   * momento; si el precio ya está obsoleto, `marketOpen` sigue en `false` y no hay nada que avisar.
+   */
+  setEnabled(symbol: InstrumentSymbol, enabled: boolean): void {
+    const state = this.states.get(symbol);
+    if (!state || state.enabled === enabled) return;
+    state.enabled = enabled;
+    if (state.stale) return;
+    state.changedAt = this.now();
+    this.onChange(symbolStatus(symbol, state.stale, state.changedAt, enabled));
+  }
+
   status(symbol: InstrumentSymbol): SymbolStatus {
     const state = this.states.get(symbol);
-    const stale = state?.stale ?? true;
-    return symbolStatus(symbol, stale, state?.changedAt ?? this.now());
+    if (!state) return symbolStatus(symbol, true, this.now());
+    return symbolStatus(symbol, state.stale, state.changedAt, state.enabled);
   }
 
   private change(symbol: InstrumentSymbol, state: State, stale: boolean): void {
     state.stale = stale;
     state.changedAt = this.now();
-    this.onChange(symbolStatus(symbol, stale, state.changedAt));
+    this.onChange(symbolStatus(symbol, stale, state.changedAt, state.enabled));
   }
 }

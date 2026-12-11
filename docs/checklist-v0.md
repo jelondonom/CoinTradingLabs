@@ -53,7 +53,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] WebSocket público con suscripción por símbolo y límite de 4/s.
 - [x] Mensaje `status` con precio obsoleto y reconexión con backoff.
 - [x] `staleAfterMs` leído desde `packages/shared` (D-11) — `gateway/stale-tracker.ts` sin copia local; test de umbral por símbolo en `stale-tracker.test.ts`.
-- [x] `marketOpen` en `status` según D-05 — `symbolStatus()` único punto de decisión (abierto salvo precio obsoleto; sin fuente de "deshabilitado" aún, opción A del Gerente); prueba en vivo de 60 s con 31 símbolos.
+- [x] `marketOpen` en `status` según D-05 — `symbolStatus()` único punto de decisión: cerrado si el precio está obsoleto o el instrumento está deshabilitado (`instruments.tradable`, leído cada 30 s, M3, paso 4a); prueba en vivo de 60 s con 31 símbolos. Con `FEED=live` el 2026-12-11, `tradable = false` en AAPL llegó como `marketOpen: false, stale: false` a los 19 s y volvió a los 30 s; test de integración contra Postgres.
 - [ ] Velas de 1m persistidas en la tabla del Backend (D-18).
 - [x] Velas derivadas: 5m, 15m, 1h, 4h y 1d — salen de las de 1m (`candles/derive.ts`, paso 3), volumen 0 (Gerente, P1). Con datos reales del 2026-12-06, sumar las klines de 1m de Binance da exactamente su kline de 1h, 4h y 1d en BTCUSD, ETHUSD, EURUSD, AAPL y XAUUSD (15 de 15); con `FEED=live`, `GET /candles` de 1h y 1d consecutivas. La caída que cruza un período, con corte real de red en el paso 6.
 - [ ] Historial desde Binance al arrancar y tras reconectar, sin huecos.
