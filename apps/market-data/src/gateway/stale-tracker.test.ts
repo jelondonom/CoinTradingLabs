@@ -110,6 +110,34 @@ describe('StaleTracker', () => {
     tracker.stop();
   });
 
+  it('M3: deshabilitar con precio vigente publica marketOpen false y stale false al momento', () => {
+    const { tracker, changes } = setup();
+    tracker.recordTick('AAPL');
+    vi.advanceTimersByTime(200);
+    tracker.setEnabled('AAPL', false);
+    tracker.setEnabled('AAPL', false);
+    expect(changes.at(-1)).toEqual({
+      symbol: 'AAPL',
+      stale: false,
+      marketOpen: false,
+      ts: T0 + 200,
+    });
+    expect(changes).toHaveLength(2);
+    tracker.setEnabled('AAPL', true);
+    expect(changes.at(-1)).toMatchObject({ stale: false, marketOpen: true });
+    tracker.stop();
+  });
+
+  it('M3: deshabilitado y sin precio no avisa; el primer tick llega con marketOpen false', () => {
+    const { tracker, changes } = setup();
+    tracker.setEnabled('AAPL', false);
+    expect(changes).toEqual([]);
+    tracker.recordTick('AAPL');
+    expect(changes).toEqual([{ symbol: 'AAPL', stale: false, marketOpen: false, ts: T0 }]);
+    expect(tracker.status('AAPL')).toMatchObject({ stale: false, marketOpen: false });
+    tracker.stop();
+  });
+
   it('tras stop deja de revisar', () => {
     const { tracker, changes } = setup();
     tracker.recordTick('BTCUSD');
@@ -132,6 +160,15 @@ describe('symbolStatus (D-05)', () => {
       stale: true,
       marketOpen: false,
       ts: 6,
+    });
+  });
+
+  it('cerrado si el instrumento está deshabilitado, aunque el precio esté vigente (M3)', () => {
+    expect(symbolStatus('AAPL', false, 7, false)).toEqual({
+      symbol: 'AAPL',
+      stale: false,
+      marketOpen: false,
+      ts: 7,
     });
   });
 });

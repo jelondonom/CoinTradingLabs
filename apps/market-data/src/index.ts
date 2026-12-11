@@ -1,10 +1,12 @@
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { createFeed } from './adapters/create-feed.js';
+import { createPool } from './db/pool.js';
 import { loadEnv } from './env.js';
 import { RedisTickPublisher } from './gateway/redis-tick-publisher.js';
 import { StaleTracker } from './gateway/stale-tracker.js';
 import { TickConflator } from './gateway/tick-conflator.js';
+import { TradableReader, pgTradableSource } from './gateway/tradable-reader.js';
 import { HistoryBackfill } from './history/backfill.js';
 import { BinanceKlinesClient } from './history/binance-klines.js';
 
@@ -17,9 +19,20 @@ const redis = new Redis(env.redisUrl, {
 });
 const app = await buildApp({
   logLevel: env.logLevel,
-  checks: { redis: async () => (await redis.ping()) === 'PONG' },
+  checks: {
+    redis: async () => (await redis.ping()) === 'PONG',
+    ...(env.databaseUrl ? { database: databaseUp } : {}),
+  },
 });
 const log = app.server.log;
+// Postgres de la API, solo para `instruments.tradable` (M3). Sin DATABASE_URL (solo fuera de
+// producción, `env.ts`), todo instrumento es operable.
+const pool = env.databaseUrl
+  ? createPool(env.databaseUrl, { error: (details, message) => log.error(details, message) })
+  : undefined;
+async function databaseUp(): Promise<boolean> {
+  return (await pool?.query('SELECT 1'))?.rowCount === 1;
+}
 // Sin este manejador, un corte de conexión tumbaría el proceso.
 redis.on('error', (error) => log.debug({ err: error }, 'error de conexión con Redis'));
 const redisPublisher = new RedisTickPublisher(redis, {
@@ -38,6 +51,16 @@ const staleTracker = new StaleTracker({
     else log.debug({ symbol: status.symbol }, 'precio vigente');
   },
 });
+const tradableReader = pool
+  ? new TradableReader({
+      read: pgTradableSource(pool),
+      onChange: (symbol, enabled) => staleTracker.setEnabled(symbol, enabled),
+      logger: {
+        error: (details, message) => log.error(details, message),
+        info: (details, message) => log.info(details, message),
+      },
+    })
+  : undefined;
 
 let closing = false;
 async function shutdown(signal: string): Promise<void> {
@@ -47,8 +70,10 @@ async function shutdown(signal: string): Promise<void> {
   await feed?.stop();
   conflator.stop();
   staleTracker.stop();
+  tradableReader?.stop();
   await app.server.close();
   redis.disconnect();
+  await pool?.end();
   process.exit(0);
 }
 process.on('SIGINT', () => void shutdown('SIGINT'));
@@ -78,6 +103,9 @@ try {
           },
         })
       : undefined;
+  // Antes de abrir el puerto: el primer `status` ya sale con `tradable` leído. Si la base falla,
+  // se registra y se sigue (todo operable hasta la próxima lectura buena).
+  await tradableReader?.start();
   await app.server.listen({ host: env.host, port: env.port });
   conflator.start();
   staleTracker.start();

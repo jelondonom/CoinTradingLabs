@@ -3,6 +3,9 @@ import { z } from 'zod';
 const booleanFlag = z.enum(['true', 'false']).default('false');
 const webSocketUrl = z.string().regex(/^wss?:\/\/\S+$/, 'debe empezar por ws:// o wss://');
 const httpUrl = z.string().regex(/^https?:\/\/\S+$/, 'debe empezar por http:// o https://');
+const postgresUrl = z
+  .string()
+  .regex(/^postgres(ql)?:\/\/\S+$/, 'debe empezar por postgresql:// o postgres://');
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -19,6 +22,7 @@ const envSchema = z.object({
   BINANCE_FUTURES_REST_URL: httpUrl.default('https://fapi.binance.com'),
   MAX_TICKS_PER_SECOND: z.coerce.number().int().min(1).max(20).default(4),
   REDIS_URL: z.url().optional(),
+  DATABASE_URL: postgresUrl.optional(),
 });
 
 const DEV_REDIS_URL = 'redis://localhost:6379';
@@ -44,6 +48,11 @@ export type Env = {
   maxTicksPerSecond: number;
   /** Redis donde se publica el último precio para el motor de trading. */
   redisUrl: string;
+  /**
+   * Postgres de la API: `instruments.tradable` (M3) y, desde el paso 4b, la tabla `candles`. Sin
+   * ella (solo fuera de producción) todos los instrumentos se dan por operables.
+   */
+  databaseUrl?: string;
 };
 
 /** Valida las variables de entorno al arrancar. Lanza un error legible si algo falta. */
@@ -67,6 +76,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (env.NODE_ENV === 'production' && !env.REDIS_URL) {
     throw new Error('Variables de entorno inválidas:\nEn producción REDIS_URL es obligatoria.');
   }
+  if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
+    throw new Error('Variables de entorno inválidas:\nEn producción DATABASE_URL es obligatoria.');
+  }
   return {
     nodeEnv: env.NODE_ENV,
     logLevel: env.LOG_LEVEL,
@@ -81,5 +93,6 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     binanceFuturesRestUrl: env.BINANCE_FUTURES_REST_URL,
     maxTicksPerSecond: env.MAX_TICKS_PER_SECOND,
     redisUrl: env.REDIS_URL ?? DEV_REDIS_URL,
+    ...(env.DATABASE_URL === undefined ? {} : { databaseUrl: env.DATABASE_URL }),
   };
 }
