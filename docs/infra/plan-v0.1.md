@@ -291,6 +291,11 @@ validate`.
   - en el log, la IP de cada cliente y no la de Caddy;
   - QA puede correr k6 de 500 WebSocket, la ráfaga de login y ZAP.
 - **Entregable:** URL de staging y el commit desplegado, informados al Gerente.
+- **Estado (2026-12-10):** guía del Gerente en `docs/infra/p9-guia-gerente.md` (presupuesto de
+  1 USD, máquina A1 2/4 en la región de origen y prueba de Binance). Ajustes del Gerente
+  (D-35 a D-37): cuenta ya creada y en Free Tier, sin plan B de pago, Telegram en junio de 2027.
+  Si la prueba pasa, esa máquina queda como staging (P9-1). Ojo: el Free Tier da 2 OCPU y 12 GB
+  de A1 en total, así que staging usa todas las OCPU gratis.
 
 ## Decisiones pendientes del Gerente
 
