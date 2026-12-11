@@ -5,6 +5,7 @@ import {
   WS_ACCOUNT_PATH,
   WS_CLOSE_UNAUTHORIZED,
   accountServerMessageSchema,
+  closePositionPath,
   type AccountServerMessage,
 } from '@coin/shared';
 import type { FastifyInstance } from 'fastify';
@@ -327,6 +328,36 @@ describe.skipIf(!databaseUrl)('WS de cuenta contra Postgres', () => {
     expect(await drain(other, 1)).toEqual([]);
     client.ws.terminate();
     other.ws.terminate();
+  });
+
+  it('cerrar con POST /positions/:id/close: order.filled, position.closed y account.update (tarea 8)', async () => {
+    const { code } = await newAccount();
+    const cookie = await login(main.app, code);
+    const client = await connected(main.app, cookie);
+    ticks.set('BTCUSD', { bid: '60000.00', ask: '60010.00', ts: now });
+    const buy = await order(main.app, cookie, { symbol: 'BTCUSD', side: 'buy', quantity: 0.5 });
+    const afterBuy = await drain(client, 1);
+    const position = afterBuy[1];
+    if (position?.type !== 'position.update') throw new Error('Falta position.update.');
+    expect(buy.statusCode).toBe(201);
+
+    const beforeClose = client.messages.length;
+    const close = await main.app.inject({
+      method: 'POST',
+      url: closePositionPath(position.data.id),
+      headers: { cookie },
+      payload: { clientOrderId: randomUUID() },
+    });
+    expect(close.statusCode).toBe(201);
+    const afterClose = await drain(client, beforeClose);
+    expect(afterClose.map((message) => message.type)).toEqual([
+      'order.filled',
+      'position.closed',
+      'account.update',
+    ]);
+    expect(afterClose[0]).toMatchObject({ data: { id: close.json().id, side: 'sell' } });
+    expect(afterClose[1]).toEqual({ type: 'position.closed', positionId: position.data.id });
+    client.ws.terminate();
   });
 
   it('una orden rechazada solo produce order.rejected (B2), y una repetida no produce nada', async () => {

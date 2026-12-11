@@ -64,7 +64,8 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Tarea 6: `GET /account` con `accountResponseSchema`                  | PR #48                                                |
 | Tarea 5: WS de cuenta con cookie, `Origin`, 4401, snapshot y eventos | PR #62                                                |
 | Listas: `GET /orders` y `GET /positions`                             | PR #67                                                |
-| Tarea 7: orden por monto (D-09)                                      | PR de `feat/api-orden-por-monto`                      |
+| Tarea 7: orden por monto (D-09)                                      | PR #71                                                |
+| Tarea 8: `POST /positions/:id/close`                                 | PR de `feat/api-cerrar-posicion`                      |
 
 Con la tarea 4 están hechos:
 
@@ -131,7 +132,7 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
 - **Se verifica:** marca la casilla "`GET` de posiciones, órdenes e historial".
 - **Estimado:** 1 sesión.
 
-## Paso 4 — Tarea 7: orden por monto (D-09) (hecho; se fusiona después del PR de QA)
+## Paso 4 — Tarea 7: orden por monto (D-09) (hecho)
 
 - **Objetivo:** aceptar `amountUsd` y guardar `Order.amountUsd`.
 - **Archivos:** `engine/market-order.ts` o un helper nuevo en `engine/`, `place-order.ts`,
@@ -164,7 +165,7 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
   Migración `20261206000000_order_amount`.
 - **Estimado:** 1 sesión.
 
-## Paso 5 — Tarea 8: `POST /positions/:id/close`
+## Paso 5 — Tarea 8: `POST /positions/:id/close` (hecho)
 
 - **Objetivo:** con `closePositionRequestSchema` (`{ clientOrderId }`), vender la posición completa
   al `bid`, aunque valga menos de 10 USD (D-31).
@@ -180,6 +181,11 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
 - **Tests:** cierre, repetición, otra cuenta, posición ya cerrada, tick obsoleto y dos cierres a la
   vez.
 - **Se verifica:** marca la casilla "Orden por monto (D-09) y `POST /positions/:id/close`".
+- **Gerente, 2026-12-10:** plan aprobado; C1 A (un `clientOrderId` ya usado devuelve la orden
+  original con 200, como en `POST /orders`).
+- **Hecho así:** `placeOrder` y `closePosition` comparten `runOrder`; en un cierre, el símbolo y
+  la cantidad salen de la posición, que se vuelve a buscar abierta y de la cuenta con la cuenta
+  bloqueada. Tests "POST /positions/:id/close (tarea 8)" y el del WS.
 - **Estimado:** 1 sesión.
 
 ## Paso 6 — Tarea 9: ranking (D-25)

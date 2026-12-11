@@ -3,6 +3,7 @@ import {
   accountResponseSchema,
   accountSchema,
   apiErrorSchema,
+  closePositionPath,
   orderSchema,
   ordersResponseSchema,
   positionSchema,
@@ -950,6 +951,195 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
         quantity: 0,
         amountUsd: 9e19,
       });
+    });
+  });
+
+  describe('POST /positions/:id/close (tarea 8)', () => {
+    function close(headers: Session, positionId: string, clientOrderId: string = randomUUID()) {
+      return app.inject({
+        method: 'POST',
+        url: closePositionPath(positionId),
+        headers,
+        payload: { clientOrderId },
+      });
+    }
+
+    /** Compra y devuelve el id de la posición abierta del símbolo. */
+    async function openPosition(trader: { accountId: string; headers: Session }, quantity = 0.1) {
+      const buy = await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        quantity,
+      });
+      expect(buy.json().status).toBe('filled');
+      const position = await db.position.findFirstOrThrow({
+        where: { accountId: trader.accountId, symbol: 'BTCUSD', closedAt: null },
+      });
+      return position.id;
+    }
+
+    it('cierra toda la posición al bid, el libro cuadra y la auditoría dice de dónde vino', async () => {
+      const trader = await newTrader();
+      setBtc('60000.00', '60010.00');
+      // Compra 0,1 × 60.010 = 6.001,00. Cierre 0,1 × 61.000 = 6.100,00; realizado 99,00.
+      const positionId = await openPosition(trader);
+      setBtc('61000.00', '61005.00');
+
+      const response = await close(trader.headers, positionId);
+      expect(response.statusCode).toBe(201);
+      expect(orderSchema.parse(response.json())).toMatchObject({
+        status: 'filled',
+        side: 'sell',
+        symbol: 'BTCUSD',
+        quantity: 0.1,
+        filledPrice: 61000,
+        amountUsd: null,
+      });
+      expect((await accountView(trader.headers)).positions).toEqual([]);
+      const closed = await db.position.findUniqueOrThrow({ where: { id: positionId } });
+      expect(closed.closedAt).not.toBeNull();
+      expect(closed.realizedPnl.toFixed(2)).toBe('99.00');
+      expect(await expectLedgerMatchesBalance(trader.accountId)).toBe('100099.00');
+      const audit = await db.auditLog.findFirstOrThrow({ where: { entityId: response.json().id } });
+      expect(audit.payload).toMatchObject({ source: 'close_position', positionId });
+    });
+
+    it('cierra una posición que vale menos de 10 USD (D-31)', async () => {
+      const trader = await newTrader();
+      setBtc('60000.00', '60010.00');
+      // 0,0002 BTC: comprarlos cuesta 12,01; con el bid en 40.000 valen 8,00.
+      const positionId = await openPosition(trader, 0.0002);
+      setBtc('40000.00', '40010.00');
+      const response = await close(trader.headers, positionId);
+      expect(response.json()).toMatchObject({ status: 'filled', quantity: 0.0002 });
+      expect(await expectLedgerMatchesBalance(trader.accountId)).toBe('99995.99');
+    });
+
+    it('repetir el clientOrderId devuelve la orden original con 200, aunque la posición ya no exista (C1)', async () => {
+      const trader = await newTrader();
+      setBtc('60000.00', '60010.00');
+      const positionId = await openPosition(trader);
+      const clientOrderId = randomUUID();
+      const first = await close(trader.headers, positionId, clientOrderId);
+      const again = await close(trader.headers, positionId, clientOrderId);
+      expect(first.statusCode).toBe(201);
+      expect(again.statusCode).toBe(200);
+      expect(again.json()).toEqual(first.json());
+      expect(await db.fill.count({ where: { accountId: trader.accountId } })).toBe(2);
+
+      // Un clientOrderId que usó una orden de POST /orders devuelve esa orden (C1).
+      const used = randomUUID();
+      const buy = await order(trader.headers, {
+        clientOrderId: used,
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        quantity: 0.1,
+      });
+      const reused = await close(trader.headers, randomUUID(), used);
+      expect(reused.statusCode).toBe(200);
+      expect(reused.json()).toEqual(buy.json());
+    });
+
+    it('posición ajena, ya cerrada o inexistente: el mismo 404, sin revelar cuál es (D-27)', async () => {
+      const owner = await newTrader();
+      const other = await newTrader();
+      setBtc('60000.00', '60010.00');
+      const openId = await openPosition(owner);
+      const closedId = await openPosition(other);
+      expect((await close(other.headers, closedId)).statusCode).toBe(201);
+
+      const responses = [
+        await close(other.headers, openId),
+        await close(other.headers, closedId),
+        await close(other.headers, randomUUID()),
+      ];
+      for (const response of responses) {
+        expect(response.statusCode).toBe(404);
+        expect(response.json()).toEqual(responses[0]?.json());
+        expect(apiErrorSchema.parse(response.json()).error.code).toBe('not_found');
+      }
+      // La posición del dueño sigue abierta y sin órdenes de la otra cuenta.
+      expect((await accountView(owner.headers)).positions).toHaveLength(1);
+    });
+
+    it('id que no es UUID o cuerpo fuera de contrato → 400; sin sesión → 401', async () => {
+      const trader = await newTrader();
+      const notUuid = await app.inject({
+        method: 'POST',
+        url: '/positions/abc/close',
+        headers: trader.headers,
+        payload: { clientOrderId: randomUUID() },
+      });
+      expect(notUuid.statusCode).toBe(400);
+      expect(apiErrorSchema.parse(notUuid.json()).error.code).toBe('validation_error');
+      for (const payload of [{}, { clientOrderId: 'abc' }]) {
+        const response = await app.inject({
+          method: 'POST',
+          url: closePositionPath(randomUUID()),
+          headers: trader.headers,
+          payload,
+        });
+        expect(response.statusCode).toBe(400);
+      }
+      const anonymous = await app.inject({
+        method: 'POST',
+        url: closePositionPath(randomUUID()),
+        payload: { clientOrderId: randomUUID() },
+      });
+      expect(anonymous.statusCode).toBe(401);
+    });
+
+    it('con el tick obsoleto queda una orden rechazada y la posición sigue abierta', async () => {
+      const trader = await newTrader();
+      setBtc('60000.00', '60010.00');
+      const positionId = await openPosition(trader);
+      setBtc('61000.00', '61005.00', now - staleAfterMs('BTCUSD') - 1);
+      const response = await close(trader.headers, positionId);
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toMatchObject({
+        status: 'rejected',
+        rejectReason: 'stale_price',
+        quantity: 0.1,
+      });
+      expect((await accountView(trader.headers)).positions.map((item) => item.id)).toEqual([
+        positionId,
+      ]);
+      const audit = await db.auditLog.findFirstOrThrow({ where: { entityId: response.json().id } });
+      expect(audit.payload).toMatchObject({ source: 'close_position', positionId });
+    });
+
+    it('dos cierres a la vez: uno se ejecuta y el otro da 404, también con dos procesos', async () => {
+      const trader = await newTrader();
+      setBtc('60000.00', '60010.00');
+      const positionId = await openPosition(trader);
+      const both = await Promise.all([
+        close(trader.headers, positionId),
+        close(trader.headers, positionId),
+      ]);
+      expect(both.map((response) => response.statusCode).sort()).toEqual([201, 404]);
+
+      // Dos colas: las dos leen la posición abierta; el bloqueo de la cuenta deja pasar solo una.
+      const second = await openPosition(trader);
+      const { closePosition } = await import('./orders/place-order.js');
+      const deps = () => ({ db, ticks, queue: new AccountQueue(), now: () => now });
+      const results = await Promise.allSettled(
+        Array.from({ length: 3 }, () =>
+          closePosition(deps(), trader.accountId, {
+            positionId: second,
+            clientOrderId: randomUUID(),
+          }),
+        ),
+      );
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          expect(result.reason).toMatchObject({ code: 'not_found' });
+        }
+      }
+      expect(await db.fill.count({ where: { accountId: trader.accountId, side: 'sell' } })).toBe(2);
+      expect(await expectLedgerMatchesBalance(trader.accountId)).toBe('99998.00');
     });
   });
 
