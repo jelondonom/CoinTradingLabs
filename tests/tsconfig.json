@@ -4,5 +4,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["properties", "security", "audit", "vitest.config.ts"]
+  "include": ["properties", "security", "audit", "load", "vitest.config.ts"]
 }
