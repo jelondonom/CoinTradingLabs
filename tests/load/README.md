@@ -8,8 +8,8 @@ k6 es un binario aparte, no una dependencia de npm: <https://grafana.com/docs/k6
 | Escenario          | Qué mide                                                                                                             | Estado                                                                                                       |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `ws-market-500.js` | 500 conexiones a `/ws/market` durante 2 horas, con reconexión                                                        | En local, pasa (2026-11-22, 15 min): [`docs/qa/k6-ws-local.md`](../../docs/qa/k6-ws-local.md). Falta staging |
-| `login-burst.js`   | Ráfaga de apertura del login: todas las cuentas desde una IP en 60 s, 15 % con un código inventado antes             | Listo; corrida local pendiente de la ventana del Gerente                                                     |
-| `orders-burst.js`  | Ráfagas de `POST /orders`: 20 órdenes por cuenta en un minuto con reintentos, y 10 cuentas que pasan el límite de 30 | Listo; corrida local pendiente de la ventana del Gerente                                                     |
+| `login-burst.js`   | Ráfaga de apertura del login: todas las cuentas desde una IP en 60 s, 15 % con un código inventado antes             | Corrido en local (2026-12-12): pasa; [`k6-rafagas-local.md`](../../docs/qa/k6-rafagas-local.md)              |
+| `orders-burst.js`  | Ráfagas de `POST /orders`: 20 órdenes por cuenta en un minuto con reintentos, y 10 cuentas que pasan el límite de 30 | Corrido en local (2026-12-12): p95 de 1,99 s, no pasa (DEF-005)                                              |
 
 Prueba corta en local, con `pnpm dev` arriba:
 
