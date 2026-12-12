@@ -4,7 +4,7 @@ import {
   type InstrumentSymbol,
   type PlaceOrderRequest,
 } from '@coin/shared';
-import { isTransactionStartTimeout, isUniqueViolation, type Tx } from '../../db/prisma.js';
+import { isTransactionTimeout, isUniqueViolation, type Tx } from '../../db/prisma.js';
 import {
   ZERO,
   dec,
@@ -24,6 +24,7 @@ import type {
 import { getAccountView } from '../accounts/get-account.js';
 import type { TradingDeps } from '../deps.js';
 import { toOrderDto } from '../dto.js';
+import { OrderSlotTimeoutError } from './order-slots.js';
 import { fitsQuantityColumn } from './quantity-column.js';
 
 export type PlaceOrderResult = {
@@ -154,11 +155,12 @@ function runOrder(
         const replay = await findReplay();
         if (replay) return { order: replay, replayed: true };
       }
-      // Evidencia si DEF-006 vuelve a aparecer: la orden no se guardó y el cliente ve un 500.
-      if (isTransactionStartTimeout(error)) {
+      // Evidencia si DEF-006 vuelve a aparecer: la orden no se guardó y el cliente ve un 500. El
+      // manejador general también registra el error, sin la cuenta; esta línea la trae.
+      if (error instanceof OrderSlotTimeoutError || isTransactionTimeout(error)) {
         log?.error(
           { err: error, accountId, clientOrderId },
-          'orden sin guardar: Prisma no inició la transacción a tiempo (DEF-006)',
+          'orden sin guardar: venció la espera de la fila o de la transacción (DEF-006)',
         );
       }
       throw error;

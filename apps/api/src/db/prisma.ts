@@ -21,7 +21,10 @@ export function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-/** `true` si Prisma no pudo iniciar una transacción a tiempo (P2028, DEF-006). */
-export function isTransactionStartTimeout(error: unknown): boolean {
+/**
+ * `true` si una transacción interactiva venció (P2028, DEF-006): Prisma no consiguió conexión
+ * en `maxWait` o la transacción pasó su `timeout`.
+ */
+export function isTransactionTimeout(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2028';
 }
