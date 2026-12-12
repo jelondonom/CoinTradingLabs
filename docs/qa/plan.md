@@ -394,7 +394,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - Gerente: la fecha de D-06.
 - **Entregable:** `docs/qa/k6-staging.md`, con las cifras del JSON de k6 (`--summary-export`).
 
-### Paso 6 — E2E con Playwright (espera el flujo completo; 2 sesiones)
+### Paso 6 — E2E con Playwright (pasos 1 a 6 hechos; falta el ranking)
 
 - **Objetivo:** la casilla "E2E con Playwright del flujo completo, en móvil y escritorio".
 - **Archivos:** `tests/e2e/`, siguiendo la guía de `docs/qa/data-testid.md`: los 7 pasos y el caso
@@ -404,6 +404,19 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - Frontend: P3 a P8 de `docs/web/plan-v0.1.md` (F5 a F8, integración real en P7 y ranking en
     P8), y el ranking en escritorio para correr el paso 7 a 1280×800 (G6);
   - Gerente: G3, para instalar `@playwright/test`.
+
+- **Hecho (2026-12-12, plan aprobado por el Gerente):** `tests/e2e/` con los pasos 1 a 6 del flujo,
+  el código inválido, el invitado, el monto mínimo (Q9) y la venta parcial, a 360×740 y 1280×800.
+  - Entorno propio: base `coin_qa_e2e`, Redis `/8` y puertos 3100, 3101 y 5273. Se borra al
+    terminar. Sin aviso (P3) y fuera del CI (P2).
+  - 10 de 10 en verde en dos corridas seguidas.
+  - Prueba de romper, con cambios locales en `apps/web` que no se subieron:
+    - `position-confirm` con otro nombre: rojo en el paso 5;
+    - P&L realizado con 1 de más: rojo en el paso 6;
+    - `history-row` sin `data-error-code`: rojo en el caso del mínimo.
+  - Depende de que el proxy de Vite lea los puertos de variables de entorno (P1: lo hace el
+    Frontend). Se probó con ese mismo cambio, hecho en local.
+  - Falta el paso 7 (ranking, tarea 9 del Backend) y la caída del feed (Q10).
 
 ### Paso 7 — Simulacro y Go/No-Go (al final; 1 sesión)
 

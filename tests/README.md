@@ -7,7 +7,7 @@ escribe aquí sin avisar a QA; QA no escribe en `apps/` ni en `packages/`.
 | ------------- | -------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
 | `properties/` | Invariantes contables del motor y orden por monto (D-09) | Vitest y fast-check | 23 propiedades                                                                                          |
 | `load/`       | Escenarios de carga                                      | k6                  | `ws-market-500.js` corrido en local (PR #25); ráfagas de órdenes y de login corridas en local (DEF-005) |
-| `e2e/`        | Flujos completos en navegador, escritorio y móvil        | Playwright          | Vacía                                                                                                   |
+| `e2e/`        | Flujos completos en navegador, escritorio y móvil        | Playwright          | Pasos 1 a 6 del flujo, invitado, mínimo y venta parcial; ver `e2e/README.md`                            |
 | `security/`   | Autorización, validación de entradas y abuso             | Vitest y fast-check | Payloads v2, R17, sesión (PR #69) y concurrencia                                                        |
 | `audit/`      | Consultas y scripts de auditoría del ranking y el libro  | SQL sobre Postgres  | Vacía                                                                                                   |
 

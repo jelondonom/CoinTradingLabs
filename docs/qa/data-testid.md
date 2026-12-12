@@ -151,9 +151,9 @@ muestra el saldo inicial fijo (100.000), no el real: ninguna prueba debe depende
 | `positions-empty`          | Mensaje de "sin posiciones"                            | —                                        | QA            |
 
 `position-result` (F7): el resultado de `POST /positions/:id/close` (D-31), como `ticket-result`
-para una orden. El aviso de F7 trae `data-state` y `data-error-code` (regla 5); los valores de
-`data-state` los fija el PR de F7. QA los revisa contra ese código y los anota aquí [SIN VERIFICAR:
-F7 todavía no está en `main` el 2026-12-12].
+para una orden. Revisado contra `main` el 2026-12-12 (PR #81): `data-state` es `success` o `error`,
+igual que `ticket-result`, y `data-error-code` lleva el código crudo cuando falla. El E2E lo lee en el
+paso 5.
 
 ### Historial
 
@@ -161,9 +161,9 @@ F7 todavía no está en `main` el 2026-12-12].
 | ------------- | ------------------------------------------- | ------------------------------------------------------------------------------------ | ------- |
 | `history-row` | Una fila por orden, la más reciente primero | `data-order-id`; `data-state`: `filled`, `rejected`; `data-error-code` si se rechazó | QA      |
 
-F7 aplica `history-row` con `data-order-id` y `data-state` (aviso del Gerente, 2026-12-12). El aviso
-no menciona `data-error-code` en una fila rechazada: QA lo revisa contra el PR de F7 y lo pide al
-Gerente si falta, porque el E2E lee el motivo de un rechazo en el historial.
+F7 aplica `history-row` con `data-order-id`, `data-state` y, en una fila rechazada, `data-error-code`
+con el `rejectReason` tal cual. Revisado contra `main` el 2026-12-12 (PR #81); el E2E lo lee en el
+caso del monto mínimo.
 
 `data-order-id` lleva `Order.id`, el UUID que asigna el servidor (Q8): siempre existe, mientras que
 `clientOrderId` puede venir `null` en órdenes anteriores al contrato v2. El historial solo muestra
