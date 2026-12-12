@@ -12,7 +12,7 @@
 | DEF-003 | Media                           | API    | Cerrado (2026-11-21) | Una cantidad fuera de `DECIMAL(28,8)` responde 500                                          |
 | DEF-004 | Baja                            | API    | Cerrado (2026-11-24) | El login no aplica el esquema del contrato v2                                               |
 | DEF-005 | Alta (por confirmar en staging) | API    | Abierto (2026-12-12) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s                       |
-| DEF-006 | Alta                            | API    | Abierto (2026-12-12) | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
+| DEF-006 | Alta                            | API    | Cerrado (2026-12-12) | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -234,6 +234,23 @@ API compilada", y el umbral `orders_unexpected_status` de `tests/load/orders-bur
 **Siguiente paso** (Gerente, 2026-12-12): el Backend lo corrige en `fix/api-pool-ordenes` y mide
 antes y después en su propia ventana. Con su PR fusionado, QA repite `orders-burst.js` y cierra
 DEF-006 si no hay ningún 500.
+
+**Cierre** (2026-12-12)
+
+- Corrección del Backend en el PR #83 (`fix/api-pool-ordenes`, en `main` en `794d6e9`):
+  - pool configurable (`DATABASE_POOL_MAX`, 20 por defecto);
+  - fila de órdenes (`OrderSlots`, como máximo `DATABASE_POOL_MAX − 4` transacciones a la vez);
+  - catálogo de instrumentos en memoria;
+  - una consulta menos dentro de la transacción.
+- Vuelto a probar sobre `main` en `794d6e9`, en la ventana del Gerente (12:13 a 12:15), en las mismas
+  condiciones del defecto: API compilada con sus valores por defecto, 450 cuentas y
+  `orders-burst.js`. Resultado:
+  - 0 respuestas inesperadas de 10.543 (antes 508 con 500);
+  - 0 líneas de error en el log de la API (antes 508);
+  - las 10 cuentas sobre el límite, con exactamente 30 aceptadas y 10 con 429 (antes 0/10);
+  - `verify-orders.ts`: 9.100 órdenes = respuestas 201, libro igual al saldo y sin saldos
+    negativos.
+- El p95 siguió en 2.560 ms: es DEF-005 y se confirma en staging.
 
 ## Cómo se cierra un defecto
 
