@@ -122,6 +122,8 @@ export class SnapshotScheduler {
             at: date.getTime(),
           };
           if (this.done.has(due.key) || this.running.has(due.key)) continue;
+          // Un corte con temporizador armado lo toma el temporizador, aunque llegue tarde.
+          if (this.armed.has(due.key)) continue;
           if (due.at <= now) this.run(due, 'backup');
           else if (due.at - now <= this.options.armWithinMs) this.arm(due);
         }
@@ -132,7 +134,7 @@ export class SnapshotScheduler {
   }
 
   private arm(due: Due): void {
-    if (this.armed.has(due.key)) return;
+    if (this.armed.has(due.key) || this.stopping.signal.aborted) return;
     const timer = setTimeout(() => {
       this.armed.delete(due.key);
       // Un temporizador puede disparar un instante antes: se vuelve a programar.
@@ -143,7 +145,9 @@ export class SnapshotScheduler {
   }
 
   private run(due: Due, source: 'timer' | 'backup'): void {
-    if (this.running.has(due.key) || this.stopping.signal.aborted) return;
+    if (this.done.has(due.key) || this.running.has(due.key) || this.stopping.signal.aborted) {
+      return;
+    }
     const task = this.take(due, source)
       .catch((error: unknown) => {
         if (this.stopping.signal.aborted) return;
@@ -251,11 +255,15 @@ export class SnapshotScheduler {
     if (signal.aborted) return Promise.reject(new Error('detenido'));
     if (wait <= 0) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(resolve, wait);
-      signal.addEventListener('abort', () => {
+      const onAbort = (): void => {
         clearTimeout(timer);
         reject(new Error('detenido'));
-      });
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, wait);
+      signal.addEventListener('abort', onAbort, { once: true });
     });
   }
 }

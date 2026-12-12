@@ -315,7 +315,8 @@ describe.skipIf(!databaseUrl)('GET /leaderboard (D-25)', () => {
 
   it('el temporizador dispara en el instante del corte y lee los ticks con menos de 1 s de desfase', async () => {
     const realNow = Date.now();
-    const cutoffAt = realNow + 400;
+    // Margen para que la revisión termine antes del corte aun en un CI lento.
+    const cutoffAt = realNow + 2000;
     const competitionId = await newCompetition({
       startsAt: realNow - 60 * MINUTE,
       endsAt: realNow + 60 * MINUTE,
@@ -332,7 +333,7 @@ describe.skipIf(!databaseUrl)('GET /leaderboard (D-25)', () => {
       expect(scheduler.armedCount).toBe(1);
       await expect
         .poll(() => db.leaderboardSnapshot.count({ where: { competitionId } }), {
-          timeout: 5000,
+          timeout: 15_000,
           interval: 50,
         })
         .toBe(1);
@@ -347,7 +348,7 @@ describe.skipIf(!databaseUrl)('GET /leaderboard (D-25)', () => {
     } finally {
       await scheduler.stop();
     }
-  });
+  }, 30_000);
 
   it('al detenerse a mitad de la espera no guarda nada: la foto queda para el respaldo', async () => {
     const realNow = Date.now();

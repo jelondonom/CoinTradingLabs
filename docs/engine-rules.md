@@ -19,6 +19,7 @@ no coinciden, es un error en uno de los dos.
 | Comisiones            | Ninguna. El único costo es la diferencia entre `bid` y `ask`         |
 | Moneda                | Todo cotiza y se liquida en USD                                      |
 | Posiciones por cuenta | Una posición abierta por símbolo (posición neta, precio promedio)    |
+| Ranking (D-25)        | Retorno truncado hacia −∞ a 4 decimales en %; desempate en §11       |
 
 Comisiones, tamaño máximo por orden y límite de posiciones abiertas siguen pendientes de decisión
 del Gerente. Mientras no se decidan, no existen.
