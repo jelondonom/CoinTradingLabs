@@ -379,6 +379,8 @@ checklist se marca solo con su evidencia, en el mismo PR.
 - **Pausa (Gerente, 2026-12-12):** QA no corre carga mientras el Backend mide y corrige DEF-006
   (`fix/api-pool-ordenes`). Con ese PR fusionado, QA repite `orders-burst.js` y cierra DEF-006 si
   no hay 500. DEF-005 se confirma en staging (paso 5).
+- **DEF-006 cerrado (2026-12-12):** con el PR #83, 0 respuestas 500 en la misma ráfaga; el p95
+  sigue en 2,56 s (DEF-005, staging).
 
 ### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
 

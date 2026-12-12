@@ -101,3 +101,22 @@ borrado.
 - Compilar no mejoró nada: la versión compilada fue más lenta que con `tsx`. QA no sabe por qué
   difieren las dos corridas (pudo influir la carga del equipo en ese momento) [SIN VERIFICAR]. Lo
   que sí se repite es la saturación por encima de unas 85 a 115 peticiones por segundo.
+
+## Con el arreglo de DEF-006 (2026-12-12, 12:13 a 12:15)
+
+`main` en `794d6e9` (PR #83), API compilada con `DATABASE_POOL_MAX` por defecto (20). Misma ráfaga
+de 450 cuentas sobre una base nueva. Al terminar: API y tick parados, `cleanup-load.ts` corrido y
+`dist` borrado.
+
+| Métrica                                     | Compilada, antes | Compilada, con PR #83 |
+| ------------------------------------------- | ---------------- | --------------------- |
+| Peticiones por segundo                      | 84,9             | 112,4                 |
+| p95 de `POST /orders`                       | 3.710 ms         | 2.560 ms              |
+| Mediana                                     | 2.550 ms         | 1.080 ms              |
+| Respuestas inesperadas (500)                | 508              | **0**                 |
+| Cuentas sobre el límite con 30 y 10 exactos | 0/10             | 10/10                 |
+| Reintentos con otra orden                   | 0                | 0                     |
+
+- El log de la API no tiene ninguna línea de error. `verify-orders.ts`: todo cuadra (9.100 órdenes
+  = respuestas 201; 8.939 fills = órdenes ejecutadas).
+- DEF-006 se cierra. El p95 sigue sin cumplir los 200 ms: DEF-005, para staging.
