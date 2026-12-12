@@ -5,9 +5,11 @@ producción ni contra terceros: el escenario se niega a arrancar con otra URL.
 
 k6 es un binario aparte, no una dependencia de npm: <https://grafana.com/docs/k6/latest/set-up/install-k6/>.
 
-| Escenario          | Qué mide                                                      | Estado                                                                                                       |
-| ------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `ws-market-500.js` | 500 conexiones a `/ws/market` durante 2 horas, con reconexión | En local, pasa (2026-11-22, 15 min): [`docs/qa/k6-ws-local.md`](../../docs/qa/k6-ws-local.md). Falta staging |
+| Escenario          | Qué mide                                                                                                             | Estado                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `ws-market-500.js` | 500 conexiones a `/ws/market` durante 2 horas, con reconexión                                                        | En local, pasa (2026-11-22, 15 min): [`docs/qa/k6-ws-local.md`](../../docs/qa/k6-ws-local.md). Falta staging |
+| `login-burst.js`   | Ráfaga de apertura del login: todas las cuentas desde una IP en 60 s, 15 % con un código inventado antes             | Listo; corrida local pendiente de la ventana del Gerente                                                     |
+| `orders-burst.js`  | Ráfagas de `POST /orders`: 20 órdenes por cuenta en un minuto con reintentos, y 10 cuentas que pasan el límite de 30 | Listo; corrida local pendiente de la ventana del Gerente                                                     |
 
 Prueba corta en local, con `pnpm dev` arriba:
 
@@ -27,5 +29,31 @@ Corrida completa del criterio Go/No-Go, contra staging:
 k6 run -e WS_URL=wss://staging.<dominio>/ws/market tests/load/ws-market-500.js
 ```
 
-Pendiente (fase 2): ráfagas de órdenes contra `POST /orders` y confirmación en menos de 200 ms
-(p95).
+## Ráfagas de órdenes y de login en local (paso 4, D-30)
+
+Corren contra una API propia de QA, en el puerto 3100, con la base `coin_qa_load` y Redis `/7`: no
+tocan la base ni el Redis del Backend, pero sí cargan el mismo servidor. **Antes de correr, pide
+la ventana al Gerente** (2026-12-12).
+
+| Script             | Qué hace                                                                                                                                                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup-load.ts`    | Recrea `coin_qa_load` con las migraciones, abre una competencia y crea 450 cuentas sintéticas ("QA carga NNN"). Sus códigos van a `coin-qa-load.codes.csv`, ignorado por git (G6: los códigos van en `*.codes.csv`, nunca en `*.cuentas.csv`). |
+| `tick-feeder.ts`   | Publica cada segundo un tick fijo de BTCUSD (60.000,00 / 60.010,00) en Redis `/7`. Sin market-data ni proveedores.                                                                                                                             |
+| `verify-orders.ts` | Después de `orders-burst.js`: órdenes en la base = respuestas 201 de k6, un fill por orden ejecutada, libro igual al saldo sin `balance_after` negativo y una posición abierta por símbolo con la cantidad neta de sus fills.                  |
+| `cleanup-load.ts`  | Borra `coin_qa_load`, vacía Redis `/7` y borra el archivo de códigos.                                                                                                                                                                          |
+
+Pasos, en PowerShell y desde la raíz del repo, con `pnpm infra:up` arriba:
+
+1. Preparar: `pnpm --filter @coin/api exec tsx ../../tests/load/setup-load.ts`
+2. En otra terminal, el tick fijo: `pnpm --filter @coin/api exec tsx ../../tests/load/tick-feeder.ts`
+3. En otra terminal, la API de QA:
+   `$env:DATABASE_URL='postgresql://coin:coin@localhost:5432/coin_qa_load'; $env:REDIS_URL='redis://localhost:6379/7'; $env:API_PORT='3100'; $env:LOG_LEVEL='warn'; pnpm --filter @coin/api exec tsx src/index.ts`
+4. Login: `k6 run --summary-export $env:TEMP/login-burst.json -e API_URL=http://localhost:3100 tests/load/login-burst.js`
+5. Órdenes: `k6 run --summary-export $env:TEMP/orders-burst.json -e API_URL=http://localhost:3100 tests/load/orders-burst.js`
+6. Base: `pnpm --filter @coin/api exec tsx ../../tests/load/verify-orders.ts $env:TEMP/orders-burst.json`
+7. **Limpieza obligatoria** (Gerente, 2026-12-12): parar la API y el tick, y correr
+   `pnpm --filter @coin/api exec tsx ../../tests/load/cleanup-load.ts`. Borra la base
+   `coin_qa_load`, Redis `/7` y `coin-qa-load.codes.csv`.
+
+Los resúmenes de k6 van fuera del repo (`$env:TEMP`). El reporte, con los números, va en
+`docs/qa/k6-rafagas-local.md`.

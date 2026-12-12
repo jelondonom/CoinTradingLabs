@@ -350,14 +350,17 @@ checklist se marca solo con su evidencia, en el mismo PR.
   C4, C5). Riesgo bajo aceptado (Gerente, 2026-12-10): el mismo `clientOrderId` con otro cuerpo
   devuelve la orden original sin avisar (C5).
 
-### Paso 4 — k6 de ráfagas en local (se puede hacer ya; 1 sesión)
+### Paso 4 — k6 de ráfagas en local (en curso: rama `test/qa-paso4-k6-rafagas`)
 
 - **Objetivo:** la casilla "k6 de ráfagas contra `POST /orders`" y la parte local de D-13.
 - **Archivos:**
   - `tests/load/orders-burst.js`;
   - `tests/load/login-burst.js` (450 logins desde una IP, con entre 10 % y 20 % de errores);
-  - un script para crear cuentas sintéticas, con los códigos en un `*.cuentas.csv` que no se sube
-    (`.gitignore`);
+  - `tests/load/setup-load.ts` crea 450 cuentas sintéticas en la base propia `coin_qa_load`, con
+    los códigos en `coin-qa-load.codes.csv` (ignorado por git; G6: los códigos nunca van en
+    `*.cuentas.csv`); `tick-feeder.ts` publica un tick fijo en Redis `/7`;
+  - `verify-orders.ts` revisa la base después de la ráfaga, y `cleanup-load.ts` borra la base, Redis
+    `/7` y el archivo de códigos al terminar (Gerente, 2026-12-12);
   - `docs/qa/k6-rafagas-local.md` y `tests/load/README.md`.
 - **Depende de:** nada. D-30 dividió la casilla en local y staging.
 - **Criterios:**
@@ -365,6 +368,8 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - 0 órdenes duplicadas;
   - 429 solo al pasar de 30 por minuto;
   - ningún código válido recibe 429 en la ráfaga de login.
+- **Corrida:** sobre el mismo servidor de Postgres y Redis que usa el Backend. QA pide la ventana
+  al Gerente antes de correr (P1, 2026-12-12).
 
 ### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
 

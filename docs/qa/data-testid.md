@@ -122,8 +122,9 @@ deshabilitados con el motivo escrito y `ticket-login` lleva a `/ingreso`.
 más abajo. `sending` (D-29): la orden salió y todavía no llega la respuesta.
 
 `unavailable` (F6): el ticket no deja operar el símbolo elegido. `engine-off` sale con F6 (aviso
-del Gerente, 2026-12-10). El detalle de cuándo aparece lo fija el PR de F6; QA lo vuelve a revisar
-contra ese código [SIN VERIFICAR: F6 todavía no está en `main` el 2026-12-11].
+del Gerente, 2026-12-10). Revisado contra `main` el 2026-12-12 (PR #73): `ticketStatus` devuelve
+`unavailable` cuando el símbolo no se puede operar y ya no tiene `engine-off`. `position-confirm` y
+`position-cancel` todavía no están en `apps/web`: llegan con F7.
 
 ### Cuenta
 
