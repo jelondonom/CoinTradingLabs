@@ -9,6 +9,14 @@ describe('loadEnv', () => {
     expect(env.redisUrl).toContain('localhost:6379');
   });
 
+  it('DATABASE_POOL_MAX: 20 por defecto, entre 5 y 80 (DEF-006)', () => {
+    expect(loadEnv({}).databasePoolMax).toBe(20);
+    expect(loadEnv({ DATABASE_POOL_MAX: '30' }).databasePoolMax).toBe(30);
+    for (const bad of ['4', '81', 'abc', '10.5']) {
+      expect(() => loadEnv({ DATABASE_POOL_MAX: bad })).toThrow(/DATABASE_POOL_MAX/);
+    }
+  });
+
   it('rechaza un puerto inválido', () => {
     expect(() => loadEnv({ API_PORT: 'abc' })).toThrow(/API_PORT/);
   });

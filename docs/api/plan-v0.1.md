@@ -65,7 +65,8 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Tarea 5: WS de cuenta con cookie, `Origin`, 4401, snapshot y eventos | PR #62                                                |
 | Listas: `GET /orders` y `GET /positions`                             | PR #67                                                |
 | Tarea 7: orden por monto (D-09)                                      | PR #71                                                |
-| Tarea 8: `POST /positions/:id/close`                                 | PR de `feat/api-cerrar-posicion`                      |
+| Tarea 8: `POST /positions/:id/close`                                 | PR #76                                                |
+| DEF-006: órdenes con 500 bajo carga (pool agotado)                   | PR de `fix/api-pool-ordenes`                          |
 
 Con la tarea 4 están hechos:
 

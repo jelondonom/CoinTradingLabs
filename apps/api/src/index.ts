@@ -4,6 +4,8 @@ import { buildApp } from './app.js';
 import { createDb } from './db/prisma.js';
 import { loadEnv } from './env.js';
 import { AccountQueue } from './modules/orders/account-queue.js';
+import { InstrumentCache } from './modules/orders/instrument-cache.js';
+import { OrderSlots, orderSlotsFor } from './modules/orders/order-slots.js';
 import { RedisTickSource } from './modules/orders/tick-source.js';
 import { RedisCounterStore } from './modules/rate-limit/counter-store.js';
 import { RateLimiter, TradingRateLimits } from './modules/rate-limit/rate-limiter.js';
@@ -22,7 +24,7 @@ const redis = new Redis(env.redisUrl, {
   retryStrategy: (attempt) => Math.min(attempt * 500, 5000),
 });
 
-const db = createDb(env.databaseUrl);
+const db = createDb(env.databaseUrl, env.databasePoolMax);
 const now = () => Date.now();
 
 // Fail-open: sin Redis la petición pasa (ver `rate-limiter.ts`). El aviso sale como máximo cada
@@ -47,6 +49,9 @@ const app = await buildApp({
     rateLimits: new TradingRateLimits(rateLimiter, env.rateLimits),
     secureCookies: env.nodeEnv === 'production',
     allowedOrigins: env.allowedOrigins,
+    // DEF-006: como máximo `DATABASE_POOL_MAX − 4` transacciones de orden a la vez.
+    orderSlots: new OrderSlots(orderSlotsFor(env.databasePoolMax)),
+    instruments: new InstrumentCache(db, now),
   },
   checks: {
     postgres: async () => {

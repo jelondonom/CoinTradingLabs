@@ -4,7 +4,7 @@ import {
   type InstrumentSymbol,
   type PlaceOrderRequest,
 } from '@coin/shared';
-import { isUniqueViolation, type Tx } from '../../db/prisma.js';
+import { isTransactionTimeout, isUniqueViolation, type Tx } from '../../db/prisma.js';
 import {
   ZERO,
   dec,
@@ -16,10 +16,15 @@ import {
   type MarketOrderResult,
 } from '../../engine/index.js';
 import { notFound } from '../../errors/app-error.js';
-import type { Order as OrderRow } from '../../generated/prisma/client.js';
+import type {
+  Instrument as InstrumentRow,
+  Order as OrderRow,
+  Prisma,
+} from '../../generated/prisma/client.js';
 import { getAccountView } from '../accounts/get-account.js';
 import type { TradingDeps } from '../deps.js';
 import { toOrderDto } from '../dto.js';
+import { OrderSlotTimeoutError } from './order-slots.js';
 import { fitsQuantityColumn } from './quantity-column.js';
 
 export type PlaceOrderResult = {
@@ -28,7 +33,18 @@ export type PlaceOrderResult = {
   replayed: boolean;
 };
 
-type OrderDeps = Pick<TradingDeps, 'db' | 'ticks' | 'queue' | 'now' | 'events'>;
+type OrderDeps = Pick<
+  TradingDeps,
+  'db' | 'ticks' | 'queue' | 'now' | 'events' | 'orderSlots' | 'instruments'
+>;
+
+/**
+ * Respaldo de la fila de órdenes (DEF-006): cuánto espera Prisma una conexión para iniciar la
+ * transacción, y cuánto puede durar. Con la fila casi nunca se espera conexión; si igual pasa,
+ * falla con P2028 en vez de quedar colgada.
+ */
+const TX_MAX_WAIT_MS = 10_000;
+const TX_TIMEOUT_MS = 10_000;
 
 /** Lo único que se usa del logger de Fastify (`request.log`). */
 export type OrderEventsLogger = { error(details: object, message: string): void };
@@ -116,19 +132,36 @@ function runOrder(
       if (!position) throw positionNotFound();
       symbol = symbolSchema.parse(position.symbol);
     }
-    const tick = await deps.ticks.getLastTick(symbol);
-    const now = deps.now();
+    // DEF-006: la transacción espera su lugar en la fila de órdenes, no una conexión del pool. El
+    // tick, el catálogo y la hora se leen ya con lugar: una orden que esperó se ejecuta con el
+    // precio de ese momento, y si el tick envejeció mientras tanto, el motor la rechaza.
+    const transact = async (): Promise<OrderRow> => {
+      const tick = await deps.ticks.getLastTick(symbol);
+      // Del catálogo en memoria (P3): una consulta menos dentro de la transacción.
+      const instrument = deps.instruments ? await deps.instruments.get(symbol) : undefined;
+      const now = deps.now();
+      return deps.db.$transaction(
+        (tx) => executeInTransaction(tx, { accountId, intent, symbol, instrument, tick, now }),
+        { maxWait: TX_MAX_WAIT_MS, timeout: TX_TIMEOUT_MS },
+      );
+    };
 
     let order: OrderRow;
     try {
-      order = await deps.db.$transaction((tx) =>
-        executeInTransaction(tx, { accountId, intent, symbol, tick, now }),
-      );
+      order = await (deps.orderSlots ? deps.orderSlots.run(transact) : transact());
     } catch (error) {
       // Otro proceso guardó la misma orden entre la consulta y la escritura.
       if (isUniqueViolation(error)) {
         const replay = await findReplay();
         if (replay) return { order: replay, replayed: true };
+      }
+      // Evidencia si DEF-006 vuelve a aparecer: la orden no se guardó y el cliente ve un 500. El
+      // manejador general también registra el error, sin la cuenta; esta línea la trae.
+      if (error instanceof OrderSlotTimeoutError || isTransactionTimeout(error)) {
+        log?.error(
+          { err: error, accountId, clientOrderId },
+          'orden sin guardar: venció la espera de la fila o de la transacción (DEF-006)',
+        );
       }
       throw error;
     }
@@ -220,6 +253,8 @@ async function executeInTransaction(
     accountId: string;
     intent: OrderIntent;
     symbol: InstrumentSymbol;
+    /** Del catálogo en memoria; sin él se lee en la transacción. */
+    instrument: InstrumentRow | undefined;
     tick: EngineTick | null;
     now: number;
   },
@@ -227,16 +262,20 @@ async function executeInTransaction(
   const { accountId, intent, symbol, tick, now } = input;
   const at = new Date(now);
 
-  // Bloquea la fila de la cuenta: ninguna otra transacción la lee ni la cambia hasta terminar.
-  const locked = await tx.$queryRaw<{ id: string }[]>`
-    SELECT "id" FROM "accounts" WHERE "id" = ${accountId}::uuid FOR UPDATE`;
-  if (locked.length === 0) throw notFound('La cuenta no existe.');
+  // Bloquea la fila de la cuenta y, en la misma consulta, lee lo que la orden necesita de la cuenta
+  // y de su competencia (DEF-006: una ida y vuelta menos). Ninguna otra transacción la lee ni la
+  // cambia hasta terminar.
+  const [account] = await tx.$queryRaw<
+    { userId: string; balance: Prisma.Decimal; startsAt: Date; endsAt: Date }[]
+  >`
+    SELECT a."user_id" AS "userId", a."balance", c."starts_at" AS "startsAt",
+           c."ends_at" AS "endsAt"
+    FROM "accounts" a JOIN "competitions" c ON c."id" = a."competition_id"
+    WHERE a."id" = ${accountId}::uuid
+    FOR UPDATE OF a`;
+  if (!account) throw notFound('La cuenta no existe.');
 
-  const account = await tx.account.findUniqueOrThrow({
-    where: { id: accountId },
-    include: { competition: true },
-  });
-  const instrument = await tx.instrument.findUnique({ where: { symbol } });
+  const instrument = input.instrument ?? (await tx.instrument.findUnique({ where: { symbol } }));
   if (!instrument) throw new Error(`El instrumento ${symbol} no está en el catálogo.`);
   // En un cierre, la misma posición, todavía abierta: otro proceso pudo cerrarla entre la lectura
   // del tick y el bloqueo de la cuenta. La venta es siempre por toda la cantidad.
@@ -260,8 +299,8 @@ async function executeInTransaction(
   const engineInput: Omit<MarketOrderInput, 'quantity'> = {
     now,
     window: {
-      startsAt: account.competition.startsAt.getTime(),
-      endsAt: account.competition.endsAt.getTime(),
+      startsAt: account.startsAt.getTime(),
+      endsAt: account.endsAt.getTime(),
     },
     instrument: {
       tradable: instrument.tradable,

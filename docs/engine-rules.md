@@ -327,6 +327,25 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
   `amountUsd` con más de 8 decimales o de 1e20 o más responde 422 `invalid_quantity` sin orden,
   con `order.refused` en `audit_logs` y el monto tal como llegó en `amountUsd`.
 - Un campo que el cliente no debe enviar (por ejemplo `price`) se ignora.
+- **Fila de órdenes** (DEF-006, Gerente, 2026-12-12): como máximo `DATABASE_POOL_MAX − 4`
+  transacciones de orden (`POST /orders` y cierres) corren a la vez; las demás esperan su turno en
+  memoria, en orden de llegada. Así las órdenes nunca toman más de `DATABASE_POOL_MAX − 4`
+  conexiones a la vez. Las 4 restantes no están apartadas: login, cuenta, listas, WS y los eventos
+  de cada orden ya guardada las comparten, y si el pool está lleno esperan en la cola de `pg`. El
+  tick, el catálogo y la hora se leen al conseguir lugar: una orden que esperó se ejecuta con el
+  precio de ese momento.
+  - **Ninguna orden espera sin límite:** si en 10 s no consigue lugar, responde 500 `internal`, no
+    se guarda nada y queda un `error` en el log. El cliente puede reintentar con el mismo
+    `clientOrderId` sin riesgo de duplicar la orden. El log lleva `accountId` y `clientOrderId`.
+  - Como respaldo, Prisma espera hasta 10 s una conexión para iniciar la transacción y la
+    transacción dura como máximo 10 s. Si vence (P2028), la respuesta también es 500 y el log
+    lleva `accountId` y `clientOrderId`.
+  - Los 10 s son por etapa, no de punta a punta. En el peor caso una orden suma 10 s de fila, 10 s
+    de espera de conexión y 10 s de transacción (unos 30 s), más lo que tarden las órdenes
+    anteriores de la misma cuenta, que van en fila por cuenta. En las mediciones de carga nunca se
+    pasó de 1,6 s.
+  - El catálogo de instrumentos se lee de memoria y se recarga cada 30 s (P3): un cambio de
+    `tradable` tarda como máximo eso en aplicarse.
 
 ### Límites de peticiones (D-13)
 

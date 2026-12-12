@@ -109,3 +109,19 @@ ON CONFLICT (symbol) DO NOTHING
 
 `db:migrate` y `db:seed` (en producción, `node dist/db/seed.js`) corren antes de que
 `market-data` empiece a escribir.
+
+## Conexiones a Postgres (DEF-006)
+
+Postgres admite 100 conexiones (`max_connections` por defecto; 3 quedan para el superusuario).
+Previstas en producción:
+
+| Quién                               | Conexiones como máximo | Nota                                                   |
+| ----------------------------------- | ---------------------- | ------------------------------------------------------ |
+| API, pool de Prisma                 | 20                     | `DATABASE_POOL_MAX`; las órdenes usan como máximo 16   |
+| API, pool del chequeo de salud      | 10                     | En la práctica 1: una consulta `SELECT 1` por chequeo  |
+| market-data                         | 5                      | `POOL_MAX_CONNECTIONS` (regla 4 de arriba)             |
+| `migrate` (`prisma migrate deploy`) | 1–2                    | Solo durante el deploy                                 |
+| Scripts, `psql` y auditoría de QA   | 3                      | A mano, de a uno                                       |
+| **Total**                           | **≈ 40**               | Con dos API a la vez durante un deploy, ≈ 70. Bajo 97. |
+
+Si se sube `DATABASE_POOL_MAX`, este total tiene que seguir bajo 97.

@@ -5,6 +5,9 @@ import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { AppError, internalError, notFound, validationError } from './errors/app-error.js';
 import type { TradingDeps } from './modules/deps.js';
 import { registerTradingRoutes } from './modules/routes.js';
+import { DEFAULT_POOL_MAX } from './db/prisma.js';
+import { InstrumentCache } from './modules/orders/instrument-cache.js';
+import { OrderSlots, orderSlotsFor } from './modules/orders/order-slots.js';
 import { MemoryAccountEvents } from './ws/account-events.js';
 import { registerAccountWs } from './ws/account-ws.js';
 
@@ -101,6 +104,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         new MemoryAccountEvents((error) =>
           app.log.error({ err: error }, 'ws de cuenta: un oyente falló'),
         ),
+      // DEF-006: si quien arma las dependencias no trae fila ni catálogo, los del pool por defecto.
+      orderSlots: options.trading.orderSlots ?? new OrderSlots(orderSlotsFor(DEFAULT_POOL_MAX)),
+      instruments:
+        options.trading.instruments ?? new InstrumentCache(options.trading.db, options.trading.now),
     };
     registerTradingRoutes(app, trading);
     registerAccountWs(app, trading);
