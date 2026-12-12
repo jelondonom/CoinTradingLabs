@@ -6,7 +6,7 @@ Las decisiones que aplican están en `docs/decisiones-gerente.md` (D-xx).
 
 ## Definición global de V0.1 terminada
 
-- [ ] `pnpm install && pnpm dev` levanta todo en local sin pasos manuales.
+- [x] `pnpm install && pnpm dev` levanta todo en local sin pasos manuales — `pnpm dev` corre `db:setup` (migraciones y semilla) antes de las apps. Prueba del 2026-12-12 contra un Postgres vacío en el puerto 55432, con `DATABASE_URL` solo en `.env`: 4 migraciones, 31 instrumentos, 1 competencia y 3 cuentas; la segunda vez, "No pending migrations" y los mismos conteos; con la base caída se detiene con P1001. Desde cero en 5432 lo confirma el Gerente en su máquina (D2).
 - [x] CI en verde sobre `main`, con los tests de integración corriendo (no `skipped`) — corrida #182 de `main` (`794d6e9`, 2026-12-12): "Tests con Postgres y Redis" y "Verificar que ningún test quedó saltado" en verde. Las 8 suites `*.integration.test.ts` usan `describe.skipIf` sin base o sin Redis: si no corrieran, Vitest escribiría `skipped` y ese paso fallaría.
 - [ ] Flujo completo: entrar con código → ver gráfica con historial y precio en vivo → comprar por monto → ver posición con P&L vivo → cerrar → saldo y P&L realizado actualizados → aparecer en el ranking.
 - [ ] El flujo funciona en celular (360 px) y en escritorio.
