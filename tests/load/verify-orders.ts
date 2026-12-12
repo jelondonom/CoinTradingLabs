@@ -21,7 +21,11 @@ if (!summaryPath) throw new Error('Falta la ruta del resumen de k6 (--summary-ex
 const summary = JSON.parse(readFileSync(summaryPath, 'utf8')) as {
   metrics: Record<string, { count?: number } | undefined>;
 };
-const createdByK6 = summary.metrics.orders_created?.count ?? 0;
+const createdMetric = summary.metrics.orders_created?.count;
+if (createdMetric === undefined) {
+  throw new Error(`${summaryPath} no trae orders_created: ¿es el resumen de orders-burst.js?`);
+}
+const createdByK6 = createdMetric;
 
 const databaseUrl = loadDatabaseUrl();
 assertLocal(databaseUrl);

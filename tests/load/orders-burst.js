@@ -104,6 +104,13 @@ export function setup() {
   return { sessions };
 }
 
+/** Los contadores de error siempre tienen una muestra: un `count==0` sin datos no es evaluable. */
+function touchCounters() {
+  steady429.add(0);
+  replayMismatch.add(0);
+  unexpected.add(0);
+}
+
 function post(cookie, body) {
   const response = http.post(`${API_URL}/orders`, JSON.stringify(body), {
     headers: { 'content-type': 'application/json', cookie },
@@ -140,6 +147,7 @@ function randomOrder() {
 export function steady(data) {
   // Cada iteración de este escenario es una cuenta distinta: 0 a STEADY_ACCOUNTS − 1.
   const cookie = data.sessions[exec.scenario.iterationInTest];
+  touchCounters();
   // Escalonadas en el minuto: unas 20 por cuenta y por minuto, por debajo del límite de 30.
   sleep(Math.random() * 3);
   for (let i = 0; i < ORDERS; i++) {
@@ -165,6 +173,7 @@ export function steady(data) {
 export function overLimit(data) {
   // Las últimas OVER_ACCOUNTS cuentas del CSV, una por iteración.
   const cookie = data.sessions[STEADY_ACCOUNTS + exec.scenario.iterationInTest];
+  touchCounters();
   // Espera al segundo 1 del próximo minuto: así las órdenes caen en la misma ventana del límite.
   const msToNextMinute = 60_000 - (Date.now() % 60_000);
   sleep((msToNextMinute + 1000) / 1000);

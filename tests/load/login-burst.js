@@ -80,6 +80,9 @@ function login(code) {
 }
 
 export default function () {
+  // Siempre una muestra: un `count==0` sin datos no es evaluable.
+  valid429.add(0);
+  wrongNot401.add(0);
   sleep(Math.random() * SPREAD_S);
   const code = CODES[exec.scenario.iterationInTest];
 
