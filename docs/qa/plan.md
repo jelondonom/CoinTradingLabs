@@ -376,6 +376,9 @@ checklist se marca solo con su evidencia, en el mismo PR.
   borrados al terminar.
 - **Repetición con la API compilada (2026-12-12):** no mejora (p95 de 3,71 s) y aparece DEF-006: 508
   órdenes (4,8 %) responden 500 porque Prisma no inicia la transacción a tiempo.
+- **Pausa (Gerente, 2026-12-12):** QA no corre carga mientras el Backend mide y corrige DEF-006
+  (`fix/api-pool-ordenes`). Con ese PR fusionado, QA repite `orders-burst.js` y cierra DEF-006 si
+  no hay 500. DEF-005 se confirma en staging (paso 5).
 
 ### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
 

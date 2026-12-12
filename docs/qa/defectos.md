@@ -202,7 +202,8 @@ umbral `order_ms` de `tests/load/orders-burst.js`.
 **Repetición con la API compilada** (2026-12-12): no mejora. p95 de 3.710 ms con 85 peticiones por
 segundo, y además aparece DEF-006. Compilar no explica el retraso.
 
-**Siguiente paso**: medir en staging (paso 5). Si staging cumple, se cierra con esa evidencia.
+**Siguiente paso** (Gerente, 2026-12-12): se confirma en staging (paso 5). Si staging cumple, se
+cierra con esa evidencia.
 
 ## DEF-006: bajo carga, una parte de las órdenes responde 500 (Prisma no inicia la transacción)
 
@@ -229,6 +230,10 @@ tiene 508 errores `Transaction API error: Unable to start a transaction in the g
 
 **Evidencia**: [`docs/qa/k6-rafagas-local.md`](k6-rafagas-local.md), sección "Repetición con la
 API compilada", y el umbral `orders_unexpected_status` de `tests/load/orders-burst.js`.
+
+**Siguiente paso** (Gerente, 2026-12-12): el Backend lo corrige en `fix/api-pool-ordenes` y mide
+antes y después en su propia ventana. Con su PR fusionado, QA repite `orders-burst.js` y cierra
+DEF-006 si no hay ningún 500.
 
 ## Cómo se cierra un defecto
 
