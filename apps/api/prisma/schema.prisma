@@ -119,16 +119,19 @@ model User {
 }
 
 model Competition {
-  id             String   @id @default(uuid()) @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
   name           String
   /// Fuera de [startsAt, endsAt) las órdenes se rechazan con `market_closed`.
-  startsAt       DateTime @map("starts_at") @db.Timestamptz(3)
-  endsAt         DateTime @map("ends_at") @db.Timestamptz(3)
+  startsAt       DateTime  @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime  @map("ends_at") @db.Timestamptz(3)
+  /// Corte del premio del día 2 (D-25). Nulo mientras la fecha no esté definida (D-37). El corte
+  /// `thirty_day` es `endsAt` (R1). CHECK: `startsAt < twoDayCutoffAt <= endsAt`.
+  twoDayCutoffAt DateTime? @map("two_day_cutoff_at") @db.Timestamptz(3)
   /// V0: 100.000 USD.
-  initialBalance Decimal  @map("initial_balance") @db.Decimal(20, 2)
+  initialBalance Decimal   @map("initial_balance") @db.Decimal(20, 2)
   /// V0: 1 (sin margen ni stop-out).
-  leverage       Int      @default(1)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  leverage       Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   accounts  Account[]
   snapshots LeaderboardSnapshot[]
@@ -314,11 +317,12 @@ model LedgerEntry {
   @@map("ledger_entries")
 }
 
-/// Foto del ranking en un corte. Se calcula de forma periódica, nunca en cada petición.
+/// Foto del ranking en un corte (D-25). SOLO INSERCIÓN: una por corte, nunca UPDATE ni DELETE.
 model LeaderboardSnapshot {
   id            String            @id @default(uuid()) @db.Uuid
   competitionId String            @map("competition_id") @db.Uuid
   cutoff        LeaderboardCutoff
+  /// Instante que representa la foto: la hora del corte (`asOf`).
   takenAt       DateTime          @map("taken_at") @db.Timestamptz(3)
   accountId     String            @map("account_id") @db.Uuid
   rank          Int
@@ -329,7 +333,7 @@ model LeaderboardSnapshot {
   competition Competition @relation(fields: [competitionId], references: [id])
   account     Account     @relation(fields: [accountId], references: [id])
 
-  @@unique([competitionId, cutoff, takenAt, accountId])
+  @@unique([competitionId, cutoff, accountId])
   @@index([competitionId, cutoff, takenAt, rank])
   @@map("leaderboard_snapshots")
 }

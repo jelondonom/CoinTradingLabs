@@ -66,7 +66,8 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Listas: `GET /orders` y `GET /positions`                             | PR #67                                                |
 | Tarea 7: orden por monto (D-09)                                      | PR #71                                                |
 | Tarea 8: `POST /positions/:id/close`                                 | PR #76                                                |
-| DEF-006: órdenes con 500 bajo carga (pool agotado)                   | PR de `fix/api-pool-ordenes`                          |
+| DEF-006: órdenes con 500 bajo carga (pool agotado)                   | PR #83                                                |
+| Tarea 9: ranking (D-25), en vivo y fotos de los cortes               | PR de `feat/api-ranking`                              |
 
 Con la tarea 4 están hechos:
 
@@ -215,6 +216,18 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
 - **Tests:** foto inmutable, una por corte, truncado con negativos, orden de D-25 con empates
   armados a mano, la respuesta pasa el esquema y coincidencia con `audit:leaderboard` de QA (D-19).
 - **Se verifica:** marca la casilla "Ranking por retorno con caché y desempate".
+- **Gerente, 2026-12-12:** plan aprobado.
+  - R1 A: el corte `thirty_day` es `ends_at`.
+  - R2 A, con un ajuste: un temporizador al instante exacto del corte y la revisión periódica solo
+    como respaldo, para que el último tick usado quede a menos de 1 s del corte. El desfase medido
+    va en `docs/engine-rules.md`.
+  - R3 A: la cuenta creada primero y luego el `id`.
+- **Hecho así:**
+  - `competitions.two_day_cutoff_at` (nulo mientras D-37 siga pendiente).
+  - Cálculo puro en `engine/ranking.ts`.
+  - Carga en vivo y reconstrucción a la hora del corte en `modules/leaderboard/standings.ts`.
+  - Ruta y caché en `leaderboard.ts`; fotos en `snapshot-scheduler.ts`.
+  - Tests en `engine/ranking.test.ts` y `leaderboard.integration.test.ts`.
 - **Estimado:** 1,5 sesiones.
 
 ## Paso 7 — Tarea 10: script de competencia y script de cuentas (D-20)

@@ -1,0 +1,273 @@
+import { symbolSchema, type LeaderboardCutoff } from '@coin/shared';
+import type { Db } from '../../db/prisma.js';
+import { rankStandings, type DecimalInput, type EngineTick } from '../../engine/index.js';
+import type { TickSource } from '../orders/tick-source.js';
+import { TX_MAX_WAIT_MS, TX_TIMEOUT_MS } from '../orders/place-order.js';
+import { loadStandingsAt } from './standings.js';
+
+type SnapshotCutoff = Exclude<LeaderboardCutoff, 'live'>;
+
+/**
+ * Espera entre la hora del corte y la lectura de la base. Una orden que el motor ejecutó antes del
+ * corte puede tardar en guardarse hasta `maxWait + timeout` de su transacción (DEF-006): la foto
+ * no la deja fuera. Lo ejecutado después del corte queda fuera por su hora (`loadStandingsAt`).
+ */
+export const SNAPSHOT_SETTLE_MS = TX_MAX_WAIT_MS + TX_TIMEOUT_MS + 5_000;
+
+/** Revisión periódica: respaldo para reinicios y para armar el temporizador de un corte cercano. */
+export const SNAPSHOT_CHECK_EVERY_MS = 30_000;
+
+/** Un corte a menos de esto se programa con un temporizador al instante exacto. */
+export const SNAPSHOT_ARM_WITHIN_MS = 2 * SNAPSHOT_CHECK_EVERY_MS;
+
+export type SnapshotLogger = {
+  info(details: object, message: string): void;
+  warn(details: object, message: string): void;
+  error(details: object, message: string): void;
+};
+
+type SchedulerDeps = { db: Db; ticks: TickSource; now: () => number; log: SnapshotLogger };
+
+type SchedulerOptions = { settleMs: number; checkEveryMs: number; armWithinMs: number };
+
+type Due = { key: string; competitionId: string; cutoff: SnapshotCutoff; at: number };
+
+/** Precios leídos para la foto, y cuándo. */
+type TickReading = { readAt: number; ticks: { symbol: string; tick: EngineTick | null }[] };
+
+/**
+ * Fotos de los cortes `two_day` y `thirty_day` (D-25, R2 del Gerente, 2026-12-12):
+ * - A menos de `SNAPSHOT_ARM_WITHIN_MS` de un corte, un temporizador dispara al instante exacto y
+ *   lee en ese momento el último tick de cada símbolo: el desfase queda bajo 1 s.
+ * - La base se lee `SNAPSHOT_SETTLE_MS` después, con el saldo y las posiciones reconstruidos a la
+ *   hora del corte.
+ * - La revisión cada `SNAPSHOT_CHECK_EVERY_MS` (y al arrancar) es el respaldo: si la API estaba
+ *   caída a la hora del corte, toma la foto con los ticks de ese momento y el desfase queda en la
+ *   auditoría.
+ * - Una sola foto por corte: un candado de Postgres y la llave única de `leaderboard_snapshots`.
+ */
+export class SnapshotScheduler {
+  private readonly options: SchedulerOptions;
+  private readonly armed = new Map<string, NodeJS.Timeout>();
+  private readonly running = new Map<string, Promise<void>>();
+  /** Cortes ya resueltos en este proceso (también los de una competencia sin cuentas). */
+  private readonly done = new Set<string>();
+  private symbols: string[] = [];
+  private interval: NodeJS.Timeout | undefined;
+  private readonly stopping = new AbortController();
+
+  constructor(
+    private readonly deps: SchedulerDeps,
+    options: Partial<SchedulerOptions> = {},
+  ) {
+    this.options = {
+      settleMs: SNAPSHOT_SETTLE_MS,
+      checkEveryMs: SNAPSHOT_CHECK_EVERY_MS,
+      armWithinMs: SNAPSHOT_ARM_WITHIN_MS,
+      ...options,
+    };
+  }
+
+  start(): void {
+    void this.check();
+    this.interval = setInterval(() => void this.check(), this.options.checkEveryMs);
+    this.interval.unref();
+  }
+
+  /** Detiene todo. Una foto a medio esperar se abandona: la toma el respaldo al volver a arrancar. */
+  async stop(): Promise<void> {
+    clearInterval(this.interval);
+    for (const timer of this.armed.values()) clearTimeout(timer);
+    this.armed.clear();
+    this.stopping.abort();
+    await Promise.allSettled([...this.running.values()]);
+  }
+
+  /** Espera las fotos en curso; para los tests. */
+  async whenIdle(): Promise<void> {
+    while (this.running.size > 0) await Promise.allSettled([...this.running.values()]);
+  }
+
+  /** Programados y sin disparar; para los tests. */
+  get armedCount(): number {
+    return this.armed.size;
+  }
+
+  /** Busca cortes pasados sin foto (los toma) y cortes cercanos (los programa). */
+  async check(): Promise<void> {
+    if (this.stopping.signal.aborted) return;
+    try {
+      const [competitions, instruments, taken] = await Promise.all([
+        this.deps.db.competition.findMany({
+          select: { id: true, endsAt: true, twoDayCutoffAt: true },
+        }),
+        this.deps.db.instrument.findMany({ select: { symbol: true } }),
+        this.deps.db.leaderboardSnapshot.groupBy({ by: ['competitionId', 'cutoff'] }),
+      ]);
+      this.symbols = instruments.map((row) => row.symbol);
+      for (const row of taken) this.done.add(keyOf(row.competitionId, row.cutoff));
+
+      const now = this.deps.now();
+      for (const competition of competitions) {
+        const cutoffs: [SnapshotCutoff, Date | null][] = [
+          ['two_day', competition.twoDayCutoffAt],
+          ['thirty_day', competition.endsAt],
+        ];
+        for (const [cutoff, date] of cutoffs) {
+          if (!date) continue;
+          const due: Due = {
+            key: keyOf(competition.id, cutoff),
+            competitionId: competition.id,
+            cutoff,
+            at: date.getTime(),
+          };
+          if (this.done.has(due.key) || this.running.has(due.key)) continue;
+          // Un corte con temporizador armado lo toma el temporizador, aunque llegue tarde.
+          if (this.armed.has(due.key)) continue;
+          if (due.at <= now) this.run(due, 'backup');
+          else if (due.at - now <= this.options.armWithinMs) this.arm(due);
+        }
+      }
+    } catch (error) {
+      this.deps.log.error({ err: error }, 'ranking: no se pudieron revisar los cortes');
+    }
+  }
+
+  private arm(due: Due): void {
+    if (this.armed.has(due.key) || this.stopping.signal.aborted) return;
+    const timer = setTimeout(() => {
+      this.armed.delete(due.key);
+      // Un temporizador puede disparar un instante antes: se vuelve a programar.
+      if (this.deps.now() < due.at) this.arm(due);
+      else this.run(due, 'timer');
+    }, due.at - this.deps.now());
+    this.armed.set(due.key, timer);
+  }
+
+  private run(due: Due, source: 'timer' | 'backup'): void {
+    if (this.done.has(due.key) || this.running.has(due.key) || this.stopping.signal.aborted) {
+      return;
+    }
+    const task = this.take(due, source)
+      .catch((error: unknown) => {
+        if (this.stopping.signal.aborted) return;
+        this.deps.log.error(
+          { err: error, competitionId: due.competitionId, cutoff: due.cutoff },
+          'ranking: no se pudo tomar la foto del corte',
+        );
+      })
+      .finally(() => this.running.delete(due.key));
+    this.running.set(due.key, task);
+  }
+
+  private async take(due: Due, source: 'timer' | 'backup'): Promise<void> {
+    // Primero los precios, en el instante del disparo.
+    const reading = await this.readTicks();
+    await this.sleepUntil(due.at + this.options.settleMs);
+
+    const bids = new Map<string, DecimalInput>();
+    for (const { symbol, tick } of reading.ticks) if (tick) bids.set(symbol, tick.bid);
+    const at = new Date(due.at);
+    const driftMs = reading.readAt - due.at;
+
+    const accounts = await this.deps.db.$transaction(
+      async (tx) => {
+        // Un solo proceso a la vez por corte; si la foto ya existe, no se toca.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${due.key}))`;
+        const existing = await tx.leaderboardSnapshot.findFirst({
+          where: { competitionId: due.competitionId, cutoff: due.cutoff },
+          select: { id: true },
+        });
+        if (existing) return null;
+
+        const ranked = rankStandings(await loadStandingsAt(tx, due.competitionId, at), bids);
+        if (ranked.length === 0) return 0;
+        await tx.leaderboardSnapshot.createMany({
+          data: ranked.map((entry) => ({
+            competitionId: due.competitionId,
+            cutoff: due.cutoff,
+            takenAt: at,
+            accountId: entry.accountId,
+            rank: entry.rank,
+            equity: entry.equity.toFixed(2),
+            returnPct: entry.returnFraction.toFixed(6),
+          })),
+        });
+        // D-19: lo necesario para que QA rehaga la foto desde el libro contable.
+        await tx.auditLog.create({
+          data: {
+            actor: 'system',
+            action: 'leaderboard.snapshot',
+            entityType: 'leaderboard',
+            entityId: due.key,
+            payload: {
+              competitionId: due.competitionId,
+              cutoff: due.cutoff,
+              cutoffAt: due.at,
+              source,
+              ticksReadAt: reading.readAt,
+              driftMs,
+              accounts: ranked.length,
+              ticks: reading.ticks.map(({ symbol, tick }) => ({
+                symbol,
+                bid: tick ? String(tick.bid) : null,
+                ask: tick ? String(tick.ask) : null,
+                ts: tick?.ts ?? null,
+              })),
+            },
+            createdAt: new Date(this.deps.now()),
+          },
+        });
+        return ranked.length;
+      },
+      { maxWait: TX_MAX_WAIT_MS, timeout: 60_000 },
+    );
+
+    this.done.add(due.key);
+    if (accounts === null) return;
+    if (accounts === 0) {
+      this.deps.log.warn(
+        { competitionId: due.competitionId, cutoff: due.cutoff },
+        'ranking: corte sin cuentas, no hay foto',
+      );
+      return;
+    }
+    this.deps.log.info(
+      { competitionId: due.competitionId, cutoff: due.cutoff, source, driftMs, accounts },
+      'ranking: foto del corte tomada',
+    );
+  }
+
+  private async readTicks(): Promise<TickReading> {
+    const readAt = this.deps.now();
+    const ticks = await Promise.all(
+      this.symbols.map(async (symbol) => ({
+        symbol,
+        tick: await this.deps.ticks.getLastTick(symbolSchema.parse(symbol)),
+      })),
+    );
+    return { readAt, ticks };
+  }
+
+  private sleepUntil(time: number): Promise<void> {
+    const wait = time - this.deps.now();
+    const signal = this.stopping.signal;
+    if (signal.aborted) return Promise.reject(new Error('detenido'));
+    if (wait <= 0) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const onAbort = (): void => {
+        clearTimeout(timer);
+        reject(new Error('detenido'));
+      };
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, wait);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+}
+
+function keyOf(competitionId: string, cutoff: SnapshotCutoff): string {
+  return `${competitionId}:${cutoff}`;
+}

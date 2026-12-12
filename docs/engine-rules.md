@@ -19,6 +19,7 @@ no coinciden, es un error en uno de los dos.
 | Comisiones            | Ninguna. El único costo es la diferencia entre `bid` y `ask`         |
 | Moneda                | Todo cotiza y se liquida en USD                                      |
 | Posiciones por cuenta | Una posición abierta por símbolo (posición neta, precio promedio)    |
+| Ranking (D-25)        | Retorno truncado hacia −∞ a 4 decimales en %; desempate en §11       |
 
 Comisiones, tamaño máximo por orden y límite de posiciones abiertas siguen pendientes de decisión
 del Gerente. Mientras no se decidan, no existen.
@@ -152,7 +153,8 @@ la suma del P&L realizado y no realizado siempre es igual a `equity − saldo in
 - **P&L no realizado**: `valor de mercado − costBasis`.
 - **P&L realizado**: suma de `realizedPnl` de los fills de venta.
 - **Equity**: `saldo + suma del valor de mercado de las posiciones abiertas`.
-- **Retorno** (ranking): `(equity − saldo inicial) / saldo inicial`.
+- **Retorno** (ranking): `(equity − saldo inicial) / saldo inicial`. En el ranking se trunca hacia
+  −∞ a 4 decimales en porcentaje (6 de fracción), en contra del participante (D-25, D-01).
 
 Si un símbolo no tiene tick reciente, su posición se valora con el último tick conocido. Si no
 tiene ningún tick, se valora a su precio promedio de entrada (P&L no realizado cero).
@@ -277,6 +279,43 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
   - Cuenta en el límite D-13 de órdenes, igual que `POST /orders`. En `audit_logs` la orden lleva
     `source: 'close_position'` y el `positionId`. Emite los mismos eventos del WS que una venta:
     `order.filled`, `position.closed` y `account.update`.
+- **`GET /leaderboard?cutoff=live|two_day|thirty_day`** (tarea 9, D-25). Exige sesión (401); un
+  corte que no existe → 400. Trae el top `LEADERBOARD_TOP_N` (50) y `me`, la fila propia, siempre.
+  `me` es `null` solo si la cuenta no tiene puesto en ese corte (se creó después).
+  - **Equity** como en §7: saldo más cada posición al `bid` del último tick. Un símbolo sin ningún
+    tick se valora a su costo.
+  - **Orden**: mayor retorno (ya truncado); si empatan, menos fills; luego el último fill más
+    temprano (sin fills, la creación de la cuenta); luego la cuenta creada primero y, por último,
+    el `id` (R3, Gerente, 2026-12-12). Puestos seguidos desde 1.
+  - **`live`**: se calcula por competencia con saldo, posiciones y fills de una sola transacción
+    de solo lectura, y se guarda 5 s. Nunca se calcula en cada petición: las peticiones que llegan
+    durante un cálculo esperan ese mismo. `asOf` es la hora del cálculo.
+  - **Cortes**: `two_day` es `competitions.two_day_cutoff_at`; `thirty_day` es `ends_at` (R1).
+    Las fechas viven en la competencia (D-37: siguen pendientes). Sin fecha, o antes de la foto,
+    responde 404 `not_found`. `asOf` es la hora del corte.
+  - **Foto de un corte** (R2, Gerente, 2026-12-12). Un temporizador dispara en el instante del
+    corte y lee ahí el último tick de cada símbolo. Saldo, posiciones y fills se reconstruyen tal
+    como estaban a la hora del corte, desde el libro contable y los fills: lo ejecutado después
+    queda fuera por su hora.
+    - **Espera de la base:** se lee 25 s después del corte (`maxWait` + `timeout` de una orden,
+      DEF-006, más 5 s). Así entra una orden que el motor ejecutó justo antes del corte y que tardó
+      en guardarse. Mientras tanto, el corte responde 404.
+    - **Desfase medido** entre el corte y la lectura de los ticks: de 0 a 12 ms en 6 corridas
+      locales sin carga; el test exige menos de 1 s. Cada foto guarda su desfase (`driftMs`).
+      El tick leído es el último conocido; su propia hora (`ts`) puede ser anterior si el precio
+      no se movió.
+    - **Respaldo:** una revisión cada 30 s, y al arrancar, toma la foto de un corte pasado que no
+      la tenga, con los ticks de ese momento. Si la API estaba caída a la hora del corte, el
+      desfase es el tiempo que estuvo caída, y queda en la auditoría con `source: 'backup'`.
+    - **Auditoría (D-19):** `audit_log` registra `leaderboard.snapshot`, con los ticks usados
+      (`bid`, `ask`, `ts`), `ticksReadAt`, `driftMs` y el número de cuentas, para que QA rehaga la
+      foto desde el libro contable.
+    - **Inmutable:** una foto por corte y por cuenta (llave única y candado de Postgres) y
+      `leaderboard_snapshots` es de solo inserción (trigger: ni `UPDATE`, ni `DELETE`, ni
+      `TRUNCATE`).
+    - **Despliegues:** no se despliega entre 1 minuto antes de un corte y 1 minuto después. Un
+      reinicio en esa ventana pasa la foto al respaldo, con más desfase. Nota para el runbook del
+      Arquitecto.
 - **WS de cuenta** (`/ws/account`, tarea 5, D-04):
   - **`Origin`**: tiene que estar en `API_ALLOWED_ORIGINS` (obligatoria en producción; en
     desarrollo, `http://localhost:5173`). Fuera de la lista, o sin cabecera `Origin` (B3), responde
