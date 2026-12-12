@@ -38,7 +38,17 @@ export function registerCandlesRoute(server: FastifyInstance, deps: CandlesRoute
     }
 
     const { symbol, interval, from, to, limit } = parsed.data;
-    const closed = await deps.store.query({ symbol, interval, from, to, limit });
+    let closed: Candle[];
+    try {
+      closed = await deps.store.query({ symbol, interval, from, to, limit });
+    } catch (error) {
+      // Base caída o lenta: error del contrato, no la respuesta genérica de Fastify.
+      request.log.error({ err: error, symbol, interval }, 'no se pudieron leer las velas');
+      const body: ApiError = {
+        error: { code: 'internal', message: 'No se pudieron leer las velas. Intenta de nuevo.' },
+      };
+      return reply.code(API_ERROR_HTTP_STATUS.internal).send(body);
+    }
     const current = deps.currentCandle(symbol, interval);
     const currentInRange =
       current !== undefined &&

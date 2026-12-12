@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { createFeed } from './adapters/create-feed.js';
+import { PgCandleStore } from './candles/pg-candle-store.js';
 import { createPool } from './db/pool.js';
 import { loadEnv } from './env.js';
 import { RedisTickPublisher } from './gateway/redis-tick-publisher.js';
@@ -17,19 +18,31 @@ const redis = new Redis(env.redisUrl, {
   maxRetriesPerRequest: 1,
   retryStrategy: (attempt) => Math.min(attempt * 500, 5000),
 });
+// Postgres de la API: `instruments.tradable` (M3) y la tabla `candles` (D-18). Sin DATABASE_URL
+// (solo fuera de producción, `env.ts`), todo instrumento es operable y las velas viven en memoria.
+// Los registros usan `log` al ocurrir, ya creado: nada escribe antes de `buildApp`.
+const pool = env.databaseUrl
+  ? createPool(env.databaseUrl, { error: (details, message) => log.error(details, message) })
+  : undefined;
+const candleStore = pool
+  ? new PgCandleStore({
+      db: pool,
+      logger: {
+        error: (details, message) => log.error(details, message),
+        warn: (details, message) => log.warn(details, message),
+        info: (details, message) => log.info(details, message),
+      },
+    })
+  : undefined;
 const app = await buildApp({
   logLevel: env.logLevel,
   checks: {
     redis: async () => (await redis.ping()) === 'PONG',
     ...(env.databaseUrl ? { database: databaseUp } : {}),
   },
+  ...(candleStore ? { candleStore } : {}),
 });
 const log = app.server.log;
-// Postgres de la API, solo para `instruments.tradable` (M3). Sin DATABASE_URL (solo fuera de
-// producción, `env.ts`), todo instrumento es operable.
-const pool = env.databaseUrl
-  ? createPool(env.databaseUrl, { error: (details, message) => log.error(details, message) })
-  : undefined;
 /** Resultado de la última lectura de `tradable` (cada 30 s), no una consulta nueva: así `/health`
  * responde al momento aunque Postgres cuelgue. */
 async function databaseUp(): Promise<boolean> {
@@ -75,6 +88,7 @@ async function shutdown(signal: string): Promise<void> {
   await tradableReader?.stop();
   await app.server.close();
   redis.disconnect();
+  await candleStore?.close();
   await pool?.end();
   process.exit(0);
 }

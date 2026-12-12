@@ -129,4 +129,17 @@ describe('GET /candles', () => {
       candles: [],
     });
   });
+
+  it('si el almacén falla (base caída) responde 500 `internal` según el contrato', async () => {
+    const failing: CandleStore = {
+      addClosed: async () => undefined,
+      query: async () => {
+        throw new Error('connect ECONNREFUSED');
+      },
+    };
+    const get = await setup([], undefined, failing);
+    const response = await get('symbol=BTCUSD&interval=1m');
+    expect(response.status).toBe(500);
+    expect(apiErrorSchema.parse(response.body).error.code).toBe('internal');
+  });
 });

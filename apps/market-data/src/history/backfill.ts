@@ -59,7 +59,8 @@ const silentLogger: FeedLogger = { info: () => undefined, warn: () => undefined 
  * Trae de Binance las velas que faltan en el almacén (paso 2). Sin velas guardadas, las últimas
  * `CANDLES_MAX_LIMIT`; con velas, desde la última guardada (incluida, por si quedó parcial) hasta
  * la vela en curso. Corre al arrancar y cada vez que el feed vuelve a conectarse. Al arrancar pide
- * los 6 intervalos (1000 velas de 1d no salen de 1m); después, solo 1m, y las mayores se derivan
+ * los 6 intervalos (1000 velas de 1d no salen de 1m, y tras un reinicio las mayores en curso
+ * necesitan su semilla), cada uno desde su última vela guardada; después, solo 1m, y las mayores se derivan
  * (paso 3), salvo tras una caída de más de 1000 minutos. Nunca inventa velas: lo que Binance no
  * entrega, no está.
  */
@@ -78,6 +79,12 @@ export class HistoryBackfill {
   private pending = false;
   /** Tras un 429 o 418, ningún pedido sale antes de esta hora. */
   private pausedUntil = 0;
+  /**
+   * La primera corrida de este proceso pide los 6 intervalos aunque haya velas guardadas: tras un
+   * reinicio con Postgres (paso 4b) el agregador arranca vacío y las velas mayores en curso
+   * necesitan su semilla de Binance.
+   */
+  private firstRun = true;
 
   constructor(options: HistoryBackfillOptions) {
     this.client = options.client;
@@ -152,6 +159,8 @@ export class HistoryBackfill {
    */
   private async plan(report: BackfillReport): Promise<Planned[]> {
     const planned: Planned[] = [];
+    const firstRun = this.firstRun;
+    this.firstRun = false;
     /** Por símbolo: ¿la serie de 1m no tiene velas o le faltan más de las que caben en un pedido? */
     const longGap = new Map<InstrumentSymbol, boolean>();
     const isLongGap = async (symbol: InstrumentSymbol) => {
@@ -169,7 +178,7 @@ export class HistoryBackfill {
         const request = this.requestFrom(series, last);
         if (series.interval === '1m') {
           longGap.set(series.symbol, request.startTime === undefined);
-        } else if (last !== undefined && !(await isLongGap(series.symbol))) {
+        } else if (!firstRun && last !== undefined && !(await isLongGap(series.symbol))) {
           report.skipped += 1;
           continue;
         }
