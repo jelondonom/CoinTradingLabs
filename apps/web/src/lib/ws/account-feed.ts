@@ -1,5 +1,6 @@
 import { WS_ACCOUNT_PATH } from '@coin/shared';
 import { useAccountStore } from '../../stores/account-store.js';
+import { useHistoryStore } from '../../stores/history-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
 import { createAccountSocket, type AccountSocket } from './account-socket.js';
 
@@ -13,7 +14,13 @@ export function startAccountFeed(): () => void {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
   const socket = createAccountSocket({
     url: `${protocol}://${window.location.host}${WS_ACCOUNT_PATH}`,
-    onMessage: (message) => useAccountStore.getState().applyMessage(message),
+    onMessage: (message) => {
+      useAccountStore.getState().applyMessage(message);
+      // El historial guarda todas las órdenes de la sesión, no solo las 50 últimas del store.
+      if (message.type === 'order.filled' || message.type === 'order.rejected') {
+        useHistoryStore.getState().absorb(message.data);
+      }
+    },
     onState: (state) => useAccountStore.getState().setConnection(state),
     onUnauthorized: () => useSessionStore.getState().expire(),
   });

@@ -1,5 +1,5 @@
 import { getInstrument } from '@coin/shared';
-import { t } from '../../i18n/index.js';
+import { t, type MessageKey } from '../../i18n/index.js';
 import {
   errorCodeAttribute,
   errorMessage,
@@ -19,12 +19,30 @@ export type ResultView = {
   retry: boolean;
 };
 
+/** Títulos del resultado. El ticket y el cierre de posición dicen cosas distintas. */
+export type ResultTexts = Record<
+  'bought' | 'sold' | 'rejected' | 'pending' | 'unsure' | 'failed',
+  MessageKey
+>;
+
+export const TICKET_RESULT_TEXTS: ResultTexts = {
+  bought: 'ticket.boughtTitle',
+  sold: 'ticket.soldTitle',
+  rejected: 'ticket.rejectedTitle',
+  pending: 'ticket.pendingTitle',
+  unsure: 'ticket.unsureTitle',
+  failed: 'ticket.failedTitle',
+};
+
 /**
  * Resultado de un envío, con los datos tal como los responde el servidor (`orderSchema`). Lo
  * gastado o recibido es `cantidad × precio` con el centavo en la dirección del motor (D-01): es el
  * mismo `notional` que el servidor descuenta o abona.
  */
-export function resultView(outcome: SendOutcome): ResultView {
+export function resultView(
+  outcome: SendOutcome,
+  texts: ResultTexts = TICKET_RESULT_TEXTS,
+): ResultView {
   if (outcome.kind === 'failed') {
     const message = errorMessage(outcome.failure) ?? t('errors.unknown');
     const code = errorCodeAttribute(outcome.failure);
@@ -32,11 +50,11 @@ export function resultView(outcome: SendOutcome): ResultView {
       ? {
           state: 'error',
           code,
-          title: t('ticket.unsureTitle'),
+          title: t(texts.unsure),
           detail: `${message} ${t('ticket.unsureHint')}`,
           retry: true,
         }
-      : { state: 'error', code, title: t('ticket.failedTitle'), detail: message, retry: false };
+      : { state: 'error', code, title: t(texts.failed), detail: message, retry: false };
   }
 
   const { order } = outcome;
@@ -44,7 +62,7 @@ export function resultView(outcome: SendOutcome): ResultView {
     return {
       state: 'error',
       code: order.rejectReason ?? undefined,
-      title: t('ticket.rejectedTitle'),
+      title: t(texts.rejected),
       detail: order.rejectReason ? rejectReasonMessage(order.rejectReason) : t('errors.unknown'),
       retry: false,
     };
@@ -52,7 +70,7 @@ export function resultView(outcome: SendOutcome): ResultView {
   if (order.status !== 'filled' || order.filledPrice === null) {
     return {
       state: 'success',
-      title: t('ticket.pendingTitle'),
+      title: t(texts.pending),
       detail: t('ticket.pendingDetail'),
       retry: false,
     };
@@ -63,7 +81,7 @@ export function resultView(outcome: SendOutcome): ResultView {
   const buy = order.side === 'buy';
   return {
     state: 'success',
-    title: t(buy ? 'ticket.boughtTitle' : 'ticket.soldTitle'),
+    title: t(buy ? texts.bought : texts.sold),
     detail: t(buy ? 'ticket.bought' : 'ticket.sold', {
       quantity: formatQuantity(order.quantity, instrument.quantityPrecision),
       symbol: order.symbol,

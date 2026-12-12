@@ -19,6 +19,7 @@ type SenderDeps = {
   newId: () => string;
 };
 
+/** No se sabe si el servidor creó la orden: el próximo envío de la misma reutiliza su id. */
 function isUnsure(failure: ApiFailure): boolean {
   switch (failure.kind) {
     case 'network':
@@ -32,29 +33,34 @@ function isUnsure(failure: ApiFailure): boolean {
   }
 }
 
-const intentKey = ({ symbol, side, amountUsd }: OrderIntent) => `${symbol}|${side}|${amountUsd}`;
+type RetrySafeDeps<Intent> = {
+  /** Qué hace que dos envíos sean "la misma orden". */
+  keyOf: (intent: Intent) => string;
+  submit: (intent: Intent, clientOrderId: string) => Promise<ApiResult<Order>>;
+  newId: () => string;
+};
 
 /**
- * Envía órdenes por monto (D-09) sin duplicarlas. El `clientOrderId` de una orden se guarda hasta
- * tener una respuesta segura: si no se sabe si llegó, reenviar la misma orden (mismo símbolo, lado
- * y monto) usa el mismo id y el servidor devuelve la original con 200 en vez de crear otra.
+ * Envía órdenes sin duplicarlas. El `clientOrderId` de una orden se guarda hasta tener una
+ * respuesta segura: si no se sabe si llegó, reenviar la misma orden usa el mismo id y el servidor
+ * devuelve la original con 200 en vez de crear otra.
  *
  * Una orden distinta, o la misma después de una respuesta segura, lleva un id nuevo (P1 del
  * Gerente, 2026-12-10: repetir una compra ejecutada es otra orden). No hay reintentos
  * automáticos: cada intento gasta cupo (B3). Mientras hay una orden en camino no sale otra.
  */
-export function createOrderSender(deps: SenderDeps) {
+export function createRetrySafeSender<Intent>(deps: RetrySafeDeps<Intent>) {
   let pending: { key: string; clientOrderId: string } | null = null;
   let inFlight = false;
 
-  async function send(intent: OrderIntent): Promise<SendOutcome | null> {
+  async function send(intent: Intent): Promise<SendOutcome | null> {
     if (inFlight) return null;
-    const key = intentKey(intent);
+    const key = deps.keyOf(intent);
     const clientOrderId = pending?.key === key ? pending.clientOrderId : deps.newId();
     pending = { key, clientOrderId };
     inFlight = true;
     try {
-      const result = await deps.placeOrder({ ...intent, type: 'market', clientOrderId });
+      const result = await deps.submit(intent, clientOrderId);
       if (result.ok) {
         pending = null;
         return { kind: 'order', order: result.data };
@@ -72,9 +78,21 @@ export function createOrderSender(deps: SenderDeps) {
   return {
     send,
     /** El id que usaría un reenvío de esta orden, si hay uno guardado. */
-    pendingId: (intent: OrderIntent): string | null =>
-      pending?.key === intentKey(intent) ? pending.clientOrderId : null,
+    pendingId: (intent: Intent): string | null =>
+      pending?.key === deps.keyOf(intent) ? pending.clientOrderId : null,
   };
+}
+
+const intentKey = ({ symbol, side, amountUsd }: OrderIntent) => `${symbol}|${side}|${amountUsd}`;
+
+/** Órdenes por monto del ticket (D-09): la misma orden es el mismo símbolo, lado y monto. */
+export function createOrderSender(deps: SenderDeps) {
+  return createRetrySafeSender<OrderIntent>({
+    keyOf: intentKey,
+    submit: (intent, clientOrderId) =>
+      deps.placeOrder({ ...intent, type: 'market', clientOrderId }),
+    newId: deps.newId,
+  });
 }
 
 export type OrderSender = ReturnType<typeof createOrderSender>;

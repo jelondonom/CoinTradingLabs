@@ -37,6 +37,46 @@ export function formatMoney(value: number, decimals: 0 | 2 = 2): string {
   return `${sign}${digits}${NO_BREAK_SPACE}${CURRENCY}`;
 }
 
+/** Resultado con flecha y signo, nunca solo color: `▲ +12,50 USD`, `▼ −8,20 USD`. */
+export function formatPnl(value: number): { text: string; arrow: string; tone: string } {
+  const text = formatMoney(value);
+  if (text.startsWith('−')) return { text, arrow: '▼', tone: 'text-down' };
+  if (/[1-9]/.test(text)) return { text: `+${text}`, arrow: '▲', tone: 'text-up' };
+  return { text, arrow: '', tone: '' };
+}
+
+/** Variación en %, con signo y dos decimales: `+1,27 %`, `−0,59 %`. */
+export function formatPercent(value: number): string {
+  const digits = decimalFormatter(2).format(Math.abs(value));
+  const sign = /[1-9]/.test(digits) ? (value < 0 ? '−' : '+') : '';
+  return `${sign}${digits}${NO_BREAK_SPACE}%`;
+}
+
+/** El mismo resultado en una sola cadena: `▲ +12,50 USD`. */
+export function formatPnlText(value: number): string {
+  const { text, arrow } = formatPnl(value);
+  return arrow ? `${arrow} ${text}` : text;
+}
+
 export function formatQuantity(value: number, decimals: number): string {
   return decimalFormatter(decimals).format(value);
+}
+
+const timeFormatter = new Intl.DateTimeFormat(LOCALE, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const dayFormatter = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+
+/**
+ * Hora de una orden o una posición, en la hora local del navegador: `14:31` si es de hoy y
+ * `12 dic. 14:31` si es de otro día.
+ */
+export function formatTime(ms: number, now: number = Date.now()): string {
+  const date = new Date(ms);
+  const time = timeFormatter.format(date);
+  return date.toDateString() === new Date(now).toDateString()
+    ? time
+    : `${dayFormatter.format(date)}${NO_BREAK_SPACE}${time}`;
 }
