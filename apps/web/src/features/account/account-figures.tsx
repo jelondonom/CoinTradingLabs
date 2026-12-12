@@ -2,8 +2,9 @@ import type { AccountView } from '@coin/shared';
 import { t, type MessageKey } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
 import { dataValue } from '../../lib/data-value.js';
-import { formatMoney } from '../../lib/format.js';
+import { formatMoney, formatPnl } from '../../lib/format.js';
 import { useAccountStore, type AccountConnection } from '../../stores/account-store.js';
+import { useLiveAccount } from './live-account.js';
 
 export type AccountFigure = 'balance' | 'equity' | 'realizedPnl';
 
@@ -24,14 +25,6 @@ const FIGURE: Record<AccountFigure, { testId: string; label: MessageKey }> = {
   realizedPnl: { testId: 'account-realized-pnl', label: 'account.realizedPnl' },
 };
 
-/** Resultado con flecha y signo, nunca solo color: `▲ +12,50 USD`, `▼ −8,20 USD`. */
-function formatPnl(value: number): { text: string; arrow: string; tone: string } {
-  const text = formatMoney(value);
-  if (text.startsWith('−')) return { text, arrow: '▼', tone: 'text-down' };
-  if (/[1-9]/.test(text)) return { text: `+${text}`, arrow: '▲', tone: 'text-up' };
-  return { text, arrow: '', tone: '' };
-}
-
 type FiguresProps = {
   figures: readonly AccountFigure[];
   account: AccountView | null;
@@ -41,7 +34,7 @@ type FiguresProps = {
 };
 
 /**
- * Saldo, equity y P&L realizado tal como los manda el servidor (`accountView`). Sin dato todavía,
+ * Saldo, equity y P&L realizado de la cuenta que recibe (`accountView`). Sin dato todavía,
  * una raya y sin `data-value`. Mientras el WS de cuenta reconecta, los valores se atenúan: pueden
  * no estar al día.
  */
@@ -87,9 +80,12 @@ export function AccountFiguresView({ figures, account, connection, layout }: Fig
   );
 }
 
-/** Las mismas cifras, leídas del store de cuenta. */
+/**
+ * Las mismas cifras, del store de cuenta, con el patrimonio recalculado con el precio vivo entre
+ * eventos (P1 de F7). Su `data-value` es ese valor (regla 4 de `docs/qa/data-testid.md`).
+ */
 export function AccountFigures(props: Pick<FiguresProps, 'figures' | 'layout'>) {
-  const account = useAccountStore((state) => state.account);
+  const account = useLiveAccount();
   const connection = useAccountStore((state) => state.connection);
   return <AccountFiguresView {...props} account={account} connection={connection} />;
 }

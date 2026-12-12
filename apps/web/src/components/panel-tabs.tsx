@@ -1,5 +1,6 @@
 import { t } from '../i18n/index.js';
 import { cx } from '../lib/cx.js';
+import { useAccountStore } from '../stores/account-store.js';
 import { useUiStore, type PanelTab } from '../stores/ui-store.js';
 
 const MOBILE_TABS: readonly PanelTab[] = ['trade', 'positions', 'history'];
@@ -21,6 +22,7 @@ export function PanelTabs({ isDesktop, visible = true }: PanelTabsProps) {
   const mobileTab = useUiStore((state) => state.mobileTab);
   const panelTab = useUiStore((state) => state.panelTab);
   const setTab = useUiStore((state) => state.setTab);
+  const openPositions = useAccountStore((state) => state.positions.length);
   const active: PanelTab = isDesktop ? panelTab : mobileTab;
 
   return (
@@ -47,7 +49,9 @@ export function PanelTabs({ isDesktop, visible = true }: PanelTabsProps) {
               : 'text-muted',
           )}
         >
-          {t(`tabs.${tab}`)}
+          {tab === 'positions' && openPositions > 0
+            ? t('tabs.positionsCount', { n: openPositions })
+            : t(`tabs.${tab}`)}
         </button>
       ))}
     </div>

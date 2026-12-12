@@ -32,3 +32,25 @@ export function symbolState(input: SymbolStateInput): SymbolState {
   if (!input.connected && input.msSinceTick > staleAfterMs(input.symbol)) return 'stale';
   return 'live';
 }
+
+/** Lo que `symbolStateIn` lee del store de mercado. */
+export type MarketSnapshot = {
+  connection: string;
+  ticks: Partial<Record<InstrumentSymbol, unknown>>;
+  stale: Partial<Record<InstrumentSymbol, boolean>>;
+  marketOpen: Partial<Record<InstrumentSymbol, boolean>>;
+  receivedAt: Partial<Record<InstrumentSymbol, number>>;
+  clock: number;
+};
+
+/** `symbolState` con los datos del store de mercado, para usarlo en un selector. */
+export function symbolStateIn(market: MarketSnapshot, symbol: InstrumentSymbol): SymbolState {
+  return symbolState({
+    symbol,
+    hasTick: market.ticks[symbol] !== undefined,
+    stale: market.stale[symbol] === true,
+    marketOpen: market.marketOpen[symbol] !== false,
+    connected: market.connection === 'live',
+    msSinceTick: market.clock - (market.receivedAt[symbol] ?? market.clock),
+  });
+}

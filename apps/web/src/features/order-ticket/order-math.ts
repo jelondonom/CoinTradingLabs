@@ -15,6 +15,14 @@ export function centsDown(value: number): number {
 }
 
 /**
+ * Redondea al centavo más cercano, con la mitad hacia arriba, como `roundMoney` del motor: el
+ * valor de mercado de una posición (`engine/valuation.ts`).
+ */
+export function centsNearest(value: number): number {
+  return Math.round(value * 100 + (value >= 0 ? EPSILON : -EPSILON)) / 100;
+}
+
+/**
  * Lo que el usuario escribe en el monto: solo dígitos y un separador decimal (punto o coma), con
  * hasta 2 decimales. Así el monto que se envía siempre está en centavos (T1 de engine-rules §6).
  */
