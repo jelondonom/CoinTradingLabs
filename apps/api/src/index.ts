@@ -4,6 +4,7 @@ import { buildApp } from './app.js';
 import { createDb } from './db/prisma.js';
 import { loadEnv } from './env.js';
 import { AccountQueue } from './modules/orders/account-queue.js';
+import { SnapshotScheduler } from './modules/leaderboard/snapshot-scheduler.js';
 import { InstrumentCache } from './modules/orders/instrument-cache.js';
 import { OrderSlots, orderSlotsFor } from './modules/orders/order-slots.js';
 import { RedisTickSource } from './modules/orders/tick-source.js';
@@ -24,6 +25,7 @@ const redis = new Redis(env.redisUrl, {
   retryStrategy: (attempt) => Math.min(attempt * 500, 5000),
 });
 
+const ticks = new RedisTickSource(redis);
 const db = createDb(env.databaseUrl, env.databasePoolMax);
 const now = () => Date.now();
 
@@ -41,7 +43,7 @@ const app = await buildApp({
   trustProxy: env.trustProxy,
   trading: {
     db,
-    ticks: new RedisTickSource(redis),
+    ticks,
     queue: new AccountQueue(),
     now,
     tokenSecret: env.authTokenSecret,
@@ -66,11 +68,15 @@ const app = await buildApp({
 pool.on('error', (error) => app.log.error({ err: error }, 'error en el pool de Postgres'));
 redis.on('error', (error) => app.log.debug({ err: error }, 'error de conexión con Redis'));
 
+// D-25: fotos del ranking en cada corte (un solo proceso de API, A2).
+const snapshots = new SnapshotScheduler({ db, ticks, now, log: app.log });
+
 let closing = false;
 async function shutdown(signal: string): Promise<void> {
   if (closing) return;
   closing = true;
   app.log.info({ signal }, 'cerrando api');
+  await snapshots.stop();
   await app.close();
   redis.disconnect();
   await db.$disconnect();
@@ -82,6 +88,7 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 try {
   await app.listen({ host: env.host, port: env.port });
+  snapshots.start();
 } catch (error) {
   app.log.fatal({ err: error }, 'la api no pudo arrancar');
   process.exit(1);

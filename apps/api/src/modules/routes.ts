@@ -2,15 +2,18 @@ import { randomBytes } from 'node:crypto';
 import {
   CLOSE_POSITION_ROUTE,
   LOGIN_PATH,
+  LEADERBOARD_PATH,
   LOGOUT_PATH,
   ORDERS_PATH,
   POSITIONS_PATH,
   SESSION_COOKIE_NAME,
   closePositionRequestSchema,
   idSchema,
+  leaderboardQuerySchema,
   loginRequestSchema,
   ordersQuerySchema,
   placeOrderRequestSchema,
+  type LeaderboardResponse,
   type LoginResponse,
   type OrdersResponse,
   type PositionsResponse,
@@ -21,6 +24,7 @@ import { dec } from '../engine/index.js';
 import { invalidQuantity, unauthorized, validationError } from '../errors/app-error.js';
 import { getAccountView } from './accounts/get-account.js';
 import { hashEnrollmentCode } from './auth/enrollment-code.js';
+import { Leaderboard } from './leaderboard/leaderboard.js';
 import { readSession, tokenHash } from './auth/session.js';
 import { signToken, verifyToken, type TokenClaims } from './auth/token.js';
 import type { TradingDeps } from './deps.js';
@@ -195,5 +199,14 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
     const claims = await authenticate(request, deps);
     const { positions } = await getAccountView(deps, claims.accountId);
     return { positions };
+  });
+
+  // D-25: ranking en vivo (con caché) o la foto de un corte.
+  const leaderboard = new Leaderboard(deps);
+  app.get(LEADERBOARD_PATH, async (request): Promise<LeaderboardResponse> => {
+    const claims = await authenticate(request, deps);
+    const query = leaderboardQuerySchema.safeParse(request.query);
+    if (!query.success) throw validationError(z.prettifyError(query.error));
+    return leaderboard.get(claims.accountId, query.data.cutoff);
   });
 }
