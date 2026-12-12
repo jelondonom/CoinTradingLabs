@@ -374,6 +374,8 @@ checklist se marca solo con su evidencia, en el mismo PR.
   el p95 de `POST /orders` no: 1,99 s con 450 cuentas (DEF-005). Detalle en
   `docs/qa/k6-rafagas-local.md`. La casilla local queda sin marcar. Base, Redis `/7` y códigos
   borrados al terminar.
+- **Repetición con la API compilada (2026-12-12):** no mejora (p95 de 3,71 s) y aparece DEF-006: 508
+  órdenes (4,8 %) responden 500 porque Prisma no inicia la transacción a tiempo.
 
 ### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
 

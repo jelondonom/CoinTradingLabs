@@ -74,3 +74,30 @@ inventado, cada uno con su propia cookie `coin_device`.
 - La carga de `steady` es intensa a propósito: 20 órdenes por minuto por cuenta, dos tercios del
   límite de D-13, en las 440 cuentas a la vez. Un participante real manda muchas menos; cuántas por
   minuto en el pico del evento es una pregunta para el Gerente.
+
+## Repetición con la API compilada (2026-12-12, 02:09 a 02:11)
+
+Segunda ventana del Gerente (D2), para ver si `tsx` explicaba el retraso. Misma ráfaga de 450
+cuentas, con `pnpm --filter @coin/api build` y `node dist/index.js` (`NODE_ENV=development`), sobre
+una base `coin_qa_load` nueva. Al terminar: API y tick parados, `cleanup-load.ts` corrido y `dist`
+borrado.
+
+| Métrica                                     | `tsx` (corrida 1) | Compilada                    |
+| ------------------------------------------- | ----------------- | ---------------------------- |
+| Peticiones por segundo                      | 114,2             | 84,9                         |
+| p95 de `POST /orders`                       | 1.998 ms          | 3.710 ms (`steady` 3.720 ms) |
+| Mediana                                     | 976 ms            | 2.550 ms                     |
+| Respuestas inesperadas                      | 0                 | **508 (500 `internal`)**     |
+| Cuentas sobre el límite con 30 y 10 exactos | 10/10             | 0/10                         |
+| Reintentos con otra orden                   | 0                 | 0                            |
+
+- Las 508 respuestas inesperadas son 500. El log de la API tiene 508 líneas `error no controlado`
+  con `Transaction API error: Unable to start a transaction in the given time.` de Prisma: la
+  transacción de la orden no consiguió empezar a tiempo. Esas órdenes no se guardaron: DEF-006.
+- Las 10 cuentas sobre el límite no dieron 30 y 10 porque algunas de sus 30 peticiones permitidas
+  terminaron en 500. El límite contó bien; falló la orden.
+- La base cuadra igual: 8.692 órdenes = respuestas 201, un fill por orden ejecutada, libro igual al
+  saldo, sin saldos negativos ni posiciones duplicadas.
+- Compilar no mejoró nada: la versión compilada fue más lenta que con `tsx`. QA no sabe por qué
+  difieren las dos corridas (pudo influir la carga del equipo en ese momento) [SIN VERIFICAR]. Lo
+  que sí se repite es la saturación por encima de unas 85 a 115 peticiones por segundo.

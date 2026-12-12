@@ -5,13 +5,14 @@
 - QA no corrige: reporta con pasos para reproducir. Un defecto se cierra solo después de volver
   a probarlo.
 
-| ID      | Severidad                       | Módulo | Estado               | Título                                                                |
-| ------- | ------------------------------- | ------ | -------------------- | --------------------------------------------------------------------- |
-| DEF-001 | Alta                            | Motor  | Cerrado (2026-11-18) | El redondeo a centavos por orden crea dinero                          |
-| DEF-002 | Media                           | Motor  | Cerrado (2026-11-18) | Un tick con fecha futura nunca se considera obsoleto                  |
-| DEF-003 | Media                           | API    | Cerrado (2026-11-21) | Una cantidad fuera de `DECIMAL(28,8)` responde 500                    |
-| DEF-004 | Baja                            | API    | Cerrado (2026-11-24) | El login no aplica el esquema del contrato v2                         |
-| DEF-005 | Alta (por confirmar en staging) | API    | Abierto (2026-12-12) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s |
+| ID      | Severidad                       | Módulo | Estado               | Título                                                                                      |
+| ------- | ------------------------------- | ------ | -------------------- | ------------------------------------------------------------------------------------------- |
+| DEF-001 | Alta                            | Motor  | Cerrado (2026-11-18) | El redondeo a centavos por orden crea dinero                                                |
+| DEF-002 | Media                           | Motor  | Cerrado (2026-11-18) | Un tick con fecha futura nunca se considera obsoleto                                        |
+| DEF-003 | Media                           | API    | Cerrado (2026-11-21) | Una cantidad fuera de `DECIMAL(28,8)` responde 500                                          |
+| DEF-004 | Baja                            | API    | Cerrado (2026-11-24) | El login no aplica el esquema del contrato v2                                               |
+| DEF-005 | Alta (por confirmar en staging) | API    | Abierto (2026-12-12) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s                       |
+| DEF-006 | Alta                            | API    | Abierto (2026-12-12) | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -198,8 +199,36 @@ correctas: sin duplicados, libro igual al saldo y sin saldos negativos.
 **Evidencia**: [`docs/qa/k6-rafagas-local.md`](k6-rafagas-local.md) (corridas del 2026-12-12) y el
 umbral `order_ms` de `tests/load/orders-burst.js`.
 
-**Siguiente paso**: repetir con la API compilada (`pnpm build`, `node dist/index.js`) y en staging
-(paso 5). Si staging cumple, se cierra con esa evidencia.
+**Repetición con la API compilada** (2026-12-12): no mejora. p95 de 3.710 ms con 85 peticiones por
+segundo, y además aparece DEF-006. Compilar no explica el retraso.
+
+**Siguiente paso**: medir en staging (paso 5). Si staging cumple, se cierra con esa evidencia.
+
+## DEF-006: bajo carga, una parte de las órdenes responde 500 (Prisma no inicia la transacción)
+
+- **Severidad**: Alta. El participante ve un error del servidor y su orden no se guarda. En el
+  evento pasaría justo en la apertura, cuando más gente opera.
+- **Responsable de corregir**: Agente Backend.
+- **Dónde**: `POST /orders`, `placeOrder` en `apps/api/src/modules/orders/place-order.ts`
+  (`deps.db.$transaction`), con `main` en `f20a5e9`. `createDb` (`apps/api/src/db/prisma.ts`) arma
+  `PrismaPg` sin opciones de pool ni de tiempos de transacción. QA no diagnostica la causa.
+
+**Pasos**
+
+1. Seguir `tests/load/README.md`, sección "Ráfagas de órdenes y de login en local", pasos 1 a 3, con
+   la API compilada: `pnpm --filter @coin/api build` y `node dist/index.js` en el paso 3.
+2. `k6 run -e API_URL=http://localhost:3100 tests/load/orders-burst.js`.
+
+**Resultado esperado**: toda orden válida responde 201 (ejecutada o rechazada) o 200 (reintento).
+Nunca 500.
+
+**Resultado real**: 508 de 10.520 peticiones (4,8 %) responden 500 `internal`. El log de la API
+tiene 508 errores `Transaction API error: Unable to start a transaction in the given time.`. Esas
+órdenes no se guardan; el resto de la base cuadra. En la primera corrida con `tsx` no apareció
+(0 de 10.556) [SIN VERIFICAR: por qué difieren las dos corridas].
+
+**Evidencia**: [`docs/qa/k6-rafagas-local.md`](k6-rafagas-local.md), sección "Repetición con la
+API compilada", y el umbral `orders_unexpected_status` de `tests/load/orders-burst.js`.
 
 ## Cómo se cierra un defecto
 
