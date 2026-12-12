@@ -28,6 +28,24 @@ pnpm dev
 
 No hace falta un archivo `.env` en desarrollo. Para cambiar un valor, copia `.env.example` a `.env`.
 
+### Precios simulados o reales
+
+Sin `.env`, los precios son **simulados** (`FEED=mock`): funcionan sin internet y sirven para
+probar. Para ver los precios reales de Binance:
+
+1. En la raíz del repo (junto a este README), crea un archivo `.env` con esta línea. Si ya tienes
+   un `.env`, cambia ahí `FEED=mock` por `FEED=live`.
+
+   ```bash
+   FEED=live
+   ```
+
+2. Detén `pnpm dev` (Ctrl+C) y vuelve a correrlo.
+
+Con precios simulados, al arrancar sale el aviso `precios SIMULADOS: no hay proveedor real
+conectado`. Con `FEED=live` ese aviso ya no sale. Hace falta internet y que Binance responda
+desde tu red (Binance bloquea Estados Unidos). Producción usa siempre `FEED=live`.
+
 ## Comandos
 
 | Comando           | Qué hace                                      |
@@ -57,7 +75,8 @@ No hace falta un archivo `.env` en desarrollo. Para cambiar un valor, copia `.en
 
 - Saldo inicial de 100.000 USD, apalancamiento 1:1, solo órdenes market.
 - Catálogo de 31 símbolos: 10 cripto, 14 acciones y ETF, 6 materias primas y EURUSD.
-- Los precios son simulados: todavía no hay un proveedor de mercado conectado.
+- Precios reales de Binance con `FEED=live`, o simulados sin internet (ver "Precios simulados o
+  reales").
 - Los contratos están en `packages/shared` y sus convenciones en `docs/adr/0002-contratos-v0.md`.
 
 ## Convenciones
