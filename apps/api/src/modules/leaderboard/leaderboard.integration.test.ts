@@ -18,7 +18,7 @@ import { MemoryTickSource } from '../orders/tick-source.js';
 import { MemoryCounterStore } from '../rate-limit/counter-store.js';
 import { RateLimiter, TradingRateLimits } from '../rate-limit/rate-limiter.js';
 import { LIVE_CACHE_MS } from './leaderboard.js';
-import { SnapshotScheduler } from './snapshot-scheduler.js';
+import { SNAPSHOT_EXPIRED_MESSAGE, SnapshotScheduler } from './snapshot-scheduler.js';
 
 /** Base propia: las fotos son de solo inserción y no deben mezclarse con otros archivos. */
 const databaseUrl = await prepareTestDatabase('coin_api_test_leaderboard');
@@ -349,6 +349,61 @@ describe.skipIf(!databaseUrl)('GET /leaderboard (D-25)', () => {
       await scheduler.stop();
     }
   }, 30_000);
+
+  it('el respaldo no toma una foto vencida hace más de 15 min: deja el error y decide el Gerente', async () => {
+    const realNow = Date.now();
+    const competitionId = await newCompetition({
+      startsAt: realNow - 120 * MINUTE,
+      endsAt: realNow + 60 * MINUTE,
+      twoDayCutoffAt: realNow - 16 * MINUTE,
+    });
+    await newTrader(competitionId, 'Vencida', realNow - 119 * MINUTE);
+    const errors: { details: object; message: string }[] = [];
+    const log = {
+      ...silentLog,
+      error: (details: object, message: string) => errors.push({ details, message }),
+    };
+    const scheduler = new SnapshotScheduler(
+      { db, ticks, now: () => realNow, log },
+      { settleMs: 0 },
+    );
+    await scheduler.check();
+    await scheduler.check();
+    await scheduler.whenIdle();
+    await scheduler.stop();
+
+    expect(await db.leaderboardSnapshot.count({ where: { competitionId } })).toBe(0);
+    const expired = errors.filter((entry) => entry.message === SNAPSHOT_EXPIRED_MESSAGE);
+    // Una vez por arranque, aunque la revisión se repita.
+    expect(expired).toEqual([
+      {
+        message: 'ranking: foto de corte vencida, no se toma sin orden del Gerente',
+        details: {
+          alert: 'leaderboard_snapshot_expired',
+          competitionId,
+          cutoff: 'two_day',
+          cutoffAt: new Date(realNow - 16 * MINUTE).toISOString(),
+          lateMinutes: 16,
+        },
+      },
+    ]);
+
+    // A los 14 min todavía la toma.
+    const inTime = await newCompetition({
+      startsAt: realNow - 120 * MINUTE,
+      endsAt: realNow + 60 * MINUTE,
+      twoDayCutoffAt: realNow - 14 * MINUTE,
+    });
+    await newTrader(inTime, 'A tiempo', realNow - 119 * MINUTE);
+    const late = new SnapshotScheduler(
+      { db, ticks, now: () => realNow, log: silentLog },
+      { settleMs: 0 },
+    );
+    await late.check();
+    await late.whenIdle();
+    await late.stop();
+    expect(await db.leaderboardSnapshot.count({ where: { competitionId: inTime } })).toBe(1);
+  });
 
   it('al detenerse a mitad de la espera no guarda nada: la foto queda para el respaldo', async () => {
     const realNow = Date.now();

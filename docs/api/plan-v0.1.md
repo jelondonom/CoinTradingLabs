@@ -222,6 +222,9 @@ Plan aprobado por el Gerente el 2026-12-04. Detalle del comportamiento en `docs/
     como respaldo, para que el último tick usado quede a menos de 1 s del corte. El desfase medido
     va en `docs/engine-rules.md`.
   - R3 A: la cuenta creada primero y luego el `id`.
+  - P1 A (después de la revisión de código): el respaldo toma la foto solo hasta 15 min después
+    del corte. Más tarde deja un `error` en el log y decide el Gerente; la foto se toma solo con
+    su orden explícita. El texto del error va a las alertas y al runbook del Arquitecto.
 - **Hecho así:**
   - `competitions.two_day_cutoff_at` (nulo mientras D-37 siga pendiente).
   - Cálculo puro en `engine/ranking.ts`.
@@ -253,6 +256,8 @@ dist/scripts/import-accounts.js /private/asistentes.csv /private/asistentes.code
   - validación con números de línea;
   - integración que crea N cuentas cuyos códigos sirven para entrar;
   - una segunda corrida sin `--append` se niega.
+- **Por plan, al retomar:** el comando manual que toma una foto vencida del ranking con la orden
+  explícita del Gerente (P1 de la tarea 9). Va en el plan de esta tarea para aprobarlo.
 - **Se verifica:** marca la casilla "Script de cuentas desde CSV (D-20)".
 - **Estimado:** 1 sesión.
 

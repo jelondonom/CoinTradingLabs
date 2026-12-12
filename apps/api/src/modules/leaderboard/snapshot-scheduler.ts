@@ -20,6 +20,17 @@ export const SNAPSHOT_CHECK_EVERY_MS = 30_000;
 /** Un corte a menos de esto se programa con un temporizador al instante exacto. */
 export const SNAPSHOT_ARM_WITHIN_MS = 2 * SNAPSHOT_CHECK_EVERY_MS;
 
+/**
+ * El respaldo toma la foto solo hasta 15 min después del corte (P1, Gerente, 2026-12-12). Más tarde
+ * los precios ya no son los del corte y la foto no se puede borrar: no se toma, queda
+ * `SNAPSHOT_EXPIRED_MESSAGE` en el log y decide el Gerente.
+ */
+export const SNAPSHOT_BACKUP_LIMIT_MS = 15 * 60_000;
+
+/** Texto exacto del error de una foto vencida: las alertas del Arquitecto lo buscan tal cual. */
+export const SNAPSHOT_EXPIRED_MESSAGE =
+  'ranking: foto de corte vencida, no se toma sin orden del Gerente';
+
 export type SnapshotLogger = {
   info(details: object, message: string): void;
   warn(details: object, message: string): void;
@@ -28,7 +39,12 @@ export type SnapshotLogger = {
 
 type SchedulerDeps = { db: Db; ticks: TickSource; now: () => number; log: SnapshotLogger };
 
-type SchedulerOptions = { settleMs: number; checkEveryMs: number; armWithinMs: number };
+type SchedulerOptions = {
+  settleMs: number;
+  checkEveryMs: number;
+  armWithinMs: number;
+  backupLimitMs: number;
+};
 
 type Due = { key: string; competitionId: string; cutoff: SnapshotCutoff; at: number };
 
@@ -43,7 +59,8 @@ type TickReading = { readAt: number; ticks: { symbol: string; tick: EngineTick |
  *   hora del corte.
  * - La revisión cada `SNAPSHOT_CHECK_EVERY_MS` (y al arrancar) es el respaldo: si la API estaba
  *   caída a la hora del corte, toma la foto con los ticks de ese momento y el desfase queda en la
- *   auditoría.
+ *   auditoría. Solo hasta `SNAPSHOT_BACKUP_LIMIT_MS` después del corte; más tarde, error y decide
+ *   el Gerente.
  * - Una sola foto por corte: un candado de Postgres y la llave única de `leaderboard_snapshots`.
  */
 export class SnapshotScheduler {
@@ -52,6 +69,8 @@ export class SnapshotScheduler {
   private readonly running = new Map<string, Promise<void>>();
   /** Cortes ya resueltos en este proceso (también los de una competencia sin cuentas). */
   private readonly done = new Set<string>();
+  /** Cortes vencidos ya avisados en este proceso: el error sale una vez por arranque. */
+  private readonly expired = new Set<string>();
   private symbols: string[] = [];
   private interval: NodeJS.Timeout | undefined;
   private readonly stopping = new AbortController();
@@ -64,6 +83,7 @@ export class SnapshotScheduler {
       settleMs: SNAPSHOT_SETTLE_MS,
       checkEveryMs: SNAPSHOT_CHECK_EVERY_MS,
       armWithinMs: SNAPSHOT_ARM_WITHIN_MS,
+      backupLimitMs: SNAPSHOT_BACKUP_LIMIT_MS,
       ...options,
     };
   }
@@ -124,13 +144,30 @@ export class SnapshotScheduler {
           if (this.done.has(due.key) || this.running.has(due.key)) continue;
           // Un corte con temporizador armado lo toma el temporizador, aunque llegue tarde.
           if (this.armed.has(due.key)) continue;
-          if (due.at <= now) this.run(due, 'backup');
-          else if (due.at - now <= this.options.armWithinMs) this.arm(due);
+          if (due.at <= now) {
+            if (now - due.at <= this.options.backupLimitMs) this.run(due, 'backup');
+            else this.reportExpired(due, now);
+          } else if (due.at - now <= this.options.armWithinMs) this.arm(due);
         }
       }
     } catch (error) {
       this.deps.log.error({ err: error }, 'ranking: no se pudieron revisar los cortes');
     }
+  }
+
+  private reportExpired(due: Due, now: number): void {
+    if (this.expired.has(due.key)) return;
+    this.expired.add(due.key);
+    this.deps.log.error(
+      {
+        alert: 'leaderboard_snapshot_expired',
+        competitionId: due.competitionId,
+        cutoff: due.cutoff,
+        cutoffAt: new Date(due.at).toISOString(),
+        lateMinutes: Math.floor((now - due.at) / 60_000),
+      },
+      SNAPSHOT_EXPIRED_MESSAGE,
+    );
   }
 
   private arm(due: Due): void {
