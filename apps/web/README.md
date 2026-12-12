@@ -31,6 +31,18 @@ cambio aquí, lo pide; no lo edita directamente.
 - `pnpm --filter @coin/web build`: compila para producción.
 - `pnpm --filter @coin/web preview`: sirve el build para revisión.
 
+## Proxy local
+
+`dev` (5173) y `preview` (4173) reenvían `/api` y `/ws/account` a la API, y `/market` y
+`/ws/market` a market-data (`dev-proxy.ts`). Los puertos salen de `API_PORT` y `MARKET_DATA_PORT`,
+las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
+
+- Se leen del entorno del proceso y del `.env` de la raíz. El entorno del proceso gana: así
+  Playwright fija sus puertos aunque exista un `.env`.
+- Un valor que no sea un entero de 1 a 65535 detiene Vite con un mensaje que nombra la variable.
+- Con `preview` en el E2E, la API también necesita `http://localhost:4173` en
+  `API_ALLOWED_ORIGINS`.
+
 ## Reglas propias
 
 - Se diseña primero para 360 px de ancho y luego se escala.
