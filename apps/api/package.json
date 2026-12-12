@@ -12,7 +12,7 @@
     "test:coverage": "vitest run --coverage --coverage.include=src/engine/**/*.ts --coverage.exclude=src/engine/index.ts --coverage.thresholds.lines=90 --coverage.thresholds.branches=90",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate deploy",
+    "db:migrate": "node --env-file-if-exists=../../.env node_modules/prisma/build/index.js migrate deploy",
     "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts"
   },
   "dependencies": {

@@ -8,7 +8,8 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "dev": "pnpm infra:up && pnpm build:shared && pnpm -r --parallel dev",
+    "dev": "pnpm infra:up && pnpm build:shared && pnpm db:setup && pnpm -r --parallel dev",
+    "db:setup": "pnpm --filter @coin/api db:migrate && pnpm --filter @coin/api db:seed",
     "build": "pnpm -r build",
     "build:shared": "pnpm --filter @coin/shared build",
     "test": "pnpm build:shared && pnpm -r test",
