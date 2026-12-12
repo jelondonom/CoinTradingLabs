@@ -24,16 +24,19 @@ const redis = new Redis(env.redisUrl, {
 const pool = env.databaseUrl
   ? createPool(env.databaseUrl, { error: (details, message) => log.error(details, message) })
   : undefined;
-const candleStore = pool
-  ? new PgCandleStore({
-      db: pool,
-      logger: {
-        error: (details, message) => log.error(details, message),
-        warn: (details, message) => log.warn(details, message),
-        info: (details, message) => log.info(details, message),
-      },
-    })
-  : undefined;
+// Velas en Postgres solo con precios reales (`FEED=live`). Con el simulado o la repetición, las
+// velas tendrían precios que no corresponden a su hora y ensuciarían el historial: van en memoria.
+const candleStore =
+  pool && env.feed === 'live'
+    ? new PgCandleStore({
+        db: pool,
+        logger: {
+          error: (details, message) => log.error(details, message),
+          warn: (details, message) => log.warn(details, message),
+          info: (details, message) => log.info(details, message),
+        },
+      })
+    : undefined;
 const app = await buildApp({
   logLevel: env.logLevel,
   checks: {
@@ -102,7 +105,12 @@ try {
     warn: (details, message) => log.warn(details, message),
   });
   if (feed.simulated) {
-    log.warn({ feed: feed.name }, 'precios SIMULADOS: no hay proveedor real conectado');
+    log.warn(
+      { feed: feed.name },
+      feed.name === 'replay'
+        ? 'precios GRABADOS de Binance, no actuales: no hay proveedor real conectado'
+        : 'precios SIMULADOS: no hay proveedor real conectado',
+    );
   }
   // Historial real solo con precios reales: con el feed simulado no coincidiría (paso 2).
   const backfill =

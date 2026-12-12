@@ -42,6 +42,7 @@ const finished = new Promise<void>((resolve, reject) => {
 });
 
 const start = Date.now();
+let ending = false;
 const lastKept = new Map<InstrumentSymbol, number>();
 const counts = new Map<InstrumentSymbol, number>(SYMBOLS.map((symbol) => [symbol, 0]));
 let rejected = 0;
@@ -64,11 +65,17 @@ const sockets = BINANCE_MARKETS.map((market) => {
     gzip.write(`${JSON.stringify({ t: now - start, m: market, d: data })}\n`);
   });
   socket.addEventListener('error', () => console.error(`error en el WebSocket de ${market}`));
-  socket.addEventListener('close', () => console.error(`se cerró el WebSocket de ${market}`));
+  // Una conexión caída deja un hueco en la grabación: no se entrega como si estuviera completa.
+  socket.addEventListener('close', () => {
+    if (ending) return;
+    console.error(`se cerró el WebSocket de ${market} antes de tiempo: grabación descartada`);
+    process.exit(1);
+  });
   return socket;
 });
 
 await new Promise((resolve) => setTimeout(resolve, minutes * 60_000));
+ending = true;
 for (const socket of sockets) socket.close();
 gzip.end();
 await finished;

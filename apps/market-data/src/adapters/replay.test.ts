@@ -77,6 +77,8 @@ describe('ReplayFeedAdapter (paso 5)', () => {
     expect(ticks).toHaveLength(3);
     expect(infos.filter((m) => m === 'replay: vuelta completa')).toHaveLength(1);
 
+    await vi.advanceTimersByTimeAsync(999);
+    expect(ticks).toHaveLength(3);
     await vi.advanceTimersByTimeAsync(1300);
     expect(ticks.map((t) => t.symbol)).toEqual([
       'BTCUSD',
@@ -86,8 +88,8 @@ describe('ReplayFeedAdapter (paso 5)', () => {
       'XAUUSD',
       'ETHUSD',
     ]);
-    // La vuelta 2 empieza al terminar la 1: su primer mensaje, 100 ms después.
-    expect(ticks[3]?.ts).toBe(T0 + 1400);
+    // Entre vueltas hay al menos 1 s: el primer mensaje de la vuelta 2 llega 1 s después del último.
+    expect(ticks[3]?.ts).toBe(T0 + 2300);
     expect(infos.filter((m) => m === 'replay: vuelta completa')).toHaveLength(2);
     await feed.stop();
   });
@@ -132,6 +134,37 @@ describe('ReplayFeedAdapter (paso 5)', () => {
     const empty = setup('\n\n');
     await expect(empty.feed.start(empty.handlers)).rejects.toThrow('no tiene mensajes válidos');
     expect(empty.statuses).toEqual([]);
+  });
+
+  it('una grabación de desfase 0 no se repite en el mismo milisegundo', async () => {
+    const { feed, handlers, ticks } = setup(line(0, 'spot', SPOT_MESSAGES[0]));
+    await feed.start(handlers);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(ticks.length).toBeLessThanOrEqual(6);
+    await feed.stop();
+  });
+
+  it('un stop mientras se lee el archivo impide que arranque', async () => {
+    let release: (buffer: Buffer) => void = () => {};
+    const ticks: Tick[] = [];
+    const statuses: FeedStatus[] = [];
+    const feed = new ReplayFeedAdapter({
+      file: 'grabacion.jsonl',
+      readFile: () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    });
+    const starting = feed.start({
+      onTick: (tick) => ticks.push(tick),
+      onStatus: (status) => statuses.push(status),
+    });
+    await feed.stop();
+    release(Buffer.from(RECORDING));
+    await starting;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(ticks).toEqual([]);
+    expect(statuses).toEqual([]);
   });
 
   it('no se puede iniciar dos veces', async () => {

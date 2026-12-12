@@ -241,14 +241,16 @@ vuelta. P2: la grabación de 10 minutos, comprimida, va en el repo. P3: `FEED=re
 - **Comportamiento:** una línea por mensaje, `{"t": desfase en ms, "m": "spot" | "futures",
 "d": mensaje crudo}`. Pasa por el mismo `normalizeBookTicker` que el feed real, con `ts` = hora
   de reproducción (lección 5), y respeta los tiempos grabados. Líneas o mensajes inválidos se
-  cuentan y se registran sin detener el feed. Al terminar vuelve a empezar: entre el final y el
-  inicio hay un salto de precio. No abre conexiones de red.
+  cuentan y se registran sin detener el feed. Al terminar vuelve a empezar tras una pausa de al menos 1 s: entre el final y
+  el inicio hay un salto de precio. No abre conexiones de red. Con un feed que no es `live`
+  (simulado o repetición) las velas quedan en memoria y nunca van a la tabla `candles`: sus
+  precios no corresponden a su hora (hallazgo del `/code-review`).
 - **Grabación:** 2026-12-12, de 13:46 a 13:56 (Colombia), sábado. 18 694 mensajes de los 31
   símbolos, como mucho 4 por segundo y símbolo, 0 rechazados, 438 KB. Con la bolsa cerrada, seis
   contratos pasan más de 30 s sin cambios en su libro (MSFT 53 s, AMZN 38 s, ORCL 49 s, NFLX
   65 s, LLY 169 s y XPTUSD 76 s; LLY no manda nada en los primeros 2 minutos): en la repetición
   se marcan obsoletos por momentos, igual que pasó en vivo.
-- **Evidencia (2026-12-12):** 188 tests de market-data en verde (orden y ritmo con timers
+- **Evidencia (2026-12-12):** 190 tests de market-data en verde (orden y ritmo con timers
   falsos, `ts` de reproducción, vuelta registrada, líneas y mensajes inválidos, `stop` a mitad,
   `.gz`, archivo vacío y la grabación incluida: 10 minutos, 31 símbolos y todos sus mensajes
   pasan el normalizador); `pnpm lint` y `pnpm build` en verde. En vivo con `FEED=replay` y las URL

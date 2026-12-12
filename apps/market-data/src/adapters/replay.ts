@@ -33,6 +33,8 @@ export type ReplayFeedOptions = {
 
 /** Se registra el primer mensaje rechazado y luego uno de cada tantos, como en `binance.ts`. */
 const REJECT_LOG_EVERY = 1_000;
+/** Pausa mínima entre el último mensaje de una vuelta y el primero de la siguiente. */
+const MIN_LAP_GAP_MS = 1_000;
 const silentLogger: FeedLogger = { info: () => undefined, warn: () => undefined };
 
 /** Lee la grabación. Las líneas que no cumplen el formato se cuentan y se saltan. */
@@ -79,6 +81,8 @@ export class ReplayFeedAdapter implements FeedAdapter {
   private lap = 1;
   private rejected = 0;
   private timer: NodeJS.Timeout | undefined;
+  /** Sube con cada `stop`: un `start` que todavía leía el archivo ya no arranca. */
+  private generation = 0;
 
   constructor(options: ReplayFeedOptions) {
     this.file = options.file;
@@ -89,7 +93,9 @@ export class ReplayFeedAdapter implements FeedAdapter {
 
   async start(handlers: FeedHandlers): Promise<void> {
     if (this.handlers) throw new Error('El feed de repetición ya está iniciado.');
+    const generation = this.generation;
     const buffer = await this.readFile(this.file);
+    if (generation !== this.generation) return; // `stop` llegó mientras se leía el archivo.
     const content = (this.file.endsWith('.gz') ? gunzipSync(buffer) : buffer).toString('utf8');
     const { lines, invalid } = parseRecording(content);
     if (lines.length === 0) throw new Error(`La grabación ${this.file} no tiene mensajes válidos.`);
@@ -111,6 +117,7 @@ export class ReplayFeedAdapter implements FeedAdapter {
   }
 
   stop(): Promise<void> {
+    this.generation += 1;
     if (!this.handlers) return Promise.resolve();
     const { onStatus } = this.handlers;
     this.handlers = undefined;
@@ -144,8 +151,9 @@ export class ReplayFeedAdapter implements FeedAdapter {
         this.logger.info({ lap: this.lap, messages: this.lines.length }, 'replay: vuelta completa');
         this.lap += 1;
         this.index = 0;
-        // La vuelta nueva empieza ahora: sin ráfaga de todos sus primeros mensajes a la vez.
-        this.lapStartedAt = now;
+        // La vuelta nueva empieza después de una pausa: sin ráfaga de sus primeros mensajes y sin
+        // repetir en el mismo milisegundo una grabación de desfase 0.
+        this.lapStartedAt = now + Math.max(0, MIN_LAP_GAP_MS - (this.lines[0]?.t ?? 0));
         break;
       }
     }
