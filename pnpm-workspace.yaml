@@ -16,3 +16,12 @@ overrides:
   # Solo para @prisma/config y solo parches de 3.22: si el lockfile cambia de versión, correr
   # `prisma validate`.
   '@prisma/config>effect': ~3.22.1
+  # GHSA-ghv9-86vm-4v8m (crítica), GHSA-m6qr-m48x-3xhh y GHSA-w3gc-668g-rf8f (altas): corregidas
+  # en 7.1.1. Llega por las dos rutas de D-30: ESLint (eslint → cross-spawn) y Prisma
+  # (prisma → @prisma/dev → foreground-child → cross-spawn). Versión exacta: la única corregida con
+  # dos semanas publicada el 2026-12-12 (D-30); subirla a ~7.1 en el próximo repaso.
+  'eslint>cross-spawn': 7.1.1
+  'foreground-child>cross-spawn': 7.1.1
+  # GHSA-g3hv-75wg-m249 y GHSA-c859-jr93-m5j4 (moderadas): corregidas en 11.0.8. Llega por
+  # typescript-eslint, que pide 10.x. 11.0.9 por la misma regla de las dos semanas.
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.9

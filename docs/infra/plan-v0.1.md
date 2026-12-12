@@ -11,7 +11,7 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 
 | Paso | Qué                           | Casilla de la checklist          | Depende de                      | ¿Se puede ya? | Sesiones |
 | ---- | ----------------------------- | -------------------------------- | ------------------------------- | ------------- | -------- |
-| P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | 2026-12-12 (D-30)               | No            | 0,5      |
+| P1   | Alertas de `pnpm audit`       | Global: cero Críticos o Altos    | 2026-12-12 (D-30)               | En PR         | 0,5      |
 | P2   | `AGENTS.md` alineado con D-21 | —                                | Nada                            | Hecho (#54)   | 0,1      |
 | P3   | Opciones de hosting           | Opciones de hosting (D-06)       | Nada                            | Hecho (#50)   | 0,5      |
 | P4   | Contrato 2.1                  | Pedido del Gerente               | Nada                            | Hecho (#46)   | 1        |
@@ -43,6 +43,12 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 - **Tests:** `pnpm test`, `pnpm lint`, `pnpm build`, `pnpm --filter @coin/api exec prisma
 validate`.
 - **Verificación:** `pnpm audit` sin críticas ni altas.
+- **Estado (2026-12-12):** en PR (`chore/deps-cross-spawn`). `cross-spawn` 7.1.1 exacta en las dos
+  rutas (`eslint>cross-spawn` y `foreground-child>cross-spawn`, la de Prisma): es la única versión
+  corregida con dos semanas publicada (7.1.2 salió el 2026-11-29). `minimatch` 11.0.9 en
+  `typescript-estree`, por la misma regla; `pnpm lint` pasa con ella. `pnpm audit`: 0 críticas,
+  0 altas, 0 moderadas y 1 baja (GHSA-3924-r96c-gp9w, `minimatch` ≤ 11.0.9, solo desarrollo, se
+  corrige en 11.0.10). La casilla de `pnpm audit` es de QA: la vuelve a marcar QA.
 
 ## P2 — `AGENTS.md` alineado con D-21
 
