@@ -2,10 +2,16 @@ import type { Env } from '../env.js';
 import { BinanceFeedAdapter, type FeedLogger } from './binance.js';
 import type { FeedAdapter } from './feed-adapter.js';
 import { MockFeedAdapter } from './mock.js';
+import { DEFAULT_REPLAY_FILE, ReplayFeedAdapter } from './replay.js';
 
 type FeedEnv = Pick<
   Env,
-  'feed' | 'mockFeedSeed' | 'tickIntervalMs' | 'binanceSpotWsUrl' | 'binanceFuturesWsUrl'
+  | 'feed'
+  | 'mockFeedSeed'
+  | 'replayFile'
+  | 'tickIntervalMs'
+  | 'binanceSpotWsUrl'
+  | 'binanceFuturesWsUrl'
 >;
 
 /** Construye el feed que indica la configuración. */
@@ -20,6 +26,11 @@ export function createFeed(env: FeedEnv, logger?: FeedLogger): FeedAdapter {
       return new BinanceFeedAdapter({
         spotUrl: env.binanceSpotWsUrl,
         futuresUrl: env.binanceFuturesWsUrl,
+        ...(logger ? { logger } : {}),
+      });
+    case 'replay':
+      return new ReplayFeedAdapter({
+        file: env.replayFile ?? DEFAULT_REPLAY_FILE,
         ...(logger ? { logger } : {}),
       });
   }

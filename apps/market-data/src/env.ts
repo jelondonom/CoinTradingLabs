@@ -12,9 +12,10 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   MARKET_DATA_HOST: z.string().min(1).default('0.0.0.0'),
   MARKET_DATA_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-  FEED: z.enum(['mock', 'live']).default('mock'),
+  FEED: z.enum(['mock', 'live', 'replay']).default('mock'),
   ALLOW_MOCK_FEED_IN_PRODUCTION: booleanFlag,
   MOCK_FEED_SEED: z.coerce.number().int().nonnegative().optional(),
+  REPLAY_FILE: z.string().min(1).optional(),
   TICK_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
   BINANCE_SPOT_WS_URL: webSocketUrl.default('wss://stream.binance.com:9443'),
   BINANCE_FUTURES_WS_URL: webSocketUrl.default('wss://fstream.binance.com'),
@@ -27,15 +28,20 @@ const envSchema = z.object({
 
 const DEV_REDIS_URL = 'redis://localhost:6379';
 
-export type FeedKind = 'mock' | 'live';
+export type FeedKind = 'mock' | 'live' | 'replay';
 
 export type Env = {
   nodeEnv: 'development' | 'test' | 'production';
   logLevel: string;
   host: string;
   port: number;
-  /** `mock`: precios simulados. `live`: proveedor real. */
+  /**
+   * `mock`: precios simulados. `live`: proveedor real. `replay`: mensajes reales grabados de
+   * Binance, que no son precios actuales (paso 5).
+   */
   feed: FeedKind;
+  /** Grabación para `FEED=replay`. Sin valor, la incluida en `recordings/`. */
+  replayFile?: string;
   /** Semilla opcional del feed simulado, para secuencias reproducibles. */
   mockFeedSeed?: number;
   tickIntervalMs: number;
@@ -62,14 +68,16 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     throw new Error(`Variables de entorno inválidas:\n${z.prettifyError(parsed.error)}`);
   }
   const env = parsed.data;
+  // Ningún feed no real en producción sin orden del Gerente: el simulado y la repetición usan la
+  // misma bandera (Gerente, P3 del paso 5).
   if (
     env.NODE_ENV === 'production' &&
-    env.FEED === 'mock' &&
+    env.FEED !== 'live' &&
     env.ALLOW_MOCK_FEED_IN_PRODUCTION !== 'true'
   ) {
     throw new Error(
       'Variables de entorno inválidas:\n' +
-        'FEED=mock no se permite en producción. Usa FEED=live o, con orden explícita del ' +
+        `FEED=${env.FEED} no se permite en producción. Usa FEED=live o, con orden explícita del ` +
         'Gerente, define ALLOW_MOCK_FEED_IN_PRODUCTION=true.',
     );
   }
@@ -86,6 +94,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     port: env.MARKET_DATA_PORT,
     feed: env.FEED,
     ...(env.MOCK_FEED_SEED === undefined ? {} : { mockFeedSeed: env.MOCK_FEED_SEED }),
+    ...(env.REPLAY_FILE === undefined ? {} : { replayFile: env.REPLAY_FILE }),
     tickIntervalMs: env.TICK_INTERVAL_MS,
     binanceSpotWsUrl: env.BINANCE_SPOT_WS_URL,
     binanceFuturesWsUrl: env.BINANCE_FUTURES_WS_URL,
