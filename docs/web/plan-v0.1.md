@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-11 · `main` revisado en `3872d53` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-12 · `main` revisado en `c266dd6` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -201,7 +201,7 @@ Plan original:
     posición da `insufficient_position`; con la API apagada, `data-error-code="http"` y
     "Reintentar" tras encenderla manda el mismo `clientOrderId` y queda una sola orden.
 
-### P5. F7: posiciones con P&L vivo y Cerrar — espera a las tareas 8 y 5 del Backend
+### P5. F7: posiciones con P&L vivo y Cerrar — tareas 8 (PR #76) y 5 en `main`; plan por aprobar
 
 - **Objetivo:**
   - Filas `position-row-<SÍMBOLO>` y `position-pnl-<SÍMBOLO>`, con el P&L recalculado con el `bid`
@@ -218,7 +218,7 @@ Plan original:
 - **Entregable:** casilla de posiciones.
 - **Estimado:** 1 sesión.
 
-### P6. F8: estado del símbolo e historial de velas — estado (2026-12-04) y velas (2026-12-05) hechos
+### P6. F8: estado del símbolo e historial de velas — hecho (estado 2026-12-04, velas 2026-12-05, casilla del estado 2026-12-12)
 
 - **Resultado del estado (G9):** `symbolState` decide, en orden, `no-price`, `stale` del servidor,
   `unavailable` (`marketOpen: false` sin estar obsoleto) y `stale` sin conexión cuando el último
@@ -227,8 +227,15 @@ Plan original:
   símbolo en 4 px en la barra de escritorio (244 px). Verificado con market-data real, en 360×740 y
   1280×800: al apagarlo, a los 33 s hay 29 en `stale` y EURUSD y NGASUSD siguen en `live` (umbral de
   60 s); a los 61 s, los 31 en `stale`; al prenderlo, `live` en 6 a 9 s.
-- **Casilla "Estado del símbolo": sin marcar.** `unavailable` solo está probado con mensajes en los
-  tests; se marca al verlo con datos reales, cuando llegue M3 (`tradable`, paso 4 de Datos).
+- **Casilla "Estado del símbolo": marcada (2026-12-12),** con M3 en `main` (PR #74). Con
+  market-data real (`FEED=live`) y `UPDATE instruments SET tradable = false` en AAPL, en la base
+  local, en 360×740 y 1280×800:
+  - AAPL pasa a `unavailable` ("No disponible") en la lista en menos de 40 s, y el ticket queda
+    en `unavailable` con Comprar y Vender desactivados;
+  - a la vez, otros símbolos salen en `no-price` (NFLX y EURUSD sin tick desde el arranque) o en
+    `stale` ("Sin datos recientes", MSFT); el resto, `live`;
+  - con `tradable = true`, AAPL vuelve a `live` y el ticket a `ready` a los 11,7 s;
+  - sin scroll horizontal ni `data-testid` repetidos.
 - **Resultado de las velas (2026-12-05):**
   - Al abrir la gráfica o cambiar símbolo o temporalidad, `GET /market/candles` (500 velas). Lo
     que llegó en vivo mientras tanto se conserva; si falla, la gráfica sigue solo en vivo.
@@ -325,4 +332,5 @@ el G8.
 | 12-05    | Gerente    | Velas de P6: historial otra vez al reconectar, tras 0 a 3 s al azar; casilla solo con historial visible                       | P6         |
 | 12-10    | Gerente    | F6 aprobado: el monto queda tras ejecutar (id nuevo); pie según el símbolo (D-33); el Gerente avisa a QA                      | P4, P5     |
 | 12-06    | Gerente    | P3 aprobado: en 360 px solo Patrimonio en la barra; Patrimonio sin recálculo hasta P5; invitado con "Saldo inicial"           | P3, P5     |
+| 12-11    | Gerente    | M3 y tarea 8 en `main`: verificar "no disponible" con datos reales y marcar la casilla; luego F7                              | P5, P6     |
 | 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)        | P1         |
