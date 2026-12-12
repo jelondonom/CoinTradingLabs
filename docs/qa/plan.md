@@ -350,14 +350,17 @@ checklist se marca solo con su evidencia, en el mismo PR.
   C4, C5). Riesgo bajo aceptado (Gerente, 2026-12-10): el mismo `clientOrderId` con otro cuerpo
   devuelve la orden original sin avisar (C5).
 
-### Paso 4 — k6 de ráfagas en local (se puede hacer ya; 1 sesión)
+### Paso 4 — k6 de ráfagas en local (corrido; p95 pendiente por DEF-005)
 
 - **Objetivo:** la casilla "k6 de ráfagas contra `POST /orders`" y la parte local de D-13.
 - **Archivos:**
   - `tests/load/orders-burst.js`;
   - `tests/load/login-burst.js` (450 logins desde una IP, con entre 10 % y 20 % de errores);
-  - un script para crear cuentas sintéticas, con los códigos en un `*.cuentas.csv` que no se sube
-    (`.gitignore`);
+  - `tests/load/setup-load.ts` crea 450 cuentas sintéticas en la base propia `coin_qa_load`, con
+    los códigos en `coin-qa-load.codes.csv` (ignorado por git; G6: los códigos nunca van en
+    `*.cuentas.csv`); `tick-feeder.ts` publica un tick fijo en Redis `/7`;
+  - `verify-orders.ts` revisa la base después de la ráfaga, y `cleanup-load.ts` borra la base, Redis
+    `/7` y el archivo de códigos al terminar (Gerente, 2026-12-12);
   - `docs/qa/k6-rafagas-local.md` y `tests/load/README.md`.
 - **Depende de:** nada. D-30 dividió la casilla en local y staging.
 - **Criterios:**
@@ -365,6 +368,17 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - 0 órdenes duplicadas;
   - 429 solo al pasar de 30 por minuto;
   - ningún código válido recibe 429 en la ráfaga de login.
+- **Corrida:** sobre el mismo servidor de Postgres y Redis que usa el Backend. QA pide la ventana
+  al Gerente antes de correr (P1, 2026-12-12).
+- **Corrida (2026-12-12, ventana del Gerente):** login, duplicados y límite de 30 por minuto pasan;
+  el p95 de `POST /orders` no: 1,99 s con 450 cuentas (DEF-005). Detalle en
+  `docs/qa/k6-rafagas-local.md`. La casilla local queda sin marcar. Base, Redis `/7` y códigos
+  borrados al terminar.
+- **Repetición con la API compilada (2026-12-12):** no mejora (p95 de 3,71 s) y aparece DEF-006: 508
+  órdenes (4,8 %) responden 500 porque Prisma no inicia la transacción a tiempo.
+- **Pausa (Gerente, 2026-12-12):** QA no corre carga mientras el Backend mide y corrige DEF-006
+  (`fix/api-pool-ordenes`). Con ese PR fusionado, QA repite `orders-burst.js` y cierra DEF-006 si
+  no hay 500. DEF-005 se confirma en staging (paso 5).
 
 ### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
 
