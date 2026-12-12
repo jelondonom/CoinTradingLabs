@@ -1,6 +1,8 @@
 import type { Db } from '../db/prisma.js';
 import type { AccountEvents } from '../ws/account-events.js';
 import type { AccountQueue } from './orders/account-queue.js';
+import type { InstrumentCache } from './orders/instrument-cache.js';
+import type { OrderSlots } from './orders/order-slots.js';
 import type { TickSource } from './orders/tick-source.js';
 import type { TradingRateLimits } from './rate-limit/rate-limiter.js';
 
@@ -32,4 +34,11 @@ export type TradingDeps = {
    * desarrollo (`DEV_ALLOWED_ORIGINS`, Vite en el puerto 5173).
    */
   allowedOrigins?: string[];
+  /**
+   * Fila de órdenes (DEF-006): cuántas transacciones de orden corren a la vez. `buildApp` pone una
+   * para el pool por defecto si falta; sin ella (arnés armado a mano) no hay límite.
+   */
+  orderSlots?: OrderSlots;
+  /** Catálogo de instrumentos en memoria (DEF-006, P3). Sin él se lee en cada orden. */
+  instruments?: InstrumentCache;
 };

@@ -34,6 +34,8 @@ const envSchema = z.object({
   API_HOST: z.string().min(1).default('0.0.0.0'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_URL: z.url().optional(),
+  // DEF-006: conexiones del pool de Prisma de la API. Las órdenes usan como máximo 4 menos.
+  DATABASE_POOL_MAX: z.coerce.number().int().min(5).max(80).default(20),
   REDIS_URL: z.url().optional(),
   AUTH_TOKEN_SECRET: z.string().min(32).optional(),
   AUTH_TOKEN_TTL_HOURS: z.coerce
@@ -70,6 +72,8 @@ export type Env = {
   host: string;
   port: number;
   databaseUrl: string;
+  /** Conexiones del pool de Prisma (DEF-006). */
+  databasePoolMax: number;
   redisUrl: string;
   /** Secreto con el que se firman los tokens de sesión. */
   authTokenSecret: string;
@@ -108,6 +112,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     host: env.API_HOST,
     port: env.API_PORT,
     databaseUrl: env.DATABASE_URL ?? DEV_DATABASE_URL,
+    databasePoolMax: env.DATABASE_POOL_MAX,
     redisUrl: env.REDIS_URL ?? DEV_REDIS_URL,
     authTokenSecret: env.AUTH_TOKEN_SECRET ?? DEV_AUTH_TOKEN_SECRET,
     authTokenTtlMs: env.AUTH_TOKEN_TTL_HOURS * 60 * 60 * 1000,
