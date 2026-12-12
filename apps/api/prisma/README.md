@@ -4,7 +4,8 @@ Responsable: **Agente Backend Motor de Trading**.
 
 Esquema, migraciones y seed de la base de datos de la API.
 
-- `ledger_entries` y `audit_log` son solo de inserción: nunca `UPDATE` ni `DELETE`.
+- `ledger_entries`, `audit_log` y `leaderboard_snapshots` son solo de inserción: nunca `UPDATE`
+  ni `DELETE`.
 - Dinero, precios y cantidades son `NUMERIC`, nunca `float`.
 - Tablas y columnas en snake_case; el código usa camelCase mediante `@map`.
 
@@ -21,7 +22,9 @@ El SQL de cada migración se genera con `prisma migrate diff` y se revisa a mano
 inicial termina con reglas que Prisma no expresa en `schema.prisma`: el índice único de una
 posición abierta por cuenta y símbolo, las restricciones de no negatividad y los triggers de
 solo inserción. La de `candles` termina con sus cuatro reglas CHECK, y la de `order_amount` cambia
-las de `orders` (cantidad 0 solo en una orden por monto rechazada, monto positivo). No uses
+las de `orders` (cantidad 0 solo en una orden por monto rechazada, monto positivo). La de
+`leaderboard` agrega el CHECK del corte del día 2 y los triggers de solo inserción de las fotos del
+ranking. No uses
 `prisma migrate dev`: las vería como diferencias y propondría borrarlas.
 
 Toda migración es compatible hacia atrás (Gerente, 2026-12-05): el código anterior debe seguir
