@@ -49,6 +49,7 @@ test('venta parcial: vender parte de la posición la deja abierta y más pequeñ
   const bought = (await getAccount(page)).positions.find((p) => p.symbol === SYMBOL);
   expect(bought).toBeDefined();
 
+  await expect(page.getByTestId('ticket-status')).toHaveAttribute('data-state', 'ready');
   await page.getByTestId('ticket-amount').fill('400');
   await page.getByTestId('ticket-sell').click();
   await page.getByTestId('ticket-confirm').click();

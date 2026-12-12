@@ -53,7 +53,8 @@ pnpm --filter @coin/api exec tsx ../../tests/e2e/cleanup-e2e.ts
 
 **Requisito:** el proxy de Vite (`apps/web/vite.config.ts`) lee los puertos de `API_PORT` y
 `MARKET_DATA_PORT` (P1 del Gerente, 2026-12-12; lo cambia el Frontend). Sin ese cambio, la web
-habla con 3000 y 3001 y el E2E falla en el paso 1.
+hablaría con la API y market-data de `pnpm dev` (3000 y 3001), así que el `globalSetup` se
+detiene antes de arrancar nada.
 
 Las trazas y capturas de una prueba que falla quedan en la carpeta temporal del sistema
 (`coin-qa-e2e-results`), fuera del repo.
