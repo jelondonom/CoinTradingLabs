@@ -7,7 +7,7 @@ Las decisiones que aplican están en `docs/decisiones-gerente.md` (D-xx).
 ## Definición global de V0.1 terminada
 
 - [ ] `pnpm install && pnpm dev` levanta todo en local sin pasos manuales.
-- [ ] CI en verde sobre `main`, con los tests de integración corriendo (no `skipped`).
+- [x] CI en verde sobre `main`, con los tests de integración corriendo (no `skipped`) — corrida #182 de `main` (`794d6e9`, 2026-12-12): "Tests con Postgres y Redis" y "Verificar que ningún test quedó saltado" en verde. Las 8 suites `*.integration.test.ts` usan `describe.skipIf` sin base o sin Redis: si no corrieran, Vitest escribiría `skipped` y ese paso fallaría.
 - [ ] Flujo completo: entrar con código → ver gráfica con historial y precio en vivo → comprar por monto → ver posición con P&L vivo → cerrar → saldo y P&L realizado actualizados → aparecer en el ranking.
 - [ ] El flujo funciona en celular (360 px) y en escritorio.
 - [ ] Cero defectos Críticos o Altos abiertos.
