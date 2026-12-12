@@ -25,6 +25,8 @@ export type BackfillReport = {
   /** Series mayores que no se pidieron porque salen de las de 1m (paso 3). */
   skipped: number;
   failed: number;
+  /** Series que fallaron porque no se pudo leer el almacén (Postgres caído). */
+  storeErrors: number;
   candles: number;
   rejected: number;
   durationMs: number;
@@ -44,6 +46,8 @@ export type HistoryBackfillOptions = {
   maxAttempts?: number;
   backoffBaseMs?: number;
   backoffMaxMs?: number;
+  /** Espera antes de repetir un relleno que no pudo leer el almacén. */
+  storeRetryMs?: number;
   /** Inyectables para tests. */
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -59,7 +63,8 @@ const silentLogger: FeedLogger = { info: () => undefined, warn: () => undefined 
  * Trae de Binance las velas que faltan en el almacén (paso 2). Sin velas guardadas, las últimas
  * `CANDLES_MAX_LIMIT`; con velas, desde la última guardada (incluida, por si quedó parcial) hasta
  * la vela en curso. Corre al arrancar y cada vez que el feed vuelve a conectarse. Al arrancar pide
- * los 6 intervalos (1000 velas de 1d no salen de 1m); después, solo 1m, y las mayores se derivan
+ * los 6 intervalos (1000 velas de 1d no salen de 1m, y tras un reinicio las mayores en curso
+ * necesitan su semilla), cada uno desde su última vela guardada; después, solo 1m, y las mayores se derivan
  * (paso 3), salvo tras una caída de más de 1000 minutos. Nunca inventa velas: lo que Binance no
  * entrega, no está.
  */
@@ -72,12 +77,19 @@ export class HistoryBackfill {
   private readonly maxAttempts: number;
   private readonly backoffBaseMs: number;
   private readonly backoffMaxMs: number;
+  private readonly storeRetryMs: number;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
   private running: Promise<void> | undefined;
   private pending = false;
   /** Tras un 429 o 418, ningún pedido sale antes de esta hora. */
   private pausedUntil = 0;
+  /**
+   * La primera corrida de este proceso pide los 6 intervalos aunque haya velas guardadas: tras un
+   * reinicio con Postgres (paso 4b) el agregador arranca vacío y las velas mayores en curso
+   * necesitan su semilla de Binance.
+   */
+  private firstRun = true;
 
   constructor(options: HistoryBackfillOptions) {
     this.client = options.client;
@@ -91,6 +103,7 @@ export class HistoryBackfill {
     this.maxAttempts = options.maxAttempts ?? 4;
     this.backoffBaseMs = options.backoffBaseMs ?? 1_000;
     this.backoffMaxMs = options.backoffMaxMs ?? 30_000;
+    this.storeRetryMs = options.storeRetryMs ?? 30_000;
     this.now = options.now ?? Date.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
@@ -116,6 +129,7 @@ export class HistoryBackfill {
       series: this.series.length,
       skipped: 0,
       failed: 0,
+      storeErrors: 0,
       candles: 0,
       rejected: 0,
       durationMs: 0,
@@ -135,7 +149,18 @@ export class HistoryBackfill {
       do {
         this.pending = false;
         const report = await this.run();
-        this.logger.info(report, 'binance: historial de velas al día');
+        if (report.storeErrors > 0) {
+          // Con la base caída no se sabe desde dónde pedir: se repite hasta poder leerla, si no
+          // el hueco de esta reconexión quedaría hasta la próxima.
+          this.logger.warn(
+            { ...report, retryInMs: this.storeRetryMs },
+            'binance: relleno incompleto, no se pudo leer el almacén de velas; se repite',
+          );
+          await this.sleep(this.storeRetryMs);
+          this.pending = true;
+        } else {
+          this.logger.info(report, 'binance: historial de velas al día');
+        }
       } while (this.pending);
     } catch (error) {
       // Nadie espera esta promesa: un error suelto tumbaría el proceso y los precios.
@@ -152,6 +177,8 @@ export class HistoryBackfill {
    */
   private async plan(report: BackfillReport): Promise<Planned[]> {
     const planned: Planned[] = [];
+    const firstRun = this.firstRun;
+    this.firstRun = false;
     /** Por símbolo: ¿la serie de 1m no tiene velas o le faltan más de las que caben en un pedido? */
     const longGap = new Map<InstrumentSymbol, boolean>();
     const isLongGap = async (symbol: InstrumentSymbol) => {
@@ -169,13 +196,14 @@ export class HistoryBackfill {
         const request = this.requestFrom(series, last);
         if (series.interval === '1m') {
           longGap.set(series.symbol, request.startTime === undefined);
-        } else if (last !== undefined && !(await isLongGap(series.symbol))) {
+        } else if (!firstRun && last !== undefined && !(await isLongGap(series.symbol))) {
           report.skipped += 1;
           continue;
         }
         planned.push({ series, last });
       } catch (error) {
         report.failed += 1;
+        report.storeErrors += 1;
         this.logger.warn({ ...series, err: error }, 'no se pudo leer la última vela guardada');
       }
     }

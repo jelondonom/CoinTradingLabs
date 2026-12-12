@@ -92,6 +92,9 @@ describe('HistoryBackfill', () => {
       intervals: ['1m', '1h', '4h'],
       ...clock,
     });
+    // La primera corrida del proceso pide todo (paso 4b); la reconexión es la segunda.
+    await backfill.run();
+    client.requests.length = 0;
 
     const report = await backfill.run();
 
@@ -100,6 +103,64 @@ describe('HistoryBackfill', () => {
       { symbol: 'BTCUSD', interval: '4h', limit: CANDLES_MAX_LIMIT },
     ]);
     expect(report).toMatchObject({ series: 3, skipped: 1, failed: 0 });
+  });
+
+  it('si no puede leer el almacén (base caída), repite el relleno hasta poder', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    let down = true;
+    const target: HistoryTarget = {
+      applyHistory: () => Promise.resolve(),
+      lastClosedOpenTime: () => {
+        if (down) {
+          down = false;
+          return Promise.reject(new Error('connect ECONNREFUSED'));
+        }
+        return Promise.resolve(start);
+      },
+    };
+    const backfill = new HistoryBackfill({
+      client,
+      target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      storeRetryMs: 30_000,
+      ...clock,
+    });
+
+    backfill.schedule();
+    await backfill.idle();
+
+    expect(clock.sleeps).toEqual([30_000]);
+    expect(client.requests).toEqual([
+      { symbol: 'BTCUSD', interval: '1m', startTime: start, limit: 12 },
+    ]);
+  });
+
+  it('tras un reinicio con velas guardadas, la primera corrida pide los 6 intervalos desde su última (paso 4b)', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    const { target } = memoryTarget({
+      'BTCUSD|1m': start,
+      'BTCUSD|1h': start - hour,
+      'BTCUSD|1d': start - 24 * hour,
+    });
+    const backfill = new HistoryBackfill({
+      client,
+      target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m', '1h', '1d'],
+      ...clock,
+    });
+
+    const report = await backfill.run();
+
+    expect(client.requests).toEqual([
+      { symbol: 'BTCUSD', interval: '1m', startTime: start, limit: 12 },
+      { symbol: 'BTCUSD', interval: '1h', startTime: start - hour, limit: 3 },
+      { symbol: 'BTCUSD', interval: '1d', startTime: start - 24 * hour, limit: 3 },
+    ]);
+    expect(report).toMatchObject({ series: 3, skipped: 0, failed: 0 });
   });
 
   it('tras una caída de más de 1000 minutos pide también las mayores, desde su última vela (P2)', async () => {

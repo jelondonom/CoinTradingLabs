@@ -1,8 +1,8 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-11 (`main` en `3872d53`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
+Actualizado: 2026-12-12 (`main` en `c266dd6`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
 ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
-órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04, 2026-12-05 y 2026-12-10. Si este plan choca con
+órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04, 2026-12-05, 2026-12-10 y 2026-12-11. Si este plan choca con
 `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 Se pone al día en el PR de cada tarea que lo cambie.
 
@@ -173,10 +173,9 @@ Se pone al día en el PR de cada tarea que lo cambie.
 
 Plan aprobado el 2026-12-10, en dos PR (P1): primero 4a (M3), porque el Frontend lo espera, y
 después 4b (velas en Postgres). G4: el Arquitecto agrega `DATABASE_URL` a market-data en
-`infra/compose.prod.yml` (opción A); un rol de base propio queda para V0.2 (opción B). Sin eso,
-market-data no arranca en producción: bloquea el merge de 4a.
+`infra/compose.prod.yml` (opción A, PR #77); un rol de base propio queda para V0.2 (opción B).
 
-### 4a — `tradable` y `status` M3 — HECHO en `feat/market-data-tradable`
+### 4a — `tradable` y `status` M3 — HECHO (PR #74)
 
 - **Archivos:** `db/pool.ts` (pool de 5, conectar y consultar fallan en 5 s como mucho),
   `gateway/tradable-reader.ts` (lee cada 30 s; si falla conserva la lista y registra la caída y
@@ -192,30 +191,40 @@ market-data no arranca en producción: bloquea el merge de 4a.
   `status` `marketOpen: false, stale: false` a los 19,0 s; al habilitarlo, `marketOpen: true` a
   los 29,9 s; BTCUSD sin cambios y 260 ticks en la prueba; 0 errores en el log.
 
-### 4b — Velas en `candles`
+### 4b — Velas en `candles` — HECHO en `feat/market-data-pg-candles`
 
-- **Objetivo:** las velas sobreviven a un reinicio de market-data.
-- **Archivos:** `apps/market-data/src/candles/pg-candle-store.ts`, `index.ts` y `history/`
-  (`pg` 8.23.1 y `@types/pg` 8.23.1 ya entraron en 4a con el OK del 2026-11-21).
+- **Archivos:** `candles/pg-candle-store.ts`, `index.ts` (con `DATABASE_URL` las velas van a
+  Postgres; sin ella, en memoria), `gateway/candles-route.ts` (500 `internal` si la base falla) y
+  `history/backfill.ts`.
 - **Comportamiento (contrato en `apps/api/prisma/README.md`):**
-  - Pool de máximo 5 conexiones.
-  - Upsert por lotes con `unnest` al cerrar velas, sin repetir una vela dentro del lote (queda la
-    última).
-  - `DO UPDATE` solo de `open/high/low/close/volume`.
-  - `open_time` como `Date`. Al leer, `NUMERIC` llega como texto: convertir a `number`.
-  - Una vela rechazada por una regla CHECK se registra con la vela; el servicio no se cae.
-  - Mientras el `INSERT` no termina, la vela recién cerrada no está ni en el almacén ni como vela
-    en curso: un `GET /candles` en esa ventana no la ve. Cerrar ese hueco (por ejemplo, el
-    agregador la guarda hasta que se confirme). Hallazgo del `/code-review` del paso 1.
-  - Tras un reinicio el agregador arranca vacío: la primera corrida del historial pide los 6
-    intervalos desde su última vela guardada, no solo 1m, para sembrar las velas mayores.
-- **Depende de:** pasos 1–3. Tabla en `main` (PR #20). Base de tests: ayudante propio en
-  `apps/market-data/src/testing/` (D-28).
-- **Tests:** integración con Postgres real (base `coin_md_test_*`): lote, upsert del hueco, vela
-  repetida en el lote, lectura de rango y CHECK registrada.
-- **Cómo se verifica:** reiniciar market-data y ver que `GET /candles` conserva las velas y que
-  el historial no deja huecos.
-- **Estimado:** 1 sesión.
+  - Upsert por lotes de hasta 5000 filas con el SQL del README, en una sola cola y en orden de
+    llegada. Una vela repetida en espera va una sola vez: queda la última versión.
+  - `addClosed` vuelve en el acto: la vela queda en espera hasta que su `INSERT` termina y
+    `GET /candles` la ve igual. Así se cierra el hueco que encontró el `/code-review` del paso 1.
+  - Base caída: reintenta con espera creciente (1 s hasta 30 s) y los precios siguen; registra la
+    caída y la vuelta una vez. Más de 200 000 velas en espera (~40 MB, G3): descarta las más viejas y lo
+    registra. Al cerrar, espera la cola 5 s como mucho; lo que falte lo trae el historial.
+  - Una vela que viola una regla CHECK se registra con la vela y se descarta; el resto del lote
+    se guarda. Un símbolo sin fila en `instruments` (base sin `db:seed`) se registra una vez por
+    lote, con cuántas velas se descartaron.
+  - Al leer, `NUMERIC` llega como texto y se convierte a `number`; `open_time` va y vuelve como
+    `Date`.
+  - La primera corrida del historial de cada proceso pide los 6 intervalos desde su última vela
+    guardada: tras un reinicio, las velas mayores en curso necesitan su semilla de Binance. Si no
+    puede leer el almacén (base caída), repite el relleno cada 30 s hasta poder.
+- **Evidencia (2026-12-12):** 178 tests de market-data en verde, con
+  `pg-candle-store.integration.test.ts` contra Postgres real (base `coin_md_test_candles`): lote
+  leído por otro almacén (un reinicio) con los precios exactos, upsert del hueco, vela repetida
+  en el pedido, rango y `limit`, y velas rechazadas por CHECK y por llave foránea mientras las
+  demás se guardan. `pnpm lint` y `pnpm build` en verde. En vivo (`FEED=live`, base propia
+  `coin_md_test_live` con los 31 instrumentos):
+  - Primer arranque: 186 series, 0 fallidas, 171 060 velas guardadas en 14,8 s, peso 600.
+  - Velas de 1m cerradas en vivo guardadas en la tabla. Con market-data apagado 80 s, el segundo
+    arranque pidió 186 series con `startTime`, 219 velas, en 11,9 s y con peso 132.
+  - Después del reinicio, `GET /candles` de 1m, 1h y 1d en BTCUSD, AAPL y XAUUSD sin huecos
+    (1000 velas, salvo AAPL 1d con 251 y XAUUSD 1d con 367, todo lo que tiene Binance), y la vela
+    en curso con el mismo open que Binance en las nueve series. `/health` con `database: up` y
+    0 errores en el log.
 
 ## Paso 5 — Feed de repetición
 
