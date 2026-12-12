@@ -43,8 +43,8 @@ type OrderDeps = Pick<
  * transacción, y cuánto puede durar. Con la fila casi nunca se espera conexión; si igual pasa,
  * falla con P2028 en vez de quedar colgada.
  */
-const TX_MAX_WAIT_MS = 10_000;
-const TX_TIMEOUT_MS = 10_000;
+export const TX_MAX_WAIT_MS = 10_000;
+export const TX_TIMEOUT_MS = 10_000;
 
 /** Lo único que se usa del logger de Fastify (`request.log`). */
 export type OrderEventsLogger = { error(details: object, message: string): void };

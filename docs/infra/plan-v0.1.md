@@ -260,6 +260,18 @@ validate`.
 - **Falta:** el canal real (probablemente un grupo de Telegram); con él, `--test` en staging (P9).
 - **Estado:** en PR (`feat/infra-alertas`).
 
+## P7.2 — `pnpm dev` sin pasos manuales (casilla global)
+
+- **Plan aprobado (Gerente, 2026-12-12):** `pnpm dev` corre `db:setup` (migraciones y semilla de
+  `@coin/api`) después de compilar `packages/shared` y antes de las apps. La semilla ya se podía
+  repetir sin duplicar.
+- **D1:** `db:migrate` lee `../../.env` como `db:seed` (una línea en `apps/api/package.json`, con
+  aviso al Backend por el Gerente): antes, con otro `DATABASE_URL` en `.env`, migraba una base y
+  sembraba otra.
+- **D2:** la casilla se marca con la prueba en un Postgres temporal (puerto 55432); el Gerente la
+  confirma desde cero en su máquina.
+- **Estado:** en PR (`feat/dev-db-setup`).
+
 ## P8 — Ruleset de `main`
 
 - **Objetivo:** que un PR en rojo no se pueda fusionar.

@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {
     "@coin/shared": "workspace:*"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "fast-check": "4.10.2"
   }
 }

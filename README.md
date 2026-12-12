@@ -18,7 +18,10 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` levanta Postgres y Redis con Compose, compila `packages/shared` y arranca las tres apps:
+`pnpm dev` levanta Postgres y Redis con Compose, compila `packages/shared`, aplica las migraciones
+de la base, carga los datos de prueba y arranca las tres apps. Los datos de prueba son los 31
+símbolos y tres cuentas para entrar: `DEMO1-AAAAA`, `DEMO2-BBBBB` y `DEMO3-CCCCC`. Se puede correr
+las veces que quieras: no duplica nada.
 
 | Servicio    | URL                          |
 | ----------- | ---------------------------- |
@@ -57,6 +60,7 @@ desde tu red (Binance bloquea Estados Unidos). Producción usa siempre `FEED=liv
 | `pnpm format`     | Aplica Prettier                               |
 | `pnpm infra:up`   | Solo Postgres y Redis                         |
 | `pnpm infra:down` | Detiene Postgres y Redis (conserva los datos) |
+| `pnpm db:setup`   | Solo migraciones y datos de prueba            |
 
 ## Estructura
 

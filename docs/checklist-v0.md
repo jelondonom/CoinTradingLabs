@@ -6,7 +6,7 @@ Las decisiones que aplican están en `docs/decisiones-gerente.md` (D-xx).
 
 ## Definición global de V0.1 terminada
 
-- [ ] `pnpm install && pnpm dev` levanta todo en local sin pasos manuales.
+- [x] `pnpm install && pnpm dev` levanta todo en local sin pasos manuales — `pnpm dev` corre `db:setup` (migraciones y semilla) antes de las apps. Prueba del 2026-12-12 contra un Postgres vacío en el puerto 55432, con `DATABASE_URL` solo en `.env`: 4 migraciones, 31 instrumentos, 1 competencia y 3 cuentas; la segunda vez, "No pending migrations" y los mismos conteos; con la base caída se detiene con P1001. Desde cero en 5432 lo confirma el Gerente en su máquina (D2).
 - [x] CI en verde sobre `main`, con los tests de integración corriendo (no `skipped`) — corrida #182 de `main` (`794d6e9`, 2026-12-12): "Tests con Postgres y Redis" y "Verificar que ningún test quedó saltado" en verde. Las 8 suites `*.integration.test.ts` usan `describe.skipIf` sin base o sin Redis: si no corrieran, Vitest escribiría `skipped` y ese paso fallaría.
 - [ ] Flujo completo: entrar con código → ver gráfica con historial y precio en vivo → comprar por monto → ver posición con P&L vivo → cerrar → saldo y P&L realizado actualizados → aparecer en el ranking.
 - [ ] El flujo funciona en celular (360 px) y en escritorio.
@@ -80,7 +80,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] Eventos del WS de cuenta: orden, posición y saldo — tests "el snapshot llega primero…", "compra, venta parcial y cierre…" y "una orden rechazada solo produce order.rejected…" de `apps/api/src/ws/account-ws.integration.test.ts`, en verde con Postgres; el de orden falla si se cambia el orden de los eventos.
 - [x] Umbral obsoleto por símbolo desde `shared`; `stale_price` hacia afuera — PR #23 (test "umbral obsoleto por símbolo desde @coin/shared (D-11)") y test "rechazos" de `trading.integration.test.ts` (`stale_price` tal cual); `toPublicRejectReason` borrado.
 - [x] Errores con el formato `apiError` del contrato v2 — `AppError` toma el estado de `API_ERROR_HTTP_STATUS`; tests "errores del contrato (apiErrorSchema)" de `app.test.ts` y `app-error.test.ts` en verde; DEF-004 de QA ya `it` en `api-conformance.test.ts`.
-- [ ] Ranking por retorno con caché y desempate D-12.
+- [x] Ranking por retorno con caché y desempate D-12 — tarea 9 (D-25, que reemplaza el desempate provisional de D-12): `GET /leaderboard` en `modules/leaderboard/`. Tests de `engine/ranking.test.ts` (truncado con negativos, empates de D-25 y R3 armados a mano) y de `leaderboard.integration.test.ts` en verde con Postgres: 401, 400, 404, contrato, top 50 con `me` fuera, caché de 5 s, foto sin lo ejecutado después del corte, una sola foto, solo inserción, temporizador con desfase menor a 1 s y detención sin foto a medias. Los tests de la foto y del temporizador fallan si se quita el filtro por la hora del corte o el temporizador.
 - [ ] Script de cuentas desde CSV (D-20).
 
 ## Agente Frontend + Gráficas + UX
@@ -114,7 +114,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] `tests/security/`: cuenta ajena y sesión vencida o alterada — `tests/security/session.integration.test.ts`: 17 casos en verde (REST, `GET /orders` con cursor, `GET /positions` y WS de cuenta: 401, 4401 y 403); cada regla rota a propósito pone un caso en rojo (`docs/qa/plan.md`, paso 2). Falta `GET /leaderboard`, que todavía no existe.
 - [x] Idempotencia y concurrencia probadas con Postgres — `tests/security/orders-concurrency.integration.test.ts`: 7 casos en verde con dos instancias de la API sobre la misma base (mismo `clientOrderId` en paralelo, entre cuentas, rechazado o con otro cuerpo; ráfagas de compras y ventas); cada regla rota a propósito pone un caso en rojo (`docs/qa/plan.md`, paso 3).
 - [x] DEF-001 y DEF-002 vueltos a probar y cerrados — `docs/qa/defectos.md` (sección "Cierre"); `tests/properties/engine-defects.test.ts` en verde con `pnpm test`.
-- [ ] E2E con Playwright del flujo completo, en móvil y escritorio.
+- [ ] E2E con Playwright del flujo completo, en móvil y escritorio. — pasos 1 a 6 en verde a 360×740 y 1280×800 (`tests/e2e/`, `docs/qa/plan.md` paso 6); falta el paso 7, el ranking (tarea 9).
 - [x] k6 de 500 conexiones WebSocket en local — `docs/qa/k6-ws-local.md`: 1.000/1.000 sesiones correctas, 0 errores, conexión en 11 ms (p95).
 - [ ] k6 de 500 conexiones WebSocket en staging, 2 horas (fase 2, depende de D-06).
 - [ ] k6 de ráfagas contra `POST /orders` y ráfaga de apertura del login, en local (D-30) — corrido el 2026-12-12: login, duplicados y límite pasan; el p95 de `POST /orders` no (1,99 s con 450 cuentas, DEF-005; compilada, 3,71 s y 4,8 % de 500, DEF-006, cerrado con el PR #83 (0 de 500 y p95 de 2,56 s); `docs/qa/k6-rafagas-local.md`).
