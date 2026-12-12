@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "record:binance": "tsx src/tools/record-binance.ts"
   },
   "dependencies": {
     "@coin/shared": "workspace:*",

@@ -58,7 +58,7 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [x] Velas derivadas: 5m, 15m, 1h, 4h y 1d — salen de las de 1m (`candles/derive.ts`, paso 3), volumen 0 (Gerente, P1). Con datos reales del 2026-12-06, sumar las klines de 1m de Binance da exactamente su kline de 1h, 4h y 1d en BTCUSD, ETHUSD, EURUSD, AAPL y XAUUSD (15 de 15); con `FEED=live`, `GET /candles` de 1h y 1d consecutivas. La caída que cruza un período, con corte real de red en el paso 6.
 - [ ] Historial desde Binance al arrancar y tras reconectar, sin huecos.
 - [x] REST de velas según el contrato v2 — `GET /candles` (`gateway/candles-route.ts`): tests de `candles-route.test.ts` (rango, `limit`, 400 `validation_error`, vela en curso al final) en verde; con `FEED=live`, 1m, 5m y 1d cumplen `candlesResponseSchema`. El historial de Binance es otra casilla.
-- [ ] Feed de repetición (`adapters/replay.ts`) con mensajes grabados.
+- [x] Feed de repetición (`adapters/replay.ts`) con mensajes grabados — `FEED=replay` (paso 5): grabación real de 10 minutos de los 31 símbolos en `apps/market-data/recordings/` (18 694 mensajes, 0 rechazados), mismo normalizador que el feed real, repite al terminar y está bloqueado en producción sin orden del Gerente. Tests de `replay.test.ts` en verde; en vivo, sin conexión a Binance, 31/31 símbolos con ticks en una vuelta completa y máximo 4 por segundo.
 - [ ] Prueba de reconexión cortando la red.
 
 ## Agente Backend Motor de Trading
