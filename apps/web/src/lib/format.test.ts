@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, formatPrice, formatQuantity } from './format.js';
+import {
+  formatMoney,
+  formatPercent,
+  formatPnlText,
+  formatPrice,
+  formatQuantity,
+  formatTime,
+} from './format.js';
 
 describe('format', () => {
   it('formatea precios con los decimales del instrumento', () => {
@@ -36,5 +43,26 @@ describe('format', () => {
   it('formatea cantidades', () => {
     expect(formatQuantity(0.0149, 4)).toBe('0,0149');
     expect(formatQuantity(4, 0)).toBe('4');
+  });
+});
+
+describe('formatPercent y formatPnlText', () => {
+  it('llevan signo y flecha, nunca solo color', () => {
+    expect(formatPercent(1.2689)).toBe('+1,27\u00a0%');
+    expect(formatPercent(-0.59)).toBe('−0,59\u00a0%');
+    expect(formatPercent(-0.001)).toBe('0,00\u00a0%');
+    expect(formatPnlText(12.68)).toBe('▲ +12,68\u00a0USD');
+    expect(formatPnlText(-8.2)).toBe('▼ −8,20\u00a0USD');
+    expect(formatPnlText(0)).toBe('0,00\u00a0USD');
+  });
+});
+
+describe('formatTime', () => {
+  it('de hoy, solo la hora; de otro día, con la fecha', () => {
+    const now = new Date(2026, 11, 12, 18, 0).getTime();
+    expect(formatTime(new Date(2026, 11, 12, 14, 31).getTime(), now)).toBe('14:31');
+    expect(formatTime(new Date(2026, 11, 10, 9, 5).getTime(), now)).toMatch(
+      /^10 de dic\.?\u00a009:05$/,
+    );
   });
 });

@@ -25,6 +25,7 @@ import { DESKTOP_QUERY, useMediaQuery } from './lib/use-media-query.js';
 import { startAccountFeed } from './lib/ws/account-feed.js';
 import { startMarketFeed } from './lib/ws/market-feed.js';
 import { useAccountStore } from './stores/account-store.js';
+import { useHistoryStore } from './stores/history-store.js';
 import { useMarketStore } from './stores/market-store.js';
 import { useSessionStore } from './stores/session-store.js';
 import { useUiStore, type NavSection } from './stores/ui-store.js';
@@ -240,6 +241,7 @@ function useAccountFeed() {
   useEffect(() => {
     if (!authenticated) {
       useAccountStore.getState().reset();
+      useHistoryStore.getState().reset();
       return;
     }
     return startAccountFeed();

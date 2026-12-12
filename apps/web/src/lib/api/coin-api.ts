@@ -9,6 +9,7 @@ import {
   closePositionPath,
   loginResponseSchema,
   orderSchema,
+  ordersResponseSchema,
   type CandleInterval,
   type ClosePositionRequest,
   type InstrumentSymbol,
@@ -71,6 +72,20 @@ export function createCoinApi(client: ApiClient) {
         method: 'POST',
         body: order,
         schema: orderSchema,
+        signal,
+      });
+    },
+
+    /**
+     * `GET /api/orders`: el historial, de la más nueva a la más antigua (D-26). Para la página
+     * siguiente se manda el `nextCursor` de la anterior, tal cual.
+     */
+    listOrders({ cursor, limit }: { cursor?: string; limit?: number } = {}, signal?: AbortSignal) {
+      return client.request({
+        service: 'api',
+        path: ORDERS_PATH,
+        query: { cursor, limit },
+        schema: ordersResponseSchema,
         signal,
       });
     },

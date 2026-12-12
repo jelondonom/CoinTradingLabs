@@ -5,24 +5,27 @@ import type { ResultView } from './result-view.js';
 const ICON = { success: '✓', error: '✕', unsure: '?' } as const;
 
 /**
- * `ticket-result`, bajo los botones (boceto, pantalla D): `data-state` y `data-error-code` con el
- * código crudo (D-22). Si no se sabe si la orden llegó, "Reintentar" la reenvía con el mismo
- * `clientOrderId`.
+ * `ticket-result`, bajo los botones (boceto, pantalla D), y `position-result` tras un cierre:
+ * `data-state` y `data-error-code` con el código crudo (D-22). Si no se sabe si la orden llegó,
+ * "Reintentar" la reenvía con el mismo `clientOrderId`.
  */
 export function TicketResult({
   view,
   onRetry,
   retryDisabled,
+  testId = 'ticket-result',
 }: {
   view: ResultView;
   onRetry: () => void;
   retryDisabled: boolean;
+  /** `ticket-result` en el ticket y `position-result` tras un cierre. */
+  testId?: string;
 }) {
   const icon = view.retry ? ICON.unsure : ICON[view.state];
   return (
     <div
       role="status"
-      data-testid="ticket-result"
+      data-testid={testId}
       data-state={view.state}
       data-error-code={view.code}
       className={cx(

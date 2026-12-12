@@ -1,6 +1,6 @@
 # Plan del Agente Frontend — V0.1
 
-Actualizado: 2026-12-12 · `main` revisado en `c266dd6` · Resumen en `docs/agents/frontend-ux.md`
+Actualizado: 2026-12-12 · `main` revisado en `794d6e9` · Resumen en `docs/agents/frontend-ux.md`
 (PARTE C).
 
 Fuentes:
@@ -201,7 +201,7 @@ Plan original:
     posición da `insufficient_position`; con la API apagada, `data-error-code="http"` y
     "Reintentar" tras encenderla manda el mismo `clientOrderId` y queda una sola orden.
 
-### P5. F7: posiciones con P&L vivo y Cerrar — tareas 8 (PR #76) y 5 en `main`; plan por aprobar
+### P5. F7: posiciones con P&L vivo y Cerrar — hecho (2026-12-12)
 
 - **Objetivo:**
   - Filas `position-row-<SÍMBOLO>` y `position-pnl-<SÍMBOLO>`, con el P&L recalculado con el `bid`
@@ -217,6 +217,26 @@ Plan original:
   - Backend, tarea 5: `position.update` y `position.closed`.
 - **Entregable:** casilla de posiciones.
 - **Estimado:** 1 sesión.
+- **Gerente, 2026-12-12:** plan aprobado. P1 A: Patrimonio y "Resultado abierto" se recalculan con
+  el precio entre eventos y el servidor los reemplaza en cada `account.update`. P2 A:
+  `position-result`. P3 A: el historial dice "Venta"; marcar las ventas de cierre queda para V0.2.
+- **Resultado (2026-12-12, con la tarea 8 en `main`, PR #76):**
+  - `valuation.ts`: el cálculo del motor (engine-rules §7) con el `bid` vivo. Lo pagado se despeja de
+    `marketPrice` y `unrealizedPnl` del servidor; sin tick, valen los del servidor. Patrimonio =
+    saldo del servidor + Σ valor de mercado; "Resultado abierto" = suma exacta de las filas.
+  - Cierre: confirmación en hoja (360 px) o pequeña junto a "Cerrar" (escritorio), con el bid, lo
+    que se recibe (centavo hacia abajo) y el resultado aprox. Nunca la bloquea el mínimo (D-31); sí
+    la conexión, la sesión o el precio. Mismo envío seguro de F6 con la posición como clave.
+    `position-result` con `data-state` y `data-error-code`; un 404 dice "Esa posición ya no está
+    abierta" (D-27).
+  - Historial: `GET /api/orders` al abrir la pestaña, "Ver más" con `nextCursor` y las órdenes del
+    WS guardadas desde el ingreso (sin hueco aunque sean más de 50).
+  - La confirmación del ticket y la del cierre comparten `components/confirm-dialog.tsx`.
+  - Verificado contra la API real en 360×740 y 1280×800: filas, total y Patrimonio iguales a
+    `GET /account` al centavo; el P&L se mueve con los ticks; cierre de ETHUSD con el saldo +49,90 USD
+    igual a "recibiste"; "Ver más" de 50 a 53 sin repetidas y en el orden del servidor; con la API
+    apagada, "No supimos si el cierre llegó" y "Reintentar" manda el mismo `clientOrderId` (una
+    sola venta); sin conexión al mercado, "Cerrar posición" bloqueado con el motivo.
 
 ### P6. F8: estado del símbolo e historial de velas — hecho (estado 2026-12-04, velas 2026-12-05, casilla del estado 2026-12-12)
 
@@ -270,7 +290,7 @@ Plan original:
   verificadas.
 - **Estimado:** 1 sesión.
 
-### P7. Integración real y apoyo al E2E de QA — cuando lleguen P3 a P6
+### P7. Integración real y apoyo al E2E de QA — hecho (2026-12-12), falta medir el 4G en Chrome
 
 - Probar el flujo completo del checklist contra la API y market-data reales, en 360×740 y
   1280×800.
@@ -279,6 +299,22 @@ Plan original:
 - Medir con la red lenta del navegador (4G) cuánto tardan en verse la lista y el ticket. Si pasa de
   3 s, proponer `React.lazy` para la gráfica con esa medición como evidencia (Gerente, 2026-12-04).
 - **Estimado:** 1 sesión.
+- **Resultado (2026-12-12, con F7 en la rama del PR #81 y `FEED=live`):**
+  - Flujo completo con clics reales, cuenta de prueba del seed, sin fallas:
+    - 1280×800: entrar desde "Salir"; gráfica con historial; 500 USD de SOLUSD; P&L de −0,09 a
+      +0,08 con el precio; cerrar con la confirmación junto a "Cerrar".
+    - 360×740: 100 USD de LINKUSD con el monto rápido; cerrar con la hoja; historial.
+    - Saldo, P&L realizado y Patrimonio iguales a `GET /account` al centavo; lo cobrado y lo
+      realizado coinciden con la confirmación. Sin scroll horizontal ni `data-testid` repetidos.
+  - `vite preview` (4173): funciona con la sesión y los dos WS si la API arranca con
+    `API_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:4173` (B2, para el E2E de QA).
+  - Red 4G: el navegador del agente no limita la red, así que es un cálculo y no una medición.
+    Con "Slow 4G" de Chrome (150 ms, 1,6 Mbps) y los tamaños en gzip (178 kB de JS y CSS, 12 kB de
+    velas, 6 kB del primer mensaje de precios), lista y ticket en unos 2,4 s, sin contar la
+    ejecución del JS en un celular lento. No se propone `React.lazy`. Falta confirmarlo con
+    DevTools en un Chrome real.
+  - Mejora para V0.2: una orden rechazada por el mínimo con 10,00 USD pedidos dice "El monto
+    mínimo por orden es 10,00 USD"; confunde, porque lo que cuesta quedó por debajo de 10.
 
 ### P8. Ranking — al final (G1)
 
@@ -332,5 +368,7 @@ el G8.
 | 12-05    | Gerente    | Velas de P6: historial otra vez al reconectar, tras 0 a 3 s al azar; casilla solo con historial visible                       | P6         |
 | 12-10    | Gerente    | F6 aprobado: el monto queda tras ejecutar (id nuevo); pie según el símbolo (D-33); el Gerente avisa a QA                      | P4, P5     |
 | 12-06    | Gerente    | P3 aprobado: en 360 px solo Patrimonio en la barra; Patrimonio sin recálculo hasta P5; invitado con "Saldo inicial"           | P3, P5     |
+| 12-12    | Gerente    | P7: recorrer el flujo completo contra la API real en 360 px y escritorio, con capturas; fallas como defectos                  | P7         |
+| 12-12    | Gerente    | F7 aprobado: Patrimonio y total con el precio vivo; `position-result`; historial dice "Venta"                                 | P5         |
 | 12-11    | Gerente    | M3 y tarea 8 en `main`: verificar "no disponible" con datos reales y marcar la casilla; luego F7                              | P5, P6     |
 | 12-03    | Gerente    | P1 aprobado; revisión con el navegador integrado; sin `pnpm test` en la raíz para cambios solo de web (lo corre el CI)        | P1         |
