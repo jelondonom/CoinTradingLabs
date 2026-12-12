@@ -25,6 +25,8 @@ export type BackfillReport = {
   /** Series mayores que no se pidieron porque salen de las de 1m (paso 3). */
   skipped: number;
   failed: number;
+  /** Series que fallaron porque no se pudo leer el almacén (Postgres caído). */
+  storeErrors: number;
   candles: number;
   rejected: number;
   durationMs: number;
@@ -44,6 +46,8 @@ export type HistoryBackfillOptions = {
   maxAttempts?: number;
   backoffBaseMs?: number;
   backoffMaxMs?: number;
+  /** Espera antes de repetir un relleno que no pudo leer el almacén. */
+  storeRetryMs?: number;
   /** Inyectables para tests. */
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -73,6 +77,7 @@ export class HistoryBackfill {
   private readonly maxAttempts: number;
   private readonly backoffBaseMs: number;
   private readonly backoffMaxMs: number;
+  private readonly storeRetryMs: number;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
   private running: Promise<void> | undefined;
@@ -98,6 +103,7 @@ export class HistoryBackfill {
     this.maxAttempts = options.maxAttempts ?? 4;
     this.backoffBaseMs = options.backoffBaseMs ?? 1_000;
     this.backoffMaxMs = options.backoffMaxMs ?? 30_000;
+    this.storeRetryMs = options.storeRetryMs ?? 30_000;
     this.now = options.now ?? Date.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
@@ -123,6 +129,7 @@ export class HistoryBackfill {
       series: this.series.length,
       skipped: 0,
       failed: 0,
+      storeErrors: 0,
       candles: 0,
       rejected: 0,
       durationMs: 0,
@@ -142,7 +149,18 @@ export class HistoryBackfill {
       do {
         this.pending = false;
         const report = await this.run();
-        this.logger.info(report, 'binance: historial de velas al día');
+        if (report.storeErrors > 0) {
+          // Con la base caída no se sabe desde dónde pedir: se repite hasta poder leerla, si no
+          // el hueco de esta reconexión quedaría hasta la próxima.
+          this.logger.warn(
+            { ...report, retryInMs: this.storeRetryMs },
+            'binance: relleno incompleto, no se pudo leer el almacén de velas; se repite',
+          );
+          await this.sleep(this.storeRetryMs);
+          this.pending = true;
+        } else {
+          this.logger.info(report, 'binance: historial de velas al día');
+        }
       } while (this.pending);
     } catch (error) {
       // Nadie espera esta promesa: un error suelto tumbaría el proceso y los precios.
@@ -185,6 +203,7 @@ export class HistoryBackfill {
         planned.push({ series, last });
       } catch (error) {
         report.failed += 1;
+        report.storeErrors += 1;
         this.logger.warn({ ...series, err: error }, 'no se pudo leer la última vela guardada');
       }
     }

@@ -46,7 +46,10 @@ export type PgCandleStoreOptions = {
   logger: PgCandleStoreLogger;
   /** Filas por `INSERT`: el historial del arranque son ~186 000 velas. */
   batchSize?: number;
-  /** Velas en espera como máximo con la base caída; pasado eso se descartan las más viejas. */
+  /**
+   * Velas en espera como máximo con la base caída; pasado eso se descartan las más viejas. 200 000
+   * cubren el historial del arranque (~171 000) y ~40 MB de memoria como mucho (G3).
+   */
   maxPending?: number;
   backoffBaseMs?: number;
   backoffMaxMs?: number;
@@ -56,14 +59,23 @@ export type PgCandleStoreOptions = {
 /** Errores de datos: reintentar no sirve. CHECK (23514), llave foránea (23503), tipo o valor. */
 const DATA_ERROR_CODES = new Set(['23514', '23503', '22003', '22P02', '22007', '22008']);
 
-function isDataError(error: unknown): boolean {
+function errorCode(error: unknown): string | undefined {
   const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && DATA_ERROR_CODES.has(code);
+  return typeof code === 'string' ? code : undefined;
 }
+
+function isDataError(error: unknown): boolean {
+  const code = errorCode(error);
+  return code !== undefined && DATA_ERROR_CODES.has(code);
+}
+
+/** Llave foránea: el símbolo no está en `instruments` (base sin `db:seed`). */
+const FOREIGN_KEY_VIOLATION = '23503';
 
 const candleKey = (symbol: string, interval: string, openTime: number) =>
   `${symbol}|${interval}|${openTime}`;
 const keyOf = (candle: Candle) => candleKey(candle.symbol, candle.interval, candle.openTime);
+const seriesKey = (symbol: string, interval: string) => `${symbol}|${interval}`;
 
 /**
  * Velas terminadas en la tabla `candles` del Backend (D-18), con `pg`. Las escrituras van en una
@@ -83,6 +95,8 @@ export class PgCandleStore implements CandleStore {
   private readonly sleep: (ms: number) => Promise<void>;
   /** En espera, en orden de llegada. Una vela repetida reemplaza a la anterior (queda la última). */
   private readonly pending = new Map<string, Candle>();
+  /** Las mismas velas en espera, por serie: `query` mira solo las de su símbolo e intervalo. */
+  private readonly pendingBySeries = new Map<string, Map<number, Candle>>();
   private writing: Promise<void> | undefined;
   private closing = false;
   private failing = false;
@@ -91,7 +105,7 @@ export class PgCandleStore implements CandleStore {
     this.db = options.db;
     this.logger = options.logger;
     this.batchSize = options.batchSize ?? 5_000;
-    this.maxPending = options.maxPending ?? 400_000;
+    this.maxPending = options.maxPending ?? 200_000;
     this.backoffBaseMs = options.backoffBaseMs ?? 1_000;
     this.backoffMaxMs = options.backoffMaxMs ?? 30_000;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -103,6 +117,13 @@ export class PgCandleStore implements CandleStore {
       // Borrar antes de poner: la vela pasa al final de la cola, después de lo ya pedido.
       this.pending.delete(key);
       this.pending.set(key, candle);
+      const series = seriesKey(candle.symbol, candle.interval);
+      let byTime = this.pendingBySeries.get(series);
+      if (!byTime) {
+        byTime = new Map();
+        this.pendingBySeries.set(series, byTime);
+      }
+      byTime.set(candle.openTime, candle);
     }
     this.trimPending();
     this.writing ??= this.drain().finally(() => {
@@ -124,8 +145,7 @@ export class PgCandleStore implements CandleStore {
       byTime.set(candle.openTime, candle);
     }
     // Las que esperan su `INSERT` mandan: son más nuevas que lo guardado.
-    for (const candle of this.pending.values()) {
-      if (candle.symbol !== symbol || candle.interval !== interval) continue;
+    for (const candle of this.pendingBySeries.get(seriesKey(symbol, interval))?.values() ?? []) {
       if (from !== undefined && candle.openTime < from) continue;
       if (to !== undefined && candle.openTime > to) continue;
       byTime.set(candle.openTime, candle);
@@ -194,16 +214,34 @@ export class PgCandleStore implements CandleStore {
     }
   }
 
-  /** Un lote con una vela inválida falla entero: se separa la mala y se guardan las demás. */
+  /**
+   * Un lote con una vela inválida falla entero: se separa la mala y se guardan las demás. Un
+   * símbolo que no está en `instruments` se registra una vez y el resto de sus velas del lote se
+   * descarta sin consultar: con una base sin `db:seed` serían miles de errores.
+   */
   private async writeOneByOne(batch: readonly Candle[]): Promise<void> {
+    const missing = new Map<string, number>();
     for (const candle of batch) {
+      const skipped = missing.get(candle.symbol);
+      if (skipped !== undefined) {
+        missing.set(candle.symbol, skipped + 1);
+        this.settle([candle]);
+        continue;
+      }
       try {
         await this.write([candle]);
       } catch (error) {
         if (!isDataError(error)) return; // Se cayó la base: `drain` reintenta lo que queda.
-        this.logger.error({ err: error, candle }, 'vela rechazada por Postgres: se descarta');
+        if (errorCode(error) === FOREIGN_KEY_VIOLATION) missing.set(candle.symbol, 1);
+        else this.logger.error({ err: error, candle }, 'vela rechazada por Postgres: se descarta');
       }
       this.settle([candle]);
+    }
+    for (const [symbol, dropped] of missing) {
+      this.logger.error(
+        { symbol, dropped },
+        'símbolo sin fila en instruments (¿falta db:seed?): sus velas se descartan',
+      );
     }
   }
 
@@ -223,18 +261,25 @@ export class PgCandleStore implements CandleStore {
   /** Saca de la espera lo ya guardado, salvo que mientras tanto llegara una versión más nueva. */
   private settle(batch: readonly Candle[]): void {
     for (const candle of batch) {
-      const key = keyOf(candle);
-      if (this.pending.get(key) === candle) this.pending.delete(key);
+      if (this.pending.get(keyOf(candle)) === candle) this.removePending(candle);
     }
+  }
+
+  private removePending(candle: Candle): void {
+    this.pending.delete(keyOf(candle));
+    const series = seriesKey(candle.symbol, candle.interval);
+    const byTime = this.pendingBySeries.get(series);
+    byTime?.delete(candle.openTime);
+    if (byTime?.size === 0) this.pendingBySeries.delete(series);
   }
 
   private trimPending(): void {
     const excess = this.pending.size - this.maxPending;
     if (excess <= 0) return;
     let dropped = 0;
-    for (const key of this.pending.keys()) {
+    for (const candle of this.pending.values()) {
       if (dropped >= excess) break;
-      this.pending.delete(key);
+      this.removePending(candle);
       dropped += 1;
     }
     this.logger.error(

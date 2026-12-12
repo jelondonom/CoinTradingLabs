@@ -105,6 +105,38 @@ describe('HistoryBackfill', () => {
     expect(report).toMatchObject({ series: 3, skipped: 1, failed: 0 });
   });
 
+  it('si no puede leer el almacén (base caída), repite el relleno hasta poder', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    let down = true;
+    const target: HistoryTarget = {
+      applyHistory: () => Promise.resolve(),
+      lastClosedOpenTime: () => {
+        if (down) {
+          down = false;
+          return Promise.reject(new Error('connect ECONNREFUSED'));
+        }
+        return Promise.resolve(start);
+      },
+    };
+    const backfill = new HistoryBackfill({
+      client,
+      target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      storeRetryMs: 30_000,
+      ...clock,
+    });
+
+    backfill.schedule();
+    await backfill.idle();
+
+    expect(clock.sleeps).toEqual([30_000]);
+    expect(client.requests).toEqual([
+      { symbol: 'BTCUSD', interval: '1m', startTime: start, limit: 12 },
+    ]);
+  });
+
   it('tras un reinicio con velas guardadas, la primera corrida pide los 6 intervalos desde su última (paso 4b)', async () => {
     const clock = fakeClock(start + 10 * minute + 5_000);
     const client = okClient();

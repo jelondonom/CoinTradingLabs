@@ -202,15 +202,17 @@ después 4b (velas en Postgres). G4: el Arquitecto agrega `DATABASE_URL` a marke
   - `addClosed` vuelve en el acto: la vela queda en espera hasta que su `INSERT` termina y
     `GET /candles` la ve igual. Así se cierra el hueco que encontró el `/code-review` del paso 1.
   - Base caída: reintenta con espera creciente (1 s hasta 30 s) y los precios siguen; registra la
-    caída y la vuelta una vez. Más de 400 000 velas en espera: descarta las más viejas y lo
+    caída y la vuelta una vez. Más de 200 000 velas en espera (~40 MB, G3): descarta las más viejas y lo
     registra. Al cerrar, espera la cola 5 s como mucho; lo que falte lo trae el historial.
-  - Una vela que viola una regla CHECK o la llave foránea se registra con la vela y se descarta;
-    el resto del lote se guarda.
+  - Una vela que viola una regla CHECK se registra con la vela y se descarta; el resto del lote
+    se guarda. Un símbolo sin fila en `instruments` (base sin `db:seed`) se registra una vez por
+    lote, con cuántas velas se descartaron.
   - Al leer, `NUMERIC` llega como texto y se convierte a `number`; `open_time` va y vuelve como
     `Date`.
   - La primera corrida del historial de cada proceso pide los 6 intervalos desde su última vela
-    guardada: tras un reinicio, las velas mayores en curso necesitan su semilla de Binance.
-- **Evidencia (2026-12-12):** 176 tests de market-data en verde, con
+    guardada: tras un reinicio, las velas mayores en curso necesitan su semilla de Binance. Si no
+    puede leer el almacén (base caída), repite el relleno cada 30 s hasta poder.
+- **Evidencia (2026-12-12):** 178 tests de market-data en verde, con
   `pg-candle-store.integration.test.ts` contra Postgres real (base `coin_md_test_candles`): lote
   leído por otro almacén (un reinicio) con los precios exactos, upsert del hueco, vela repetida
   en el pedido, rango y `limit`, y velas rechazadas por CHECK y por llave foránea mientras las

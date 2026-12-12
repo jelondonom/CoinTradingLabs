@@ -189,6 +189,30 @@ describe('PgCandleStore (paso 4b)', () => {
     expect(store.pendingCount()).toBe(0);
   });
 
+  it('un símbolo sin fila en instruments se registra una vez y no consulta vela por vela', async () => {
+    const { store, fail, logs, db } = setup();
+    const eth = [T0 + minute, T0 + 2 * minute, T0 + 3 * minute];
+    let attempts = 0;
+    const query = db.query;
+    db.query = async (sql, params) => {
+      attempts += 1;
+      return query(sql, params);
+    };
+    fail((openTimes) =>
+      openTimes.some((t) => eth.includes(t))
+        ? Object.assign(new Error('fk'), { code: '23503' })
+        : undefined,
+    );
+    await store.addClosed([candle(T0), ...eth.map((t) => candle(t, 100, { symbol: 'ETHUSD' }))]);
+    await store.close();
+    // Lote entero (falla), BTCUSD sola (bien) y la primera de ETHUSD (falla): 3 consultas.
+    expect(attempts).toBe(3);
+    expect(logs.filter((l) => l.level === 'error').map((l) => l.message)).toEqual([
+      'símbolo sin fila en instruments (¿falta db:seed?): sus velas se descartan',
+    ]);
+    expect(store.pendingCount()).toBe(0);
+  });
+
   it('lee el rango y el límite, sumando las velas en espera', async () => {
     const { store, hold, release } = setup();
     await store.addClosed([candle(T0), candle(T0 + minute), candle(T0 + 2 * minute)]);

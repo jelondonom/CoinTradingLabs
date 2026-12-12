@@ -137,8 +137,11 @@ describe.skipIf(!databaseUrl)('PgCandleStore contra Postgres (paso 4b)', () => {
     expect(rejected.map((l) => (l.details as { candle: Candle }).candle)).toEqual([
       misaligned,
       highBelowClose,
-      unknownSymbol,
     ]);
+    // Llave foránea: un solo registro por símbolo, con cuántas velas se descartaron.
+    expect(
+      logs.filter((l) => l.message.startsWith('símbolo sin fila')).map((l) => l.details),
+    ).toEqual([{ symbol: 'ETHUSD', dropped: 1 }]);
     const saved = await newStore().query({
       symbol: 'BTCUSD',
       interval: '1m',
