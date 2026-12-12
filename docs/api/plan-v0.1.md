@@ -67,7 +67,8 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | Tarea 7: orden por monto (D-09)                                      | PR #71                                                |
 | Tarea 8: `POST /positions/:id/close`                                 | PR #76                                                |
 | DEF-006: órdenes con 500 bajo carga (pool agotado)                   | PR #83                                                |
-| Tarea 9: ranking (D-25), en vivo y fotos de los cortes               | PR de `feat/api-ranking`                              |
+| Tarea 9: ranking (D-25), en vivo y fotos de los cortes               | PR #89                                                |
+| Tarea 9: el respaldo de las fotos vence a los 15 min (P1)            | PR de `feat/api-ranking-respaldo`                     |
 
 Con la tarea 4 están hechos:
 
