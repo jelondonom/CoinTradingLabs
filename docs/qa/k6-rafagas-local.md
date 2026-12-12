@@ -1,0 +1,76 @@
+# k6: ráfagas de órdenes y de login en local — V0.1
+
+- Responsable: Agente QA + Seguridad. Medido el 2026-12-12 entre las 01:24 y las 01:35 (hora
+  local), en la ventana que dio el Gerente, con el código de `main` en `6a6e282`.
+- Escenarios: [`tests/load/login-burst.js`](../../tests/load/login-burst.js) y
+  [`tests/load/orders-burst.js`](../../tests/load/orders-burst.js). Cómo se corren y cómo se limpia:
+  [`tests/load/README.md`](../../tests/load/README.md).
+- Entorno propio: la API de `main` con `tsx src/index.ts` (sin compilar), en el puerto 3100,
+  `LOG_LEVEL=warn`, con la base `coin_qa_load` y Redis `/7`. Límites por defecto de D-13 y D-23.
+  Tick fijo de BTCUSD (60.000,00 / 60.010,00) cada segundo, sin market-data ni proveedores.
+  450 cuentas sintéticas ("QA carga NNN").
+- Equipo: AMD Ryzen 7 260 (16 hilos) con 15 GB de RAM y Windows 11; Postgres 17 y Redis en Docker.
+  k6 v2.4.0. **k6, la API, Postgres y Redis corren en la misma máquina.**
+- Al terminar se corrió `cleanup-load.ts`: la base `coin_qa_load`, Redis `/7` y el archivo de
+  códigos quedaron borrados.
+
+## Resultado
+
+| Criterio (`plan.md` §9, paso 4)                       | Resultado                                                                                                                   |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Ningún código válido recibe 429 en la ráfaga de login | **Pasa**: 450/450 entran, 0 con 429                                                                                         |
+| 0 órdenes duplicadas                                  | **Pasa**: 9.100 órdenes = 9.100 respuestas 201                                                                              |
+| 429 solo al pasar de 30 por minuto                    | **Pasa** en la corrida 1: 0 con 429 bajo el límite; 10/10 cuentas sobre el límite con exactamente 30 aceptadas y 10 con 429 |
+| p95 de `POST /orders` menor a 200 ms                  | **No pasa**: 1,99 s con 450 cuentas (DEF-005)                                                                               |
+
+La casilla local de D-30 queda **sin marcar** hasta que el p95 cumpla.
+
+## Ráfaga de apertura del login
+
+450 participantes entran desde una IP en 60 s; 79 de ellos (14,9 %) primero mandan un código
+inventado, cada uno con su propia cookie `coin_device`.
+
+| Métrica                             | Valor                                     |
+| ----------------------------------- | ----------------------------------------- |
+| Códigos válidos con 200 y cookie    | 450/450 (100 %)                           |
+| Códigos válidos con 429             | 0                                         |
+| Códigos inventados con 401 (no 429) | 79/79                                     |
+| Login válido, p95                   | 14,3 ms (mediana 10,5 ms, máximo 30,5 ms) |
+
+## Ráfagas de órdenes
+
+`steady`: 440 cuentas mandan 20 órdenes cada una, una cada 2,5 a 3,5 s (70 % compras por monto de
+100 a 2.000 USD y 30 % ventas de 0,001 BTC). El 10 % se reenvía en seguida con el mismo
+`clientOrderId`. `over_limit`: 10 cuentas mandan 40 órdenes seguidas al empezar un minuto.
+
+| Corrida                       | Peticiones | Por segundo | p95                                      | p90      | Mediana  | Máximo   |
+| ----------------------------- | ---------- | ----------- | ---------------------------------------- | -------- | -------- | -------- |
+| 1. 450 cuentas                | 10.556     | 114,2       | 1.998 ms                                 | 1.921 ms | 976 ms   | 2.216 ms |
+| 2. 150 cuentas                | 3.638      | 53,6        | 293 ms                                   | 219 ms   | 37 ms    | 594 ms   |
+| 3. 50 cuentas                 | 1.332      | 20,3        | 241 ms                                   | 193 ms   | 38 ms    | 415 ms   |
+| 4. 450 cuentas, por escenario | 10.510     | 105,9       | `steady` 2.190 ms; `over_limit` 1.820 ms | 2.040 ms | 1.550 ms | 3.030 ms |
+
+- Corrida 1: 9.100 órdenes creadas, 906 reintentos que devolvieron la misma orden (0 distintas), 0
+  respuestas inesperadas. `verify-orders.ts` sobre la base: 9.100 órdenes = respuestas 201; 8.881
+  fills = órdenes ejecutadas, ninguno sin orden; en las 450 cuentas el libro es igual al saldo y
+  ningún `balance_after` es negativo; ninguna cuenta con dos posiciones abiertas del mismo símbolo y
+  cada posición igual a la cantidad neta de sus fills.
+- Corridas 2 y 3: solo para ver dónde se rompe la latencia. Usan las primeras 150 y 50 cuentas.
+- Corrida 4: la misma de la 1 con la latencia separada por escenario. La latencia alta viene del uso
+  normal (`steady`), no solo de la ráfaga sobre el límite. En esta corrida 126 órdenes de `steady`
+  recibieron 429: sus cuentas (las primeras 50) ya habían mandado órdenes en ese mismo minuto en la
+  corrida 3, que terminó segundos antes. Es un efecto de correr una tras otra, no del límite
+  [SIN VERIFICAR por cuenta: la base ya se borró].
+
+## Lectura
+
+- La API se satura entre 105 y 115 peticiones por segundo en este equipo. Por encima, las
+  peticiones esperan en cola y la mediana pasa de 37 ms a 1 s.
+- Con 50 cuentas (20 por segundo) el p95 tampoco baja de 200 ms (241 ms): lo empuja la ráfaga de las
+  10 cuentas que mandan 40 órdenes en el mismo segundo.
+- La medición no es la de producción: API sin compilar (`tsx`), Windows, Docker y k6 en la misma
+  máquina. El número que cuenta para el Go/No-Go es el de staging (paso 5). Pero 450 participantes
+  operando a la vez es el escenario del evento, y aquí no cumple: queda como DEF-005.
+- La carga de `steady` es intensa a propósito: 20 órdenes por minuto por cuenta, dos tercios del
+  límite de D-13, en las 440 cuentas a la vez. Un participante real manda muchas menos; cuántas por
+  minuto en el pico del evento es una pregunta para el Gerente.

@@ -75,6 +75,9 @@ export const options = {
   },
   thresholds: {
     order_ms: ['p(95)<200'],
+    // Por escenario, para ver si la latencia viene del uso normal o de la ráfaga sobre el límite.
+    'order_ms{scenario:steady}': ['p(95)<200'],
+    'order_ms{scenario:over_limit}': ['p(95)<200'],
     orders_replay_mismatch: ['count==0'],
     orders_steady_429: ['count==0'],
     orders_unexpected_status: ['count==0'],

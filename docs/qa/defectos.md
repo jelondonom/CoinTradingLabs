@@ -5,12 +5,13 @@
 - QA no corrige: reporta con pasos para reproducir. Un defecto se cierra solo después de volver
   a probarlo.
 
-| ID      | Severidad | Módulo | Estado               | Título                                               |
-| ------- | --------- | ------ | -------------------- | ---------------------------------------------------- |
-| DEF-001 | Alta      | Motor  | Cerrado (2026-11-18) | El redondeo a centavos por orden crea dinero         |
-| DEF-002 | Media     | Motor  | Cerrado (2026-11-18) | Un tick con fecha futura nunca se considera obsoleto |
-| DEF-003 | Media     | API    | Cerrado (2026-11-21) | Una cantidad fuera de `DECIMAL(28,8)` responde 500   |
-| DEF-004 | Baja      | API    | Cerrado (2026-11-24) | El login no aplica el esquema del contrato v2        |
+| ID      | Severidad                       | Módulo | Estado               | Título                                                                |
+| ------- | ------------------------------- | ------ | -------------------- | --------------------------------------------------------------------- |
+| DEF-001 | Alta                            | Motor  | Cerrado (2026-11-18) | El redondeo a centavos por orden crea dinero                          |
+| DEF-002 | Media                           | Motor  | Cerrado (2026-11-18) | Un tick con fecha futura nunca se considera obsoleto                  |
+| DEF-003 | Media                           | API    | Cerrado (2026-11-21) | Una cantidad fuera de `DECIMAL(28,8)` responde 500                    |
+| DEF-004 | Baja                            | API    | Cerrado (2026-11-24) | El login no aplica el esquema del contrato v2                         |
+| DEF-005 | Alta (por confirmar en staging) | API    | Abierto (2026-12-12) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -174,6 +175,31 @@ caracteres); el paso 2 pasa la validación (sin espacios tiene 5).
   dos pasos como ejemplos fijos. `"  ab  "` da 400 sin tocar la base; el código de 5 caracteres con
   30 espacios a cada lado llega a la base.
 - QA reforzó el caso: además del 400, exige `error.code = validation_error`.
+
+## DEF-005: con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s
+
+- **Severidad**: Alta, por confirmar en staging. Es el criterio de `plan.md` §9, paso 4 (p95 menor a
+  200 ms), y 450 participantes es el escenario del evento. En local la medición es pesimista (API
+  sin compilar, Windows, Docker y k6 en la misma máquina).
+- **Responsable de corregir**: Agente Backend, si staging lo confirma. QA no diagnostica la causa.
+- **Dónde**: `POST /orders` (`apps/api/src/modules/orders/place-order.ts`), con `main` en `6a6e282`.
+
+**Pasos**
+
+1. Seguir `tests/load/README.md`, sección "Ráfagas de órdenes y de login en local", pasos 1 a 3.
+2. `k6 run -e API_URL=http://localhost:3100 tests/load/orders-burst.js`.
+
+**Resultado esperado**: p95 de `POST /orders` menor a 200 ms.
+
+**Resultado real**: p95 de 1.998 ms con 114 peticiones por segundo (mediana 976 ms). Con 150
+cuentas (54 por segundo), 293 ms; con 50 cuentas (20 por segundo), 241 ms. Las órdenes son
+correctas: sin duplicados, libro igual al saldo y sin saldos negativos.
+
+**Evidencia**: [`docs/qa/k6-rafagas-local.md`](k6-rafagas-local.md) (corridas del 2026-12-12) y el
+umbral `order_ms` de `tests/load/orders-burst.js`.
+
+**Siguiente paso**: repetir con la API compilada (`pnpm build`, `node dist/index.js`) y en staging
+(paso 5). Si staging cumple, se cierra con esa evidencia.
 
 ## Cómo se cierra un defecto
 

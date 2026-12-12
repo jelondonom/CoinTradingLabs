@@ -3,13 +3,13 @@
 Carpeta del **Agente QA + Seguridad**. Paquete `@coin/qa` del monorepo. Ningún otro agente
 escribe aquí sin avisar a QA; QA no escribe en `apps/` ni en `packages/`.
 
-| Carpeta       | Contenido                                                | Herramienta         | Estado                                                                                         |
-| ------------- | -------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
-| `properties/` | Invariantes contables del motor y orden por monto (D-09) | Vitest y fast-check | 23 propiedades                                                                                 |
-| `load/`       | Escenarios de carga                                      | k6                  | `ws-market-500.js` corrido en local (PR #25); ráfagas de órdenes y de login listas, sin correr |
-| `e2e/`        | Flujos completos en navegador, escritorio y móvil        | Playwright          | Vacía                                                                                          |
-| `security/`   | Autorización, validación de entradas y abuso             | Vitest y fast-check | Payloads v2, R17, sesión (PR #69) y concurrencia                                               |
-| `audit/`      | Consultas y scripts de auditoría del ranking y el libro  | SQL sobre Postgres  | Vacía                                                                                          |
+| Carpeta       | Contenido                                                | Herramienta         | Estado                                                                                                  |
+| ------------- | -------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `properties/` | Invariantes contables del motor y orden por monto (D-09) | Vitest y fast-check | 23 propiedades                                                                                          |
+| `load/`       | Escenarios de carga                                      | k6                  | `ws-market-500.js` corrido en local (PR #25); ráfagas de órdenes y de login corridas en local (DEF-005) |
+| `e2e/`        | Flujos completos en navegador, escritorio y móvil        | Playwright          | Vacía                                                                                                   |
+| `security/`   | Autorización, validación de entradas y abuso             | Vitest y fast-check | Payloads v2, R17, sesión (PR #69) y concurrencia                                                        |
+| `audit/`      | Consultas y scripts de auditoría del ranking y el libro  | SQL sobre Postgres  | Vacía                                                                                                   |
 
 Los reportes viven en `docs/qa/`: plan de pruebas, defectos y reglamento anti-trampa.
 

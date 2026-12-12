@@ -350,7 +350,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   C4, C5). Riesgo bajo aceptado (Gerente, 2026-12-10): el mismo `clientOrderId` con otro cuerpo
   devuelve la orden original sin avisar (C5).
 
-### Paso 4 — k6 de ráfagas en local (en curso: rama `test/qa-paso4-k6-rafagas`)
+### Paso 4 — k6 de ráfagas en local (corrido; p95 pendiente por DEF-005)
 
 - **Objetivo:** la casilla "k6 de ráfagas contra `POST /orders`" y la parte local de D-13.
 - **Archivos:**
@@ -370,6 +370,10 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - ningún código válido recibe 429 en la ráfaga de login.
 - **Corrida:** sobre el mismo servidor de Postgres y Redis que usa el Backend. QA pide la ventana
   al Gerente antes de correr (P1, 2026-12-12).
+- **Corrida (2026-12-12, ventana del Gerente):** login, duplicados y límite de 30 por minuto pasan;
+  el p95 de `POST /orders` no: 1,99 s con 450 cuentas (DEF-005). Detalle en
+  `docs/qa/k6-rafagas-local.md`. La casilla local queda sin marcar. Base, Redis `/7` y códigos
+  borrados al terminar.
 
 ### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
 
