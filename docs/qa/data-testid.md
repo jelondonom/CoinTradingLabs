@@ -9,7 +9,8 @@
   ranking del contrato 2.1 (`isMe` y `me`), el estado `no-rank` de `ranking-me` (G1 del Gerente) y
   `tab-ranking`, propuesto por QA hasta que el Frontend lo aplique. El 2026-12-11, con la tarea F6
   del Frontend (aviso del Gerente del 2026-12-10), `ticket-status` sumó `unavailable` y quitó
-  `engine-off`, y se sumaron `position-confirm` y `position-cancel`. Es la lista que aplica
+  `engine-off`, y se sumaron `position-confirm` y `position-cancel`. El 2026-12-12, con la tarea F7
+  del Frontend (aviso del Gerente), se sumó `position-result`, y F7 aplica `history-row`. Es la lista que aplica
   `apps/web` y la que usan las pruebas de `tests/e2e/`.
 - QA mantiene esta lista; el Frontend la aplica. Un nombre, un atributo o un valor de `data-state` no
   se cambia ni se borra sin avisar a QA en el PR, para que QA actualice este archivo.
@@ -40,7 +41,7 @@
    - `network`: no hubo respuesta;
    - una petición cancelada no lleva el atributo.
 
-   Va en `ticket-result`, en `login-error` y en `history-row` rechazada. En el ingreso, un código
+   Va en `ticket-result`, en `position-result`, en `login-error` y en `history-row` rechazada. En el ingreso, un código
    inválido llega como `unauthorized` (401) y demasiados intentos como `rate_limited` (429).
 
 6. Cada `data-testid` existe **una sola vez en el DOM**. El Frontend quita en F1 las copias dobles de
@@ -123,8 +124,8 @@ más abajo. `sending` (D-29): la orden salió y todavía no llega la respuesta.
 
 `unavailable` (F6): el ticket no deja operar el símbolo elegido. `engine-off` sale con F6 (aviso
 del Gerente, 2026-12-10). Revisado contra `main` el 2026-12-12 (PR #73): `ticketStatus` devuelve
-`unavailable` cuando el símbolo no se puede operar y ya no tiene `engine-off`. `position-confirm` y
-`position-cancel` todavía no están en `apps/web`: llegan con F7.
+`unavailable` cuando el símbolo no se puede operar y ya no tiene `engine-off`. `position-confirm`,
+`position-cancel` y `position-result` llegan con F7.
 
 ### Cuenta
 
@@ -139,20 +140,30 @@ muestra el saldo inicial fijo (100.000), no el real: ninguna prueba debe depende
 
 ### Posiciones
 
-| `data-testid`              | Qué es                                                 | Atributos    | Propuso       |
-| -------------------------- | ------------------------------------------------------ | ------------ | ------------- |
-| `position-row-<símbolo>`   | Fila de una posición abierta                           | —            | Frontend      |
-| `position-pnl-<símbolo>`   | P&L de esa posición                                    | `data-value` | Frontend      |
-| `position-close-<símbolo>` | Botón "Cerrar" de esa posición                         | —            | Frontend      |
-| `position-confirm`         | Botón "Confirmar" de la ventana que confirma el cierre | —            | Frontend (F6) |
-| `position-cancel`          | Botón "Cancelar" de esa ventana                        | —            | Frontend (F6) |
-| `positions-empty`          | Mensaje de "sin posiciones"                            | —            | QA            |
+| `data-testid`              | Qué es                                                 | Atributos                                | Propuso       |
+| -------------------------- | ------------------------------------------------------ | ---------------------------------------- | ------------- |
+| `position-row-<símbolo>`   | Fila de una posición abierta                           | —                                        | Frontend      |
+| `position-pnl-<símbolo>`   | P&L de esa posición                                    | `data-value`                             | Frontend      |
+| `position-close-<símbolo>` | Botón "Cerrar" de esa posición                         | —                                        | Frontend      |
+| `position-confirm`         | Botón "Confirmar" de la ventana que confirma el cierre | —                                        | Frontend (F7) |
+| `position-cancel`          | Botón "Cancelar" de esa ventana                        | —                                        | Frontend (F7) |
+| `position-result`          | Mensaje de resultado del cierre                        | `data-state`; `data-error-code` si falla | Frontend (F7) |
+| `positions-empty`          | Mensaje de "sin posiciones"                            | —                                        | QA            |
+
+`position-result` (F7): el resultado de `POST /positions/:id/close` (D-31), como `ticket-result`
+para una orden. El aviso de F7 trae `data-state` y `data-error-code` (regla 5); los valores de
+`data-state` los fija el PR de F7. QA los revisa contra ese código y los anota aquí [SIN VERIFICAR:
+F7 todavía no está en `main` el 2026-12-12].
 
 ### Historial
 
 | `data-testid` | Qué es                                      | Atributos                                                                            | Propuso |
 | ------------- | ------------------------------------------- | ------------------------------------------------------------------------------------ | ------- |
 | `history-row` | Una fila por orden, la más reciente primero | `data-order-id`; `data-state`: `filled`, `rejected`; `data-error-code` si se rechazó | QA      |
+
+F7 aplica `history-row` con `data-order-id` y `data-state` (aviso del Gerente, 2026-12-12). El aviso
+no menciona `data-error-code` en una fila rechazada: QA lo revisa contra el PR de F7 y lo pide al
+Gerente si falta, porque el E2E lee el motivo de un rechazo en el historial.
 
 `data-order-id` lleva `Order.id`, el UUID que asigna el servidor (Q8): siempre existe, mientras que
 `clientOrderId` puede venir `null` en órdenes anteriores al contrato v2. El historial solo muestra
@@ -201,7 +212,7 @@ de vista con `nav-*` y `tab-*` antes de cada paso.
 | 2. Ver la gráfica con historial y precio en vivo | Elige el símbolo, espera la gráfica lista y la conexión en vivo, cambia de temporalidad y ve que el precio cambia    | `header-symbol` o `symbols-search`, `symbol-row-<símbolo>`, `chart`, `chart-interval-<intervalo>`, `connection-status`, `header-price` |
 | 3. Comprar por monto                             | Pone el monto, compara la estimación, confirma y lee el resultado. Caso de error: menos de 10 USD da `below_minimum` | `ticket-amount` o `ticket-quick-<monto>`, `ticket-estimate`, `ticket-status`, `ticket-buy`, `ticket-confirm`, `ticket-result`          |
 | 4. Ver la posición con P&L vivo                  | Encuentra la posición y ve cambiar su P&L                                                                            | `position-row-<símbolo>`, `position-pnl-<símbolo>`                                                                                     |
-| 5. Cerrar                                        | Cierra la posición y ve que desaparece y que queda en el historial                                                   | `position-close-<símbolo>`, `position-confirm`, `positions-empty`, `history-row`                                                       |
+| 5. Cerrar                                        | Cierra la posición y ve que desaparece y que queda en el historial                                                   | `position-close-<símbolo>`, `position-confirm`, `position-result`, `positions-empty`, `history-row`                                    |
 | 6. Saldo y P&L realizado                         | Compara saldo, equity y P&L realizado con `GET /account`                                                             | `account-balance`, `account-equity`, `account-realized-pnl`                                                                            |
 | 7. Aparecer en el ranking                        | Abre el ranking (`nav-ranking` en celular, `tab-ranking` en escritorio) y encuentra su fila                          | `ranking-me`, `ranking-row-<puesto>` con `data-me="true"`                                                                              |
 
