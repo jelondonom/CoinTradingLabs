@@ -3,27 +3,45 @@
 - Responsable: Agente QA + Seguridad. Primera medición el 2026-11-21 sobre `main` en `7986425`.
   Vuelta a medir el 2026-11-22 sobre `main` en `de42884`, después del override de `effect`
   (PR #30), el 2026-12-03 sobre `main` en `5ae0594` y el 2026-12-05 sobre `main` en `1c5df4c` (sin
-  cambios en el lockfile).
+  cambios en el lockfile) y el 2026-12-12 sobre `main` en `b4d1c0e`, con los overrides de D-30
+  (PR #84).
 - Comandos: `pnpm audit --json` (todas las dependencias) y `pnpm audit --prod` (solo las que se
   instalan en producción).
 - Documentos hermanos: [`plan.md`](plan.md) (riesgo R15) y [`defectos.md`](defectos.md).
 
-## Resumen al 2026-12-05
+## Resumen al 2026-12-12
 
 | Alcance                          | Críticas | Altas | Moderadas | Bajas |
 | -------------------------------- | -------- | ----- | --------- | ----- |
-| Todo el monorepo                 | 1        | 2     | 2         | 1     |
+| Todo el monorepo                 | 0        | 0     | 0         | 1     |
 | Producción (`pnpm audit --prod`) | 0        | 0     | 0         | 0     |
 
-**La casilla "`pnpm audit` sin vulnerabilidades altas" del checklist ya no se cumple** y queda
-desmarcada hasta el override de D-30. Las seis alertas son de desarrollo: ninguna llega a lo que
-se instala en producción. No cambió el lockfile: cambiaron los avisos. `cross-spawn` (crítica) no
-salía el 2026-11-25, salió el 2026-12-02; su primera alta salió el 2026-12-03 y la segunda el
-2026-12-05, junto con una baja de `minimatch`.
+**La casilla "`pnpm audit` sin vulnerabilidades altas" del checklist se vuelve a marcar.** El
+override de D-30 (PR #84) dejó `cross-spawn` en 7.1.1 por sus dos rutas y `minimatch` en 11.0.9 por
+`typescript-eslint`: se cierran la crítica, las dos altas y las dos moderadas. Queda una baja de
+desarrollo (`minimatch`).
+
+Antes, el 2026-12-05: 1 crítica, 2 altas, 2 moderadas y 1 baja en todo el monorepo, ninguna en
+producción.
 
 ## Alertas abiertas
 
-### `cross-spawn` — una crítica y dos altas
+### `minimatch` — una baja
+
+| Campo             | Valor                                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aviso             | [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) (baja): una llave de prototipo esquiva el peso de la caché de patrones |
+| Versión instalada | 11.0.8 (por `eslint`) y 11.0.9 (el override de `typescript-eslint`)                                                                             |
+| Versión corregida | ≥ 11.0.10, publicada el 2026-11-30 (`pnpm view minimatch time`): cumple las dos semanas de D-30 el 2026-12-14                                   |
+| Rutas             | 37, todas de desarrollo: por ejemplo `eslint > @eslint/config-array > minimatch`                                                                |
+| Tipo              | Desarrollo: solo lo usa `pnpm lint`                                                                                                             |
+| ¿Explotable aquí? | No: los patrones glob salen de la configuración del linter, que escribe el equipo                                                               |
+| Dueño             | Arquitecto (dependencias de desarrollo de la raíz)                                                                                              |
+| Recomendación     | En el próximo repaso, desde el 2026-12-14: subir los overrides de `minimatch` a ≥ 11.0.10. No bloquea la casilla, que pide 0 altas              |
+
+## Alertas cerradas
+
+### `cross-spawn` — una crítica y dos altas (cerrada el 2026-12-12)
 
 | Campo             | Valor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,20 +54,10 @@ salía el 2026-11-25, salió el 2026-12-02; su primera alta salió el 2026-12-03
 | Dueño             | Arquitecto (D-30)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Cómo se cierra    | D-30: un override que cubra las dos rutas (Prisma y ESLint), aplicado cuando la versión corregida cumpla dos semanas (2026-12-12). **Pide ≥ 7.1.1** (Gerente, G3 de QA, 2026-12-05): con ≥ 7.1.0 quedaría abierta GHSA-w3gc-668g-rf8f. Lo aplica el Arquitecto (P1). Se verifica con `pnpm audit` sin críticas ni altas                                                                                                                                                                                              |
 
-### `minimatch` — dos moderadas y una baja
-
-| Campo             | Valor                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Avisos            | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (moderada): denegación de servicio con patrones glob que se multiplican. [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) (moderada): `minimatch.escape()` no escapa exactamente la entrada. [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) (baja, nueva el 2026-12-05): una llave de prototipo esquiva el peso de la caché de patrones |
-| Versión instalada | 10.2.6 (las moderadas) y 11.0.8 (la baja)                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Versión corregida | ≥ 11.0.10 cierra las tres; las moderadas se cierran desde 11.0.8                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Ruta              | `typescript-eslint` 8.72.2 `> @typescript-eslint/typescript-estree > minimatch` (7 rutas) para las moderadas y `eslint > @eslint/config-array > minimatch` (30 rutas) para la baja, todas desde la raíz                                                                                                                                                                                                                                                            |
-| Tipo              | Desarrollo: solo lo usa `pnpm lint`                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ¿Explotable aquí? | No: los patrones glob salen de la configuración del linter, que escribe el equipo                                                                                                                                                                                                                                                                                                                                                                                  |
-| Dueño             | Arquitecto (dependencias de desarrollo de la raíz)                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Recomendación     | Actualizar `typescript-eslint` y `eslint` a versiones que pidan `minimatch` ≥ 11.0.10 [SIN VERIFICAR qué versiones son]                                                                                                                                                                                                                                                                                                                                            |
-
-## Alertas cerradas
+Cerrada con el override `'eslint>cross-spawn': 7.1.1` y `'foreground-child>cross-spawn': 7.1.1`
+(PR #84, D-30). `pnpm why cross-spawn` da solo 7.1.1 y `pnpm audit` ya no la reporta (2026-12-12,
+`main` en `b4d1c0e`). El mismo PR cerró las dos moderadas de `minimatch`: `typescript-eslint` usa
+ahora 11.0.9.
 
 ### `effect` — alta (cerrada el 2026-11-22)
 
@@ -81,7 +89,7 @@ pnpm audit --json            # detalle: avisos, versiones y rutas
 pnpm why effect -r           # de dónde viene un paquete
 ```
 
-`pnpm audit` sale con código 1 si encuentra cualquier alerta, aunque sea moderada. Cuando el override
-de D-30 deje 0 críticas y 0 altas, el CI puede correr `pnpm audit --audit-level high` para que una
+`pnpm audit` sale con código 1 si encuentra cualquier alerta, aunque sea moderada. Con el override
+de D-30 ya hay 0 críticas y 0 altas: el CI puede correr `pnpm audit --audit-level high` para que una
 alerta alta nueva lo ponga en rojo (pedido al Arquitecto en `plan.md` §6). Los avisos cambian sin
 tocar el lockfile: cada medición se cita con su fecha y su commit.
