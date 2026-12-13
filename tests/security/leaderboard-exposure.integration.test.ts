@@ -164,16 +164,25 @@ describe.skipIf(!databaseUrl)('R5: GET /leaderboard no expone datos de otras cue
     }
   });
 
+  /** Respuestas que dependen de la cookie y que revisa DEF-007. */
+  const PRIVATE_URLS = ['/leaderboard?cutoff=live', '/leaderboard?cutoff=two_day', '/account'];
+
+  // Aparte del `it.fails`: si una de estas rutas deja de responder 200, se ve aquí en rojo y no
+  // queda escondido como "fallo esperado" de DEF-007.
+  it('las rutas de DEF-007 responden 200 con la cookie', async () => {
+    for (const url of PRIVATE_URLS) {
+      expect((await get(url, members[0]!.session)).statusCode, url).toBe(200);
+    }
+  });
+
   // DEF-007 (Baja, Backend): la respuesta depende de la cookie y no pide que nadie la guarde. Un
   // caché intermedio podría servir el "Tu puesto" o la cuenta de otro. Arreglo acordado:
-  // `Cache-Control: private, no-store` (Gerente, P2, 2026-12-13).
+  // `Cache-Control: private, no-store` (Gerente, P2, 2026-12-13). Solo la cabecera, sin el estado.
   it.fails(
     'DEF-007: GET /leaderboard y GET /account mandan Cache-Control: private, no-store',
     async () => {
-      const viewer = members[0]!;
-      for (const url of ['/leaderboard?cutoff=live', '/leaderboard?cutoff=two_day', '/account']) {
-        const response = await get(url, viewer.session);
-        expect(response.statusCode, url).toBe(200);
+      for (const url of PRIVATE_URLS) {
+        const response = await get(url, members[0]!.session);
         const header = String(response.headers['cache-control'] ?? '');
         expect(header, url).toMatch(/\bprivate\b/);
         expect(header, url).toMatch(/\bno-store\b/);
