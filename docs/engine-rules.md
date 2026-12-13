@@ -239,6 +239,10 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
 - Los errores de la API conservan su código y su estado: un 429 sigue siendo `rate_limited` con
   `Retry-After` y un 401 sigue siendo `unauthorized`.
 - Un error no controlado responde 500 `internal` con un mensaje fijo. El detalle va solo al log.
+- **Sin caché** (DEF-007, Gerente, 2026-12-13): toda respuesta de la API lleva
+  `Cache-Control: private, no-store`, también los errores, `/health` y las rutas que no existen.
+  Así una ruta nueva queda cubierta sola. Una ruta que necesite caché se excluye a propósito, con
+  decisión del Gerente. Lo pone un hook `onSend` en `app.ts` (`API_CACHE_CONTROL`).
 
 Tabla única de rutas (contrato v2). Toda ruta puede responder además 500 `internal`. Los límites
 D-13, con sus llaves y variables, están en "Límites de peticiones" (abajo).

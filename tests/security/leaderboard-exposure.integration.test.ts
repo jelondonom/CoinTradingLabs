@@ -178,15 +178,12 @@ describe.skipIf(!databaseUrl)('R5: GET /leaderboard no expone datos de otras cue
   // DEF-007 (Baja, Backend): la respuesta depende de la cookie y no pide que nadie la guarde. Un
   // caché intermedio podría servir el "Tu puesto" o la cuenta de otro. Arreglo acordado:
   // `Cache-Control: private, no-store` (Gerente, P2, 2026-12-13). Solo la cabecera, sin el estado.
-  it.fails(
-    'DEF-007: GET /leaderboard y GET /account mandan Cache-Control: private, no-store',
-    async () => {
-      for (const url of PRIVATE_URLS) {
-        const response = await get(url, members[0]!.session);
-        const header = String(response.headers['cache-control'] ?? '');
-        expect(header, url).toMatch(/\bprivate\b/);
-        expect(header, url).toMatch(/\bno-store\b/);
-      }
-    },
-  );
+  it('DEF-007: GET /leaderboard y GET /account mandan Cache-Control: private, no-store', async () => {
+    for (const url of PRIVATE_URLS) {
+      const response = await get(url, members[0]!.session);
+      const header = String(response.headers['cache-control'] ?? '');
+      expect(header, url).toMatch(/\bprivate\b/);
+      expect(header, url).toMatch(/\bno-store\b/);
+    }
+  });
 });

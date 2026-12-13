@@ -6,7 +6,7 @@ import {
 } from '@coin/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from './app.js';
+import { API_CACHE_CONTROL, buildApp } from './app.js';
 import { rateLimited, unauthorized } from './errors/app-error.js';
 
 let app: FastifyInstance | undefined;
@@ -14,6 +14,41 @@ let app: FastifyInstance | undefined;
 afterEach(async () => {
   await app?.close();
   app = undefined;
+});
+
+describe('Cache-Control en toda la API (DEF-007)', () => {
+  it('GET /health y una ruta inexistente (404 de Fastify) mandan private, no-store', async () => {
+    app = await buildApp({ checks: { postgres: async () => true } });
+    expect(API_CACHE_CONTROL).toBe('private, no-store');
+
+    const health = await app.inject({ method: 'GET', url: '/health' });
+    expect(health.statusCode).toBe(200);
+    expect(health.headers['cache-control']).toBe(API_CACHE_CONTROL);
+
+    const missing = await app.inject({ method: 'GET', url: '/no-existe' });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.headers['cache-control']).toBe(API_CACHE_CONTROL);
+  });
+
+  it('también en un error no controlado (500) y con /health degradado (503)', async () => {
+    app = await buildApp({
+      checks: {
+        postgres: async () => {
+          throw new Error('sin conexión');
+        },
+      },
+    });
+    app.get('/explota', async () => {
+      throw new Error('falla de prueba');
+    });
+    const failed = await app.inject({ method: 'GET', url: '/explota' });
+    expect(failed.statusCode).toBe(500);
+    expect(failed.headers['cache-control']).toBe(API_CACHE_CONTROL);
+
+    const degraded = await app.inject({ method: 'GET', url: '/health' });
+    expect(degraded.statusCode).toBe(503);
+    expect(degraded.headers['cache-control']).toBe(API_CACHE_CONTROL);
+  });
 });
 
 describe('GET /health', () => {
