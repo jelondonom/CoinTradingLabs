@@ -236,7 +236,19 @@ compartment <compartimento>`.
   leer; ver que el ciclo de 1 día la borra. **La restauración la prueba el Gerente:** baja la copia
   y la descifra en su PC con su llave privada; el `.dump` descifrado (no la llave) pasa a staging y
   se restaura con `db-restore.sh` (plan de QA §4.6). Después se apaga en staging.
-- **Estado:** plan aprobado el 2026-12-13; el script espera a staging (P9).
+- **Script (Gerente, 2026-12-13):** `infra/scripts/db-offsite.sh`, en PR
+  (`chore/infra-db-offsite`). Cifra solo con la llave pública, directo desde su archivo
+  (`--recipient-file`, sin llavero ni agente de gpg); si el archivo trae una privada, se niega.
+  Comprueba que la copia quedó cifrada para esa llave. Sale con 1 si falla gpg, la subida o
+  `pg_restore --list`. Pasos de Gpg4win para el Gerente: guía P9, sección F. Runbook §4.2.
+- **Verificación (2026-12-13, en local con GnuPG 2.4, un `postgres:17-alpine` suelto y un servidor
+  PUT falso; nada en Oracle):** sube un respaldo nuevo y no repite el mismo; con el servidor en 500
+  reintenta, sale con 1 y lo sube en la vuelta siguiente; sale con 1 con una llave privada, una
+  llave vencida, un respaldo dañado, una URL que no es de Oracle, una copia de más del máximo y
+  sin postgres. Las 3 copias recibidas se abren con la llave privada de prueba y son idénticas al
+  respaldo. La URL no sale en el log. shellcheck limpio.
+- **Estado:** script en PR; la configuración en Oracle y la prueba de restauración del Gerente
+  esperan a staging (P9).
 
 ## P7 — Runbook en borrador
 

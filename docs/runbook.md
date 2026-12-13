@@ -189,6 +189,43 @@ y **reconcilia**: en cada cuenta, el saldo debe ser la suma del libro contable y
   volver a la base de antes con el respaldo `pre-restore`. No arrancar la API a mano: avisar al
   Gerente y a QA.
 
+### 4.2 Copia fuera del servidor (P6.1)
+
+`db-offsite.sh` toma el respaldo más reciente, lo comprueba con `pg_restore --list`, lo cifra con
+la **llave pública** gpg del Gerente y lo sube al Object Storage como `<respaldo>.dump.gpg`. Sale con
+1 (y `ERROR` en el log) si falla gpg, la subida o `pg_restore --list`. El bucket guarda cada copia
+35 días.
+
+- **Configuración**, solo en el servidor (nunca en el repo):
+  - `/srv/coin/env/offsite.env` (permisos 600): `COIN_OFFSITE_URL=` con la URL pre-autenticada de
+    solo escritura, que termina en `/o/`. Opcionales: `COIN_OFFSITE_PUBLIC_KEY` y
+    `COIN_OFFSITE_MAX_MB` (450).
+  - `/srv/coin/env/offsite-publica.asc`: la llave pública del Gerente (guía P9, F.5). Si el
+    archivo trae una llave privada, el script se niega.
+  - `gpg` en el servidor: `sudo apt-get install gnupg` si falta.
+- **Cron** (`crontab -e`), media hora después del respaldo de las 3:
+
+  ```cron
+  30 3 * * * /srv/coin/bin/db-offsite.sh 2>&1 | logger -t coin-offsite
+  ```
+
+- **Listo:** `journalctl -t coin-offsite --since today` dice `copia fuera del servidor: <archivo>
+(… bytes), cifrada para la llave <huella>`, y la huella es la del Gerente (guía P9, F.4).
+- **Si falla:** el log dice qué paso. `la llave venció`: el Gerente crea una llave nueva (guía P9,
+  F) y se cambia `offsite-publica.asc`. `más que COIN_OFFSITE_MAX_MB`: avisar al Gerente; los 20 GB
+  gratis no alcanzan para 35 copias de ese tamaño.
+- **Restaurar una copia** (solo con el Gerente):
+  1. El Gerente baja el `.dump.gpg` desde la consola de Oracle y lo abre en su PC (pide la frase):
+
+     ```powershell
+     gpg --output coin-<fecha>.dump --decrypt coin-<fecha>.dump.gpg
+     ```
+
+  2. El `.dump` descifrado (nunca la llave) se copia a `/srv/coin/backups/` por SSH, con permisos
+     600, y se restaura como en 4.1.
+
+  **Sin la llave privada del Gerente y su frase, la copia no se puede restaurar.**
+
 ## 5. Incidentes
 
 ### 5.1 La API no arranca
