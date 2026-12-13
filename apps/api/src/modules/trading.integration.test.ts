@@ -13,7 +13,7 @@ import {
 } from '@coin/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from '../app.js';
+import { API_CACHE_CONTROL, buildApp } from '../app.js';
 import { createDb, type Db } from '../db/prisma.js';
 import { seedInstruments } from '../db/seed-instruments.js';
 import { prepareTestDatabase } from '../testing/test-database.js';
@@ -180,6 +180,52 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
     });
     expect(short.statusCode).toBe(400);
     expect(apiErrorSchema.parse(short.json()).error.code).toBe('validation_error');
+  });
+
+  it('DEF-007: las rutas con cookie mandan private, no-store, bien, con 401 y con el 404 del ranking', async () => {
+    const trader = await newTrader();
+    setBtc('60000.00', '60010.00');
+    const responses = {
+      'GET /account': await app.inject({ method: 'GET', url: '/account', headers: trader.headers }),
+      'GET /orders': await app.inject({ method: 'GET', url: '/orders', headers: trader.headers }),
+      'POST /orders': await order(trader.headers, {
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        amountUsd: 100,
+      }),
+      'GET /leaderboard live': await app.inject({
+        method: 'GET',
+        url: '/leaderboard?cutoff=live',
+        headers: trader.headers,
+      }),
+      'GET /leaderboard two_day (404)': await app.inject({
+        method: 'GET',
+        url: '/leaderboard?cutoff=two_day',
+        headers: trader.headers,
+      }),
+      'GET /account sin cookie (401)': await app.inject({ method: 'GET', url: '/account' }),
+      'POST /auth/login inválido (401)': await app.inject({
+        method: 'POST',
+        url: '/auth/login',
+        payload: { code: 'XXXXX-XXXXX' },
+      }),
+    };
+    const statuses = Object.fromEntries(
+      Object.entries(responses).map(([name, response]) => [name, response.statusCode]),
+    );
+    expect(statuses).toEqual({
+      'GET /account': 200,
+      'GET /orders': 200,
+      'POST /orders': 201,
+      'GET /leaderboard live': 200,
+      'GET /leaderboard two_day (404)': 404,
+      'GET /account sin cookie (401)': 401,
+      'POST /auth/login inválido (401)': 401,
+    });
+    for (const [name, response] of Object.entries(responses)) {
+      expect(response.headers['cache-control'], name).toBe(API_CACHE_CONTROL);
+    }
   });
 
   it('exige sesión en /orders y /account', async () => {
