@@ -65,7 +65,8 @@ type TickReading = { readAt: number; ticks: { symbol: string; tick: EngineTick |
  */
 export class SnapshotScheduler {
   private readonly options: SchedulerOptions;
-  private readonly armed = new Map<string, NodeJS.Timeout>();
+  /** Temporizadores armados, con la hora del corte para la que se armaron. */
+  private readonly armed = new Map<string, { timer: NodeJS.Timeout; at: number }>();
   private readonly running = new Map<string, Promise<void>>();
   /** Cortes ya resueltos en este proceso (también los de una competencia sin cuentas). */
   private readonly done = new Set<string>();
@@ -97,7 +98,7 @@ export class SnapshotScheduler {
   /** Detiene todo. Una foto a medio esperar se abandona: la toma el respaldo al volver a arrancar. */
   async stop(): Promise<void> {
     clearInterval(this.interval);
-    for (const timer of this.armed.values()) clearTimeout(timer);
+    for (const { timer } of this.armed.values()) clearTimeout(timer);
     this.armed.clear();
     this.stopping.abort();
     await Promise.allSettled([...this.running.values()]);
@@ -142,6 +143,12 @@ export class SnapshotScheduler {
             at: date.getTime(),
           };
           if (this.done.has(due.key) || this.running.has(due.key)) continue;
+          // Si la fecha del corte cambió (competition:create --update), se vuelve a programar.
+          const armed = this.armed.get(due.key);
+          if (armed && armed.at !== due.at) {
+            clearTimeout(armed.timer);
+            this.armed.delete(due.key);
+          }
           // Un corte con temporizador armado lo toma el temporizador, aunque llegue tarde.
           if (this.armed.has(due.key)) continue;
           if (due.at <= now) {
@@ -178,7 +185,7 @@ export class SnapshotScheduler {
       if (this.deps.now() < due.at) this.arm(due);
       else this.run(due, 'timer');
     }, due.at - this.deps.now());
-    this.armed.set(due.key, timer);
+    this.armed.set(due.key, { timer, at: due.at });
   }
 
   private run(due: Due, source: 'timer' | 'backup'): void {
@@ -202,63 +209,8 @@ export class SnapshotScheduler {
     const reading = await this.readTicks();
     await this.sleepUntil(due.at + this.options.settleMs);
 
-    const bids = new Map<string, DecimalInput>();
-    for (const { symbol, tick } of reading.ticks) if (tick) bids.set(symbol, tick.bid);
-    const at = new Date(due.at);
+    const accounts = await storeSnapshot(this.deps, due, reading, source);
     const driftMs = reading.readAt - due.at;
-
-    const accounts = await this.deps.db.$transaction(
-      async (tx) => {
-        // Un solo proceso a la vez por corte; si la foto ya existe, no se toca.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${due.key}))`;
-        const existing = await tx.leaderboardSnapshot.findFirst({
-          where: { competitionId: due.competitionId, cutoff: due.cutoff },
-          select: { id: true },
-        });
-        if (existing) return null;
-
-        const ranked = rankStandings(await loadStandingsAt(tx, due.competitionId, at), bids);
-        if (ranked.length === 0) return 0;
-        await tx.leaderboardSnapshot.createMany({
-          data: ranked.map((entry) => ({
-            competitionId: due.competitionId,
-            cutoff: due.cutoff,
-            takenAt: at,
-            accountId: entry.accountId,
-            rank: entry.rank,
-            equity: entry.equity.toFixed(2),
-            returnPct: entry.returnFraction.toFixed(6),
-          })),
-        });
-        // D-19: lo necesario para que QA rehaga la foto desde el libro contable.
-        await tx.auditLog.create({
-          data: {
-            actor: 'system',
-            action: 'leaderboard.snapshot',
-            entityType: 'leaderboard',
-            entityId: due.key,
-            payload: {
-              competitionId: due.competitionId,
-              cutoff: due.cutoff,
-              cutoffAt: due.at,
-              source,
-              ticksReadAt: reading.readAt,
-              driftMs,
-              accounts: ranked.length,
-              ticks: reading.ticks.map(({ symbol, tick }) => ({
-                symbol,
-                bid: tick ? String(tick.bid) : null,
-                ask: tick ? String(tick.ask) : null,
-                ts: tick?.ts ?? null,
-              })),
-            },
-            createdAt: new Date(this.deps.now()),
-          },
-        });
-        return ranked.length;
-      },
-      { maxWait: TX_MAX_WAIT_MS, timeout: 60_000 },
-    );
 
     this.done.add(due.key);
     if (accounts === null) return;
@@ -275,15 +227,8 @@ export class SnapshotScheduler {
     );
   }
 
-  private async readTicks(): Promise<TickReading> {
-    const readAt = this.deps.now();
-    const ticks = await Promise.all(
-      this.symbols.map(async (symbol) => ({
-        symbol,
-        tick: await this.deps.ticks.getLastTick(symbolSchema.parse(symbol)),
-      })),
-    );
-    return { readAt, ticks };
+  private readTicks(): Promise<TickReading> {
+    return readTicks(this.deps, this.symbols);
   }
 
   private sleepUntil(time: number): Promise<void> {
@@ -305,6 +250,95 @@ export class SnapshotScheduler {
   }
 }
 
-function keyOf(competitionId: string, cutoff: SnapshotCutoff): string {
+export type SnapshotSource = 'timer' | 'backup' | 'manual';
+
+/** Lee el último tick de cada símbolo, con la hora de la lectura. */
+export async function readTicks(
+  deps: { ticks: TickSource; now: () => number },
+  symbols: readonly string[],
+): Promise<TickReading> {
+  const readAt = deps.now();
+  const ticks = await Promise.all(
+    symbols.map(async (symbol) => ({
+      symbol,
+      tick: await deps.ticks.getLastTick(symbolSchema.parse(symbol)),
+    })),
+  );
+  return { readAt, ticks };
+}
+
+/**
+ * Guarda la foto de un corte con los precios de `reading`: saldo y posiciones reconstruidos a la
+ * hora del corte, el ranking de D-25 y su fila en `audit_log` (D-19). Devuelve cuántas cuentas
+ * entraron; `null` si la foto ya existía y `0` si el corte no tiene cuentas (no guarda nada).
+ */
+export async function storeSnapshot(
+  deps: { db: Db; now: () => number },
+  due: Due,
+  reading: TickReading,
+  source: SnapshotSource,
+  extra: Record<string, string> = {},
+): Promise<number | null> {
+  const bids = new Map<string, DecimalInput>();
+  for (const { symbol, tick } of reading.ticks) if (tick) bids.set(symbol, tick.bid);
+  const at = new Date(due.at);
+  const driftMs = reading.readAt - due.at;
+
+  return deps.db.$transaction(
+    async (tx) => {
+      // Un solo proceso a la vez por corte; si la foto ya existe, no se toca.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${due.key}))`;
+      const existing = await tx.leaderboardSnapshot.findFirst({
+        where: { competitionId: due.competitionId, cutoff: due.cutoff },
+        select: { id: true },
+      });
+      if (existing) return null;
+
+      const ranked = rankStandings(await loadStandingsAt(tx, due.competitionId, at), bids);
+      if (ranked.length === 0) return 0;
+      await tx.leaderboardSnapshot.createMany({
+        data: ranked.map((entry) => ({
+          competitionId: due.competitionId,
+          cutoff: due.cutoff,
+          takenAt: at,
+          accountId: entry.accountId,
+          rank: entry.rank,
+          equity: entry.equity.toFixed(2),
+          returnPct: entry.returnFraction.toFixed(6),
+        })),
+      });
+      // D-19: lo necesario para que QA rehaga la foto desde el libro contable.
+      await tx.auditLog.create({
+        data: {
+          actor: 'system',
+          action: 'leaderboard.snapshot',
+          entityType: 'leaderboard',
+          entityId: due.key,
+          payload: {
+            competitionId: due.competitionId,
+            cutoff: due.cutoff,
+            cutoffAt: due.at,
+            source,
+            ...extra,
+            ticksReadAt: reading.readAt,
+            driftMs,
+            accounts: ranked.length,
+            ticks: reading.ticks.map(({ symbol, tick }) => ({
+              symbol,
+              bid: tick ? String(tick.bid) : null,
+              ask: tick ? String(tick.ask) : null,
+              ts: tick?.ts ?? null,
+            })),
+          },
+          createdAt: new Date(deps.now()),
+        },
+      });
+      return ranked.length;
+    },
+    { maxWait: TX_MAX_WAIT_MS, timeout: 60_000 },
+  );
+}
+
+export function keyOf(competitionId: string, cutoff: SnapshotCutoff): string {
   return `${competitionId}:${cutoff}`;
 }
