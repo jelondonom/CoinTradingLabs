@@ -58,11 +58,14 @@ const BOTH_WIDTHS = [
   'nav-markets',
   'nav-ranking',
   'nav-account',
+  'ranking-cutoff-live',
+  'ranking-cutoff-two_day',
+  'ranking-cutoff-thirty_day',
 ];
 
 const WIDTHS = [
   { name: 'celular', isDesktop: false, expected: [...BOTH_WIDTHS, 'tab-trade'] },
-  { name: 'escritorio', isDesktop: true, expected: BOTH_WIDTHS },
+  { name: 'escritorio', isDesktop: true, expected: [...BOTH_WIDTHS, 'tab-ranking'] },
 ];
 
 describe('AppView: una sola copia de cada pieza que cambia con el ancho', () => {
@@ -92,6 +95,20 @@ describe('AppView: una sola copia de cada pieza que cambia con el ancho', () => 
     const desktop = render(true);
     expect(attribute(desktop, 'tab-positions', 'aria-pressed')).toBe('true');
     expect(attribute(desktop, 'tab-history', 'aria-pressed')).toBe('false');
+    expect(attribute(desktop, 'tab-ranking', 'aria-pressed')).toBe('false');
+  });
+
+  it('la pestaña del ranking solo existe en escritorio (D-29); en celular va en la barra', () => {
+    expect(testIds(render(false))).not.toContain('tab-ranking');
+    expect(testIds(render(true))).toContain('tab-ranking');
+  });
+
+  it('el ranking arranca en "En vivo", sin lista ni "Tu puesto" hasta que responda el servidor', () => {
+    for (const isDesktop of [false, true]) {
+      const html = render(isDesktop);
+      expect(attribute(html, 'ranking-cutoff-live', 'aria-pressed')).toBe('true');
+      expect(testIds(html)).not.toContain('ranking-me');
+    }
   });
 });
 

@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boceto P8 · ranking · COIN Trading Labs</title>
+    <style>
+      :root {
+        --ink: #1b1f26;
+        --mid: #6a7280;
+        --line: #b9bfc9;
+        --fill: #eef0f3;
+        --paper: #ffffff;
+        --page: #f4f5f7;
+        --note: #b4540a;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: var(--ink);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        padding: 24px 16px 64px;
+        font-size: 13px;
+        line-height: 1.35;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 40px 0 4px;
+      }
+      p.lead {
+        margin: 0 0 16px;
+        color: var(--mid);
+        max-width: 760px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      .scroll {
+        overflow-x: auto;
+        padding-bottom: 8px;
+      }
+
+      /* Marco de teléfono */
+      .phone {
+        width: 360px;
+        height: 720px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 18px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+      .desk {
+        width: 1280px;
+        height: 760px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 260px 1fr 300px;
+        grid-template-rows: 52px 1fr 210px;
+      }
+
+      /* Piezas */
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      .h48 {
+        height: 48px;
+      }
+      .h52 {
+        height: 52px;
+      }
+      .sp {
+        flex: 1;
+      }
+      .logo {
+        font-weight: 800;
+        letter-spacing: 0.5px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--ink);
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .pill.dash {
+        border-style: dashed;
+      }
+      .pill.solid {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 8px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .chip.on {
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+      .muted {
+        color: var(--mid);
+      }
+      .small {
+        font-size: 11px;
+      }
+      .big {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .b {
+        font-weight: 700;
+      }
+      .chart {
+        position: relative;
+        background: var(--fill);
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .chart .attr {
+        position: absolute;
+        left: 8px;
+        bottom: 6px;
+        font-size: 10px;
+        color: var(--mid);
+      }
+      .chart .tag {
+        position: absolute;
+        right: 0;
+        font-size: 10px;
+        background: var(--ink);
+        color: var(--paper);
+        padding: 1px 5px;
+      }
+      .chart .posline {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-top: 1.5px dashed var(--ink);
+      }
+      .chart .poslabel {
+        position: absolute;
+        left: 8px;
+        font-size: 10px;
+        background: var(--paper);
+        border: 1px solid var(--ink);
+        padding: 1px 5px;
+      }
+      .tabs {
+        display: flex;
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      .tabs > div {
+        flex: 1;
+        text-align: center;
+        padding: 12px 4px;
+        color: var(--mid);
+      }
+      .tabs > div.on {
+        color: var(--ink);
+        font-weight: 700;
+        box-shadow: inset 0 -3px 0 var(--ink);
+      }
+      .body {
+        flex: 1;
+        padding: 12px;
+        overflow: hidden;
+      }
+      .field {
+        border: 1.5px solid var(--ink);
+        border-radius: 8px;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        gap: 8px;
+      }
+      .btns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .btn {
+        border: 2px solid var(--ink);
+        border-radius: 10px;
+        min-height: 56px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+      }
+      .btn.fill {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .btn.h44 {
+        min-height: 44px;
+      }
+      .btn span {
+        font-weight: 400;
+        font-size: 11px;
+      }
+      .nav {
+        display: flex;
+        border-top: 1px solid var(--ink);
+        height: 56px;
+        flex: none;
+      }
+      .nav > div {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--mid);
+        gap: 2px;
+      }
+      .nav > div.on {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .nav i {
+        width: 18px;
+        height: 18px;
+        border: 1.5px solid currentColor;
+        border-radius: 4px;
+        display: block;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 52px;
+        border-bottom: 1px solid var(--line);
+        padding: 6px 0;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--paper);
+        border-top: 2px solid var(--ink);
+        border-radius: 16px 16px 0 0;
+        padding: 16px;
+      }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(27, 31, 38, 0.45);
+      }
+      .kv {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 0;
+        border-bottom: 1px dashed var(--line);
+      }
+      .toast {
+        border: 1.5px solid var(--ink);
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-top: 12px;
+        background: var(--fill);
+      }
+      .n {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--note);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 700;
+        flex: none;
+      }
+      .abs {
+        position: absolute;
+        z-index: 2;
+      }
+      ol.notes {
+        margin: 10px 0 0;
+        padding: 0;
+        list-style: none;
+        max-width: 360px;
+      }
+      ol.notes.wide {
+        max-width: 900px;
+        columns: 2;
+        column-gap: 32px;
+      }
+      ol.notes li {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 6px;
+        break-inside: avoid;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        white-space: nowrap;
+      }
+      th {
+        font-size: 11px;
+        color: var(--mid);
+        font-weight: 600;
+      }
+      .cell {
+        border-right: 1px solid var(--line);
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+        max-width: 1100px;
+      }
+      .states .card {
+        background: var(--paper);
+        margin: 0;
+      }
+      .banner {
+        border: 1.5px dashed var(--ink);
+        padding: 6px 10px;
+        margin-top: 8px;
+        font-size: 12px;
+      }
+      /* Añadidos de F6 y F7 */
+      .dep {
+        border: 1.5px dashed var(--note);
+        border-radius: 8px;
+        padding: 8px 12px;
+        max-width: 980px;
+        background: var(--paper);
+      }
+      .tid {
+        display: inline-block;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 10px;
+        color: var(--mid);
+        border: 1px dotted var(--mid);
+        border-radius: 4px;
+        padding: 0 4px;
+        font-weight: 400;
+      }
+      .tid.inv {
+        color: var(--paper);
+        border-color: var(--paper);
+      }
+      .btn.off {
+        border-style: dashed;
+        color: var(--mid);
+        border-color: var(--line);
+      }
+      .col {
+        width: 300px;
+        flex: none;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        padding: 12px;
+        min-height: 330px;
+      }
+      .colh {
+        font-weight: 700;
+        margin: -12px -12px 12px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+        background: var(--fill);
+      }
+      .panel {
+        width: 1280px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        overflow: visible;
+      }
+      .pop {
+        position: absolute;
+        right: 8px;
+        top: 38px;
+        width: 300px;
+        background: var(--paper);
+        border: 2px solid var(--ink);
+        border-radius: 10px;
+        padding: 10px;
+        text-align: left;
+        white-space: normal;
+        z-index: 3;
+      }
+      /* Añadidos de P8 */
+      .seg {
+        display: flex;
+        border: 1.5px solid var(--ink);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .seg > span {
+        flex: 1;
+        text-align: center;
+        padding: 8px 4px;
+        border-right: 1px solid var(--line);
+      }
+      .seg > span:last-child {
+        border-right: none;
+      }
+      .seg > span.on {
+        background: var(--ink);
+        color: var(--paper);
+        font-weight: 700;
+      }
+      .rk {
+        display: grid;
+        grid-template-columns: 32px 1fr auto auto;
+        gap: 8px;
+        align-items: center;
+        min-height: 48px;
+        border-bottom: 1px solid var(--line);
+        padding: 4px 6px;
+      }
+      .rk.head {
+        min-height: 0;
+        font-size: 11px;
+        color: var(--mid);
+        padding: 2px 6px 6px;
+      }
+      .rk.me {
+        background: var(--fill);
+        border: 1.5px solid var(--ink);
+        border-radius: 6px;
+      }
+      .mine {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-top: 2px solid var(--ink);
+        background: var(--fill);
+        flex: none;
+      }
+      .mine-row td {
+        border-top: 2px solid var(--ink);
+        background: var(--fill);
+      }
+      .empty {
+        border: 1.5px dashed var(--line);
+        border-radius: 10px;
+        padding: 16px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Boceto P8 · ranking · V1 (baja fidelidad)</h1>
+    <p class="lead">
+      Agente Frontend + Gráficas + UX · Tarea P8 del plan V0.1 · Plan aprobado por el Gerente el
+      2026-12-12 (respuestas en la sección 5); este boceto espera su OK. Sin colores ni marca: solo
+      estructura, jerarquía y textos. Los nombres y valores son de ejemplo. Los círculos naranjas
+      remiten a las notas bajo cada pantalla. En gris punteado, el <code>data-testid</code>.
+    </p>
+    <div class="dep">
+      <b>Depende de:</b> <code>GET /leaderboard?cutoff=live|two_day|thirty_day</code> (D-25,
+      contrato 2.1, <code>leaderboardResponseSchema</code>), en <code>main</code> con la tarea 9 del
+      Backend (PR #89 y #93). Top 50 en <code>rows</code> y la fila propia en <code>me</code>. Un
+      corte que todavía no se ha tomado responde 404 <code>not_found</code>. Sin datos simulados
+      (G1): todo sale del servidor, tal cual.
+    </div>
+
+    <!-- ============================ MÓVIL ============================ -->
+    <h2>1. Móvil 360 px · sección «Ranking» de la barra inferior</h2>
+    <div class="row">
+      <!-- A: en vivo, dentro del top -->
+      <figure>
+        <figcaption>A · En vivo, estás en el top</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span><span class="sp"></span
+            ><span class="num"
+              ><span class="muted small">Patrimonio</span><br /><span class="b"
+                >101.204,55 USD</span
+              ></span
+            ><span class="small">Salir</span>
+          </div>
+          <div class="body" style="padding: 12px 12px 0">
+            <div style="display: flex; align-items: baseline; gap: 8px">
+              <span class="big">Ranking</span><span class="sp"></span>
+              <span class="muted small">Actualizado 14:32</span><span class="n">1</span>
+            </div>
+            <div class="seg" style="margin: 10px 0 4px">
+              <span class="on">En vivo</span><span>Día 2</span><span>Final</span>
+            </div>
+            <div class="tid" style="margin-bottom: 8px">
+              ranking-cutoff-live · two_day · thirty_day
+            </div>
+            <div class="rk head">
+              <span>#</span><span>Nombre</span><span class="num">Retorno</span>
+            </div>
+            <div class="rk">
+              <span class="b">1</span
+              ><span>Valentina R.<br /><span class="muted small">104.823,11 USD</span></span
+              ><span class="num b">▲ +4,82 %</span>
+            </div>
+            <div class="rk">
+              <span class="b">2</span
+              ><span>Los del Fondo<br /><span class="muted small">103.511,02 USD</span></span
+              ><span class="num b">▲ +3,51 %</span>
+            </div>
+            <div class="rk">
+              <span class="b">3</span
+              ><span>Tomás G.<br /><span class="muted small">102.004,87 USD</span></span
+              ><span class="num b">▲ +2,00 %</span>
+            </div>
+            <div class="rk me">
+              <span class="b">4</span
+              ><span
+                ><span class="b">Andrea P.</span> <span class="pill solid small">Tú</span
+                ><br /><span class="muted small">101.204,55 USD</span></span
+              ><span class="num b">▲ +1,20 %</span><span class="n">2</span>
+            </div>
+            <div class="rk">
+              <span class="b">5</span
+              ><span>Equipo Norte<br /><span class="muted small">100.950,40 USD</span></span
+              ><span class="num b">▲ +0,95 %</span>
+            </div>
+            <div class="tid">ranking-row-&lt;puesto&gt; · data-me="true"</div>
+          </div>
+          <div class="mine">
+            <span class="muted small">Tu puesto</span><span class="sp"></span>
+            <span class="b">#4</span><span class="b">▲ +1,20 %</span><span class="n">3</span>
+          </div>
+          <div class="tid" style="margin: 0 12px 4px">ranking-me</div>
+          <div class="nav">
+            <div><i></i>Terminal</div>
+            <div><i></i>Mercados</div>
+            <div class="on"><i></i>Ranking</div>
+            <div><i></i>Cuenta</div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">1</span
+            ><span
+              >Hora de <code>asOf</code>. En vivo se vuelve a pedir cada 30 s más 0 a 5 s al azar,
+              solo con esta vista abierta y la pestaña del navegador visible.</span
+            >
+          </li>
+          <li>
+            <span class="n">2</span
+            ><span>Tu fila resaltada (fondo y «Tú»), si estás en el top 50.</span>
+          </li>
+          <li>
+            <span class="n">3</span
+            ><span
+              >«Tu puesto», fijo sobre la barra inferior, siempre a la vista aunque bajes por la
+              lista. Con el puesto y el retorno de <code>me</code>; el contrato no trae el total de
+              participantes.</span
+            >
+          </li>
+        </ol>
+      </figure>
+
+      <!-- B: fuera del top -->
+      <figure>
+        <figcaption>B · Fuera del top 50</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span><span class="sp"></span
+            ><span class="num"
+              ><span class="muted small">Patrimonio</span><br /><span class="b"
+                >99.170,07 USD</span
+              ></span
+            ><span class="small">Salir</span>
+          </div>
+          <div class="body" style="padding: 12px 12px 0">
+            <div style="display: flex; align-items: baseline; gap: 8px">
+              <span class="big">Ranking</span><span class="sp"></span>
+              <span class="muted small">Actualizado 14:32</span>
+            </div>
+            <div class="seg" style="margin: 10px 0 12px">
+              <span class="on">En vivo</span><span>Día 2</span><span>Final</span>
+            </div>
+            <div class="rk head">
+              <span>#</span><span>Nombre</span><span class="num">Retorno</span>
+            </div>
+            <div class="rk">
+              <span class="b">48</span
+              ><span>Mateo L.<br /><span class="muted small">100.012,30 USD</span></span
+              ><span class="num b">▲ +0,01 %</span>
+            </div>
+            <div class="rk">
+              <span class="b">49</span
+              ><span>Sara V.<br /><span class="muted small">100.000,00 USD</span></span
+              ><span class="num b">0,00 %</span>
+            </div>
+            <div class="rk">
+              <span class="b">50</span
+              ><span>Grupo 7<br /><span class="muted small">99.998,12 USD</span></span
+              ><span class="num b">▼ −0,01 %</span>
+            </div>
+            <div class="muted small" style="padding: 10px 0; text-align: center">
+              Se muestran los 50 primeros.<span class="n">4</span>
+            </div>
+          </div>
+          <div class="mine">
+            <span class="muted small">Tu puesto</span><span class="sp"></span>
+            <span class="b">#137</span><span class="b">▼ −0,83 %</span>
+          </div>
+          <div class="nav">
+            <div><i></i>Terminal</div>
+            <div><i></i>Mercados</div>
+            <div class="on"><i></i>Ranking</div>
+            <div><i></i>Cuenta</div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">4</span
+            ><span
+              >La lista termina en el puesto 50 (D-25). Tu fila no se repite en la lista: está solo
+              en «Tu puesto».</span
+            >
+          </li>
+        </ol>
+      </figure>
+
+      <!-- C: corte que aún no existe -->
+      <figure>
+        <figcaption>C · Día 2, el corte aún no se ha tomado (404)</figcaption>
+        <div class="phone">
+          <div class="bar h48">
+            <span class="logo">COIN</span><span class="pill">● En vivo</span><span class="sp"></span
+            ><span class="num"
+              ><span class="muted small">Patrimonio</span><br /><span class="b"
+                >99.170,07 USD</span
+              ></span
+            ><span class="small">Salir</span>
+          </div>
+          <div class="body" style="padding: 12px">
+            <span class="big">Ranking</span>
+            <div class="seg" style="margin: 10px 0 24px">
+              <span>En vivo</span><span class="on">Día 2</span><span>Final</span>
+            </div>
+            <div class="empty">
+              <div class="b">El ranking del día 2 aún no se ha tomado.</div>
+              <div class="muted small" style="margin-top: 6px">
+                Es una foto que se toma al cierre del día 2. Mientras tanto, mira el ranking en
+                vivo.
+              </div>
+              <div class="chip" style="display: inline-block; margin-top: 12px">Ver en vivo</div>
+              <div class="tid" style="margin-top: 10px">ranking-empty · data-state="not-taken"</div>
+            </div>
+            <span class="n">5</span>
+          </div>
+          <div class="nav" style="margin-top: auto">
+            <div><i></i>Terminal</div>
+            <div><i></i>Mercados</div>
+            <div class="on"><i></i>Ranking</div>
+            <div><i></i>Cuenta</div>
+          </div>
+        </div>
+        <ol class="notes">
+          <li>
+            <span class="n">5</span
+            ><span
+              >No es un error: no hay fila «Tu puesto» porque no hay foto. Final dice «El ranking
+              final aún no se ha tomado.». Al reabrir la vista se vuelve a pedir, como mucho una vez
+              por minuto (P1).</span
+            >
+          </li>
+        </ol>
+      </figure>
+    </div>
+
+    <h2>2. Móvil 360 px · otros estados (dentro de la misma pantalla)</h2>
+    <div class="states">
+      <div class="card">
+        <b>D · Sin puesto en este corte (<code>me</code> es <code>null</code>)</b>
+        <div class="mine" style="margin-top: 10px; border: 1px solid var(--line)">
+          <span class="muted small">Tu puesto</span><span class="sp"></span>
+          <span>Todavía no tienes puesto en este corte</span>
+        </div>
+        <p class="small muted">
+          La lista se muestra igual. <span class="tid">ranking-me · data-state="no-rank"</span>
+        </p>
+      </div>
+      <div class="card">
+        <b>E · Lista vacía (<code>rows</code> sin filas)</b>
+        <div class="empty" style="margin-top: 10px">
+          <div class="b">Todavía no hay nadie en el ranking.</div>
+        </div>
+        <p class="small muted"><span class="tid">ranking-empty · data-state="empty"</span></p>
+      </div>
+      <div class="card">
+        <b>F · Falla de red o del servidor</b>
+        <div class="empty" style="margin-top: 10px">
+          <div class="b">No pudimos cargar el ranking.</div>
+          <div class="chip" style="display: inline-block; margin-top: 8px">Reintentar</div>
+        </div>
+        <p class="small muted">
+          Si ya había datos, se quedan con su hora y el aviso va arriba.
+          <span class="tid">ranking-empty · data-state="error"</span>
+        </p>
+      </div>
+      <div class="card">
+        <b>G · Sin sesión (invitado)</b>
+        <div class="empty" style="margin-top: 10px">
+          <div class="b">Ingresa para ver el ranking.</div>
+          <div class="chip on" style="display: inline-block; margin-top: 8px">Ingresar</div>
+        </div>
+        <p class="small muted">
+          El ranking exige sesión (401 sin cookie). El botón lleva a la pantalla de ingreso.
+        </p>
+      </div>
+      <div class="card">
+        <b>H · Cargando</b>
+        <p class="small">
+          Filas grises de relleno, sin números. Al cambiar de corte se ve lo último que se tenía de
+          ese corte mientras llega lo nuevo.
+        </p>
+      </div>
+    </div>
+
+    <!-- ============================ ESCRITORIO ============================ -->
+    <h2>3. Escritorio 1280 px · pestaña «Ranking» del panel inferior (D-29)</h2>
+    <p class="lead">
+      Mismo panel de «Posiciones» e «Historial», con la misma altura. La tabla se desplaza dentro
+      del panel con el encabezado fijo; «Tu puesto» queda fijo abajo.
+    </p>
+    <div class="scroll">
+      <div class="panel">
+        <div style="display: flex; align-items: center; gap: 16px; padding-right: 12px">
+          <div class="tabs" style="width: 460px; border-bottom: none">
+            <div>Posiciones (1)</div>
+            <div>Historial</div>
+            <div class="on">Ranking <span class="tid">tab-ranking</span></div>
+          </div>
+          <span class="sp"></span>
+          <div class="seg" style="width: 300px">
+            <span class="on">En vivo</span><span>Día 2</span><span>Final</span>
+          </div>
+          <span class="muted small">Actualizado 14:32</span><span class="n">6</span>
+        </div>
+        <table>
+          <tr>
+            <th class="num" style="width: 70px">Puesto</th>
+            <th>Nombre</th>
+            <th class="num">Retorno</th>
+            <th class="num">Patrimonio</th>
+          </tr>
+          <tr>
+            <td class="num b">1</td>
+            <td>Valentina R.</td>
+            <td class="num b">▲ +4,82 %</td>
+            <td class="num">104.823,11 USD</td>
+          </tr>
+          <tr>
+            <td class="num b">2</td>
+            <td>Los del Fondo</td>
+            <td class="num b">▲ +3,51 %</td>
+            <td class="num">103.511,02 USD</td>
+          </tr>
+          <tr>
+            <td class="num b">3</td>
+            <td>Tomás G.</td>
+            <td class="num b">▲ +2,00 %</td>
+            <td class="num">102.004,87 USD</td>
+          </tr>
+          <tr style="background: var(--fill)">
+            <td class="num b">4</td>
+            <td><span class="b">Andrea P.</span> <span class="pill solid small">Tú</span></td>
+            <td class="num b">▲ +1,20 %</td>
+            <td class="num">101.204,55 USD</td>
+          </tr>
+          <tr>
+            <td colspan="4" class="muted small">… hasta el puesto 50</td>
+          </tr>
+          <tr class="mine-row">
+            <td class="num b">#4</td>
+            <td><span class="muted small">Tu puesto</span> <span class="tid">ranking-me</span></td>
+            <td class="num b">▲ +1,20 %</td>
+            <td class="num">101.204,55 USD</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+    <ol class="notes" style="max-width: 900px">
+      <li>
+        <span class="n">6</span
+        ><span
+          >El selector de corte y la hora van a la derecha de las pestañas, solo con «Ranking»
+          abierta. Los estados C a H de móvil se ven igual dentro del panel.</span
+        >
+      </li>
+    </ol>
+
+    <!-- ============================ QA ============================ -->
+    <h2>4. Estados y nombres para QA</h2>
+    <div class="states">
+      <div class="card">
+        <b>Ya acordados</b>
+        <p>
+          <code>tab-ranking</code> (<code>aria-pressed</code>), <code>nav-ranking</code>,
+          <code>ranking-row-&lt;puesto&gt;</code> con <code>data-me="true"</code> en la fila propia,
+          y <code>ranking-me</code>, con <code>data-state="no-rank"</code> si <code>me</code> es
+          <code>null</code>.
+        </p>
+      </div>
+      <div class="card">
+        <b>Nuevos (P2, el Gerente avisa a QA)</b>
+        <p>
+          <code>ranking-cutoff-live</code>, <code>ranking-cutoff-two_day</code> y
+          <code>ranking-cutoff-thirty_day</code>, con <code>aria-pressed</code>.
+          <code>ranking-empty</code> con <code>data-state</code> <code>not-taken</code>,
+          <code>empty</code> o <code>error</code>.
+        </p>
+      </div>
+      <div class="card">
+        <b>Texto de <code>no-rank</code></b>
+        <p>
+          «Todavía no tienes puesto en este corte» (Gerente, 2026-12-12). La lista de QA dice «Aún
+          no tienes puesto»: va en el mismo aviso.
+        </p>
+      </div>
+      <div class="card">
+        <b>Retorno</b>
+        <p>
+          El servidor lo envía con 4 decimales, truncado. Se muestra con 2 decimales y signo, sin
+          volver a calcular nada. El orden es el del servidor (D-25).
+        </p>
+      </div>
+    </div>
+
+    <h2>5. Respuestas del Gerente al plan (2026-12-12)</h2>
+    <ol class="notes" style="max-width: 900px">
+      <li>
+        <span class="n">1</span
+        ><span
+          >Un corte que dio 404 se vuelve a pedir al reabrir la vista, como mucho una vez por
+          minuto.</span
+        >
+      </li>
+      <li>
+        <span class="n">2</span
+        ><span
+          >Nombres nuevos <code>ranking-cutoff-&lt;corte&gt;</code> y <code>ranking-empty</code>; el
+          Gerente avisa a QA.</span
+        >
+      </li>
+      <li>
+        <span class="n">3</span
+        ><span
+          >El puesto en la barra de escritorio («Ranking #37» de <code>terminal-v1</code>) queda
+          para V0.2.</span
+        >
+      </li>
+    </ol>
+  </body>
+</html>

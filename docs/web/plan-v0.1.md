@@ -316,7 +316,7 @@ Plan original:
   - Mejora para V0.2: una orden rechazada por el mínimo con 10,00 USD pedidos dice "El monto
     mínimo por orden es 10,00 USD"; confunde, porque lo que cuesta quedó por debajo de 10.
 
-### P8. Ranking — al final (G1)
+### P8. Ranking — hecho (2026-12-13)
 
 - **Depende de:**
   - Arquitecto: `packages/shared/src/leaderboard.ts` (A1). Ya está en `main` (PR #46, ADR-0005).
@@ -331,6 +331,25 @@ Plan original:
 - `ranking-row-<puesto>`, con `data-me="true"` en la fila del usuario, y `ranking-me` como fila
   aparte (Q7).
 - **Estimado:** 1 sesión.
+- **Respuestas del Gerente (2026-12-12 y 2026-12-13):** un 404 se vuelve a pedir al reabrir, como
+  mucho una vez por minuto; testids nuevos `ranking-cutoff-<corte>` (`aria-pressed`) y
+  `ranking-empty` (`data-state` `not-taken`, `empty` o `error`); el puesto en la barra de escritorio
+  queda para V0.2. Boceto `docs/web/bocetos/ranking-v1.html` aprobado con B1 A (sin foto no hay
+  "Tu puesto"), B2 A (2 decimales truncados; 4 del servidor en las filas que coinciden a 2 con una
+  vecina) y B3 A (lo último del corte con "Actualizando…" mientras llega lo nuevo).
+- **Resultado (2026-12-13, `FEED=live`, cuenta de prueba del seed):**
+  - 1280×800: pestaña "Ranking" con el selector a la derecha; las 3 filas y "Tu puesto #3" iguales a
+    `GET /api/leaderboard?cutoff=live`, mi fila con "Tú" y `data-me="true"`. Los dos empatados en 0
+    muestran 4 decimales (B2).
+  - "Día 2" y "Final" responden 404: texto claro con "Ver en vivo", sin "Tu puesto"; reabrir antes
+    de un minuto no vuelve a pedir.
+  - `live`: un pedido a los 31 s con la vista abierta; ninguno en 40 s con otra pestaña del panel ni
+    con la página oculta; al reabrir y al volver a verse, un pedido enseguida.
+  - 360×740: sección "Ranking" de la barra con la fila fija de "Tu puesto"; sin pestaña
+    `tab-ranking`. En los dos anchos, sin scroll horizontal ni `data-testid` repetidos.
+  - Sin sesión: "Ingresa para ver el ranking." y ningún pedido a `/api/leaderboard`.
+  - Falta ver "Día 2" y "Final" con una foto real (solo se probó el 404): lo cubren los tests de la
+    vista con datos del contrato.
 
 ### P9. Cierre de la siguiente sesión
 
