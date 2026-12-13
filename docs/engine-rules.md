@@ -307,6 +307,17 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
     - **Respaldo:** una revisión cada 30 s, y al arrancar, toma la foto de un corte pasado que no
       la tenga, con los ticks de ese momento. Si la API estaba caída a la hora del corte, el
       desfase es el tiempo que estuvo caída, y queda en la auditoría con `source: 'backup'`.
+    - **Foto vencida** (P1, Gerente, 2026-12-12): el respaldo solo toma la foto hasta 15 min
+      después del corte. Más tarde no la toma, porque los precios ya no son los del corte y la foto
+      no se podría borrar. En su lugar deja una vez por arranque este `error` en el log, con
+      `alert: 'leaderboard_snapshot_expired'`, `competitionId`, `cutoff`, `cutoffAt` y
+      `lateMinutes`:
+      `ranking: foto de corte vencida, no se toma sin orden del Gerente`. El corte sigue
+      respondiendo 404.
+    - **Si pasa:** decide el Gerente. La foto se toma solo con su orden explícita y por escrito,
+      que dice con qué precios (por ejemplo, los del momento de la orden). La ejecuta el Backend
+      con un comando manual, que todavía no existe: llega con los scripts de la tarea 10. El
+      Arquitecto tiene el texto del error en las alertas y en el runbook.
     - **Auditoría (D-19):** `audit_log` registra `leaderboard.snapshot`, con los ticks usados
       (`bid`, `ask`, `ts`), `ticksReadAt`, `driftMs` y el número de cuentas, para que QA rehaga la
       foto desde el libro contable.
