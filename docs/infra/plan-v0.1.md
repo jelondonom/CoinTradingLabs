@@ -272,6 +272,21 @@ validate`.
   confirma desde cero en su máquina.
 - **Estado:** en PR (`feat/dev-db-setup`).
 
+## P7.3 — Alerta de foto del ranking vencida (tarea 9 del Backend)
+
+- **Pedido del Gerente (2026-12-12):** la API deja un error si una foto del ranking no se toma por
+  llegar más de 15 min tarde. `alert-check.sh` lo avisa y el runbook dice qué revisar y que la
+  decisión es del Gerente.
+- **Cambio:** `alert-check.sh` lee una sola vez los logs de `api` y busca el aviso de login y el
+  campo fijo `"alert":"leaderboard_snapshot_expired"`, cada uno con su archivo de estado; si el
+  webhook falla, se reintenta. Runbook §5.5 nuevo y una fila en §9.
+- **Depende de:** el PR del Backend con el error (`feat/api-ranking-respaldo`). Sin él, el aviso
+  no sale nunca, pero tampoco falla.
+- **Verificación:** 2026-12-12, con un contenedor falso de `api` y un receptor de webhook: un aviso
+  por foto vencida, no se repite, con el webhook caído se reintenta junto al de login, y dos
+  fotos en una vuelta van en un solo aviso. shellcheck limpio.
+- **Estado:** en PR (`feat/infra-alerta-ranking`).
+
 ## P8 — Ruleset de `main`
 
 - **Objetivo:** que un PR en rojo no se pueda fusionar.
