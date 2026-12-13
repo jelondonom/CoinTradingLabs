@@ -1,27 +1,23 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { devPorts, devProxy } from './dev-proxy.js';
+
+// Mismo `.env` de la raíz que leen la API y market-data (`--env-file-if-exists=../../.env`).
+const rootEnvFile = fileURLToPath(new URL('../../.env', import.meta.url));
+const rootEnv = existsSync(rootEnvFile) ? parseEnv(readFileSync(rootEnvFile, 'utf8')) : {};
 
 // En desarrollo Vite hace de proxy, igual que Caddy en staging y producción:
-// el navegador siempre habla con un solo origen.
+// el navegador siempre habla con un solo origen. `vite preview` usa el mismo proxy.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
     strictPort: true,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
-      // REST de market-data (velas). Contrato v2, ADR-0004.
-      '^/market/': {
-        target: 'http://localhost:3001',
-        rewrite: (path) => path.replace(/^\/market/, ''),
-      },
-      '/ws/account': { target: 'ws://localhost:3000', ws: true },
-      '/ws/market': { target: 'ws://localhost:3001', ws: true },
-    },
+    proxy: devProxy(devPorts(process.env, rootEnv)),
   },
   // Ningún chunk mayor a 500 kB (F9): la gráfica y React van aparte. Cambian poco entre
   // despliegues, así que el navegador los reutiliza de la caché.
