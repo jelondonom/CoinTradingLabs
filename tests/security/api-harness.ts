@@ -51,12 +51,13 @@ function rateLimits(mode: RateLimitMode): TradingRateLimits {
 
 /**
  * La API real con la base y los precios que reciba. `allowedOrigins` es la lista de `Origin` del WS
- * de cuenta; sin ella, la API usa la de desarrollo.
+ * de cuenta; sin ella, la API usa la de desarrollo. `now` cambia el reloj del servidor (por
+ * defecto, `NOW` fijo): la auditoría del ranking lo adelanta para pasar cortes y la caché de 5 s.
  */
 export function startApi(
   db: Db,
   ticks = new MemoryTickSource(),
-  options: { rateLimits?: RateLimitMode; allowedOrigins?: string[] } = {},
+  options: { rateLimits?: RateLimitMode; allowedOrigins?: string[]; now?: () => number } = {},
 ): Promise<Api> {
   return buildApp({
     checks: {},
@@ -64,7 +65,7 @@ export function startApi(
       db,
       ticks,
       queue: new AccountQueue(),
-      now: () => NOW,
+      now: options.now ?? (() => NOW),
       tokenSecret: SECRET,
       tokenTtlMs: SESSION_MS,
       rateLimits: rateLimits(options.rateLimits ?? 'unreachable'),
