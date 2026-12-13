@@ -425,7 +425,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - 10 de 10 en verde en tres corridas seguidas sobre `main` en `046c24e`, ya sin cambios locales:
     el proxy lee los puertos (P1, `apps/web/dev-proxy.ts`).
   - Prueba de romper: sin `data-me` en las filas, rojo en el paso 7; `empty` en vez de `not-taken`,
-    rojo en el 7b; la web apuntando a la API del puerto 3000, el `globalSetup` se detiene.
+    rojo en el 7b; "Tu puesto" con el puesto + 1, rojo en el paso 7; la web apuntando a la API del puerto 3000, el `globalSetup` se detiene.
   - La guarda del proxy ahora compara `/health` a través de la web con el del E2E, en vez de leer el
     archivo de Vite.
   - Desde el PR #91, con `FEED=mock` market-data no lee velas de Postgres: el `globalSetup` espera 2

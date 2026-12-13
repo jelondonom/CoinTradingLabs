@@ -100,11 +100,10 @@ test('pasos 1 a 7: entrar, gráfica, comprar, P&L vivo, cerrar, cuadrar la cuent
       .poll(async () => {
         const board = await getLeaderboard(page);
         const rowRank = (await mine.getAttribute('data-testid'))?.replace('ranking-row-', '');
-        const meText = await me.textContent();
+        // El elemento de "Tu puesto" cuyo texto es solo el puesto ("#3"); el retorno va aparte.
+        const meRank = await me.getByText(/^#\d+$/).textContent();
         return (
-          board.me !== null &&
-          rowRank === String(board.me.rank) &&
-          (meText ?? '').includes(`#${board.me.rank}`)
+          board.me !== null && rowRank === String(board.me.rank) && meRank === `#${board.me.rank}`
         );
       })
       .toBe(true);
