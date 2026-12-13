@@ -257,8 +257,25 @@ dist/scripts/import-accounts.js /private/asistentes.csv /private/asistentes.code
   - validación con números de línea;
   - integración que crea N cuentas cuyos códigos sirven para entrar;
   - una segunda corrida sin `--append` se niega.
-- **Por plan, al retomar:** el comando manual que toma una foto vencida del ranking con la orden
-  explícita del Gerente (P1 de la tarea 9). Va en el plan de esta tarea para aprobarlo.
+- **Aprobado (Gerente, 2026-12-12):**
+  - todo o nada, y los códigos nunca salen por consola;
+  - S1 A: la foto manual de un corte vencido va en esta tarea (`ranking:snapshot`);
+  - S2 A: las fechas se corrigen solo antes del inicio;
+  - S3 A: en producción, `--user "$(id -u):$(id -g)"`; el Gerente se lo pasa al Arquitecto.
+- **Hecho así** (uso completo en `apps/api/src/scripts/README.md`):
+  - `competition:create`, `accounts:import` y `ranking:snapshot` en `package.json` (con `tsx`);
+    en producción, `node dist/scripts/<script>.js` dentro del contenedor de la API:
+    `/srv/coin/bin/compose.sh run --rm --user "$(id -u):$(id -g)" -v /srv/coin/private:/private
+api node dist/scripts/import-accounts.js /private/asistentes.csv /private/asistentes.codes.csv`;
+  - parser CSV propio (`csv.ts`), validación con Zod y número de línea (`attendees.ts`) y
+    archivos privados (`private-files.ts`): temporales con `0600`, nombre final al confirmar;
+  - todas las cuentas en una sola transacción con `createAccountInTx`; la cuenta lleva el `id`
+    que ya está en `.cuentas.csv`;
+  - la foto manual reutiliza `storeSnapshot` del programador de fotos, con `source: 'manual'` y
+    la orden en la auditoría.
+- **Tests:** `csv.test.ts`, `attendees.test.ts`, `private-files.test.ts` y
+  `scripts.integration.test.ts`, en verde con Postgres. El de todo o nada falla si una cuenta se
+  crea fuera de la transacción; el de S2 falla si se quita la regla del inicio.
 - **Se verifica:** marca la casilla "Script de cuentas desde CSV (D-20)".
 - **Estimado:** 1 sesión.
 

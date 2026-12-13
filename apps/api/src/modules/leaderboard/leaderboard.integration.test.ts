@@ -350,6 +350,42 @@ describe.skipIf(!databaseUrl)('GET /leaderboard (D-25)', () => {
     }
   }, 30_000);
 
+  it('si la fecha del corte cambia con el temporizador armado, se vuelve a programar', async () => {
+    const realNow = Date.now();
+    const competitionId = await newCompetition({
+      startsAt: realNow - 60 * MINUTE,
+      endsAt: realNow + 60 * MINUTE,
+      twoDayCutoffAt: realNow + 2000,
+    });
+    await newTrader(competitionId, 'Movido', realNow - MINUTE);
+    ticks.set('BTCUSD', { bid: '60000.00', ask: '60010.00', ts: realNow });
+    const scheduler = new SnapshotScheduler(
+      { db, ticks, now: () => Date.now(), log: silentLog },
+      { settleMs: 0 },
+    );
+    try {
+      await scheduler.check();
+      expect(scheduler.armedCount).toBe(1);
+      const moved = new Date(realNow + 4000);
+      await db.competition.update({
+        where: { id: competitionId },
+        data: { twoDayCutoffAt: moved },
+      });
+      await scheduler.check();
+      expect(scheduler.armedCount).toBe(1);
+      await expect
+        .poll(() => db.leaderboardSnapshot.count({ where: { competitionId } }), {
+          timeout: 15_000,
+          interval: 50,
+        })
+        .toBe(1);
+      const snapshot = await db.leaderboardSnapshot.findFirstOrThrow({ where: { competitionId } });
+      expect(snapshot.takenAt).toEqual(moved);
+    } finally {
+      await scheduler.stop();
+    }
+  }, 30_000);
+
   it('el respaldo no toma una foto vencida hace más de 15 min: deja el error y decide el Gerente', async () => {
     const realNow = Date.now();
     const competitionId = await newCompetition({
