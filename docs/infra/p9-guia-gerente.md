@@ -250,10 +250,114 @@ pasar a otra máquina.
 
 **Listo:** `nslookup` responde con la IP pública de E.2.
 
+## F. Llaves gpg para la copia fuera del servidor (C1 a C3)
+
+Cuándo: cuando el Arquitecto te avise, antes de activar la copia diaria (P6.1). Unos 20 minutos, en
+tu PC, en PowerShell.
+
+Para qué: el servidor cifra cada noche la copia con tu **llave pública**. Solo tu **llave
+privada**, con su frase, la abre. **La llave privada y su frase nunca van a un chat, al repo ni al
+servidor.** Si las pierdes, ninguna copia se puede restaurar.
+
+Se usan los comandos `gpg` que instala Gpg4win: son más exactos que los botones de Kleopatra, cuya
+documentación oficial no está al día. Los comandos se probaron con GnuPG 2.4 el 2026-12-13.
+
+### F.1 Instalar Gpg4win
+
+1. Entra a <https://www.gpg4win.org>, pulsa **Download** y baja el instalador
+   (`gpg4win-<versión>.exe`; el 2026-12-13 era la 5.1.2). La donación es opcional.
+2. Comprueba que el archivo es el original. En PowerShell:
+
+   ```powershell
+   Get-FileHash $HOME\Downloads\gpg4win-5.1.2.exe -Algorithm SHA256
+   ```
+
+   El resultado debe ser igual al SHA-256 de esa versión en
+   <https://www.gpg4win.org/package-integrity.html>. Si no es igual, no lo instales y avísame.
+
+3. Instálalo con las opciones que trae.
+4. Abre una PowerShell **nueva** y revisa que responde el `gpg` de Gpg4win (la ruta debe tener
+   `GnuPG`):
+
+   ```powershell
+   (Get-Command gpg).Source
+   ```
+
+**Listo:** sale una ruta como `C:\Program Files\GnuPG\bin\gpg.exe`.
+
+### F.2 La frase
+
+En tu gestor de contraseñas, crea una entrada `COIN respaldos gpg` y genera ahí una frase larga
+(por ejemplo, 6 palabras al azar o 24 caracteres). Sin esa frase la llave privada no sirve.
+
+### F.3 Crear el par de llaves
+
+```powershell
+gpg --quick-generate-key "COIN respaldos" future-default default 2028-12-31
+```
+
+Se abre una ventana que pide la frase dos veces: pégala desde el gestor. La llave vence el
+2028-12-31: después de esa fecha el servidor ya no puede cifrar con ella y la copia diaria falla y
+avisa, pero las copias viejas se siguen abriendo.
+
+**Listo:** al final sale `revocation certificate stored as '…\openpgp-revocs.d\<huella>.rev'`.
+
+### F.4 La huella
+
+```powershell
+gpg --list-keys "COIN respaldos"
+```
+
+La línea de 40 letras y números bajo `pub` es la **huella**. Cópiala en la entrada del gestor. No es
+secreta: mándamela; la comparo con la que escribe el servidor en cada copia.
+
+### F.5 Exportar la llave pública
+
+```powershell
+gpg --armor --output $HOME\Desktop\coin-respaldos-publica.asc --export "COIN respaldos"
+```
+
+`coin-respaldos-publica.asc` no es secreto. Avísame cuando esté y yo la copio al servidor por SSH.
+
+### F.6 Respaldar la llave privada (gestor + USB)
+
+1. Exporta la privada. Pide la frase:
+
+   ```powershell
+   gpg --armor --output $HOME\Desktop\coin-respaldos-PRIVADA.asc --export-secret-keys "COIN respaldos"
+   ```
+
+2. Guarda en la entrada `COIN respaldos gpg` del gestor, como adjuntos (o pegando su texto en una
+   nota segura si tu gestor no acepta adjuntos):
+   - `coin-respaldos-PRIVADA.asc`;
+   - el certificado de revocación, `$env:APPDATA\gnupg\openpgp-revocs.d\<huella>.rev`. Sirve para
+     anular la llave si se filtra.
+3. Copia esos dos archivos a una **USB** solo para esto, márcala y guárdala lejos del PC.
+4. Borra la copia del escritorio (no pasa por la papelera):
+
+   ```powershell
+   Remove-Item $HOME\Desktop\coin-respaldos-PRIVADA.asc
+   ```
+
+La llave privada sigue también dentro de Gpg4win, en tu PC: ahí es donde abrirás las copias.
+
+### F.7 Prueba: cifrar y abrir
+
+```powershell
+"prueba" | Out-File $HOME\Desktop\prueba.txt
+gpg --recipient "COIN respaldos" --output $HOME\Desktop\prueba.txt.gpg --encrypt $HOME\Desktop\prueba.txt
+gpg --output $HOME\Desktop\prueba-abierta.txt --decrypt $HOME\Desktop\prueba.txt.gpg
+```
+
+El último comando pide la frase. **Listo:** `prueba-abierta.txt` dice `prueba`. Después borra los
+tres archivos de prueba.
+
 ## Qué mandarle al Arquitecto
 
 - La región de origen de la cuenta.
 - Las 4 líneas de la prueba de Binance.
 - Después de E: la IP pública, si quedó reservada o efímera, y que `nslookup` ya da esa IP.
+- Después de F: la huella de la llave y que `coin-respaldos-publica.asc` está en tu escritorio.
 - Lo que en la consola se vio distinto a esta guía.
-- Nada secreto: ni la llave privada, ni frases de paso, ni tokens (tampoco el de DuckDNS).
+- Nada secreto: ni la llave privada, ni frases de paso, ni tokens (tampoco el de DuckDNS), ni
+  el archivo `coin-respaldos-PRIVADA.asc`.
