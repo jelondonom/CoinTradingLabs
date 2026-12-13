@@ -120,4 +120,4 @@ dibujo, calendario de bolsa, onboarding guiado, idioma inglés, producción.
 - [ ] k6 de ráfagas contra `POST /orders` y ráfaga de apertura del login, en local (D-30) — corrido el 2026-12-12: login, duplicados y límite pasan; el p95 de `POST /orders` no (1,99 s con 450 cuentas, DEF-005; compilada, 3,71 s y 4,8 % de 500, DEF-006, cerrado con el PR #83 (0 de 500 y p95 de 2,56 s); `docs/qa/k6-rafagas-local.md`).
 - [ ] k6 de ráfagas contra `POST /orders` y ráfaga de apertura del login, en staging (D-30; depende de D-06).
 - [ ] `pnpm audit` sin vulnerabilidades altas — desmarcada por D-30: el 2026-12-05, sobre `main` en `1c5df4c`, `cross-spawn` 7.0.6 da 1 crítica y 2 altas, solo de desarrollo (`docs/qa/audit-v0.1.md`). Se vuelve a marcar con el override de D-30 (desde el 2026-12-12) y `pnpm audit` sin críticas ni altas.
-- [ ] Reporte Go/No-Go de V0.1 — `docs/qa/go-no-go-v0.1.md`.
+- [ ] Reporte Go/No-Go de V0.1 — `docs/qa/go-no-go-v0.1.md`. Borrador del 2026-12-12: No-Go provisional hasta staging y el simulacro.

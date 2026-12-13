@@ -425,5 +425,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
 - **Objetivo:** la casilla "Reporte Go/No-Go de V0.1".
 - **Entregable:** `docs/qa/go-no-go-v0.1.md`, con cada criterio de §5 y su evidencia.
 - **Depende de:** los pasos 1 a 6 y la fecha del simulacro (G4).
+- **Borrador (2026-12-12, pedido del Gerente):** `docs/qa/go-no-go-v0.1.md`, con lo medido y lo que
+  falta. Veredicto provisional: No-Go hasta staging y el simulacro.
 
 **Total estimado: 7,5 a 8,5 sesiones.** Los pasos 1 a 4 (3,5 sesiones) se pueden hacer ya.
