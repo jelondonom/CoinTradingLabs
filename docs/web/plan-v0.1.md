@@ -389,45 +389,56 @@ Plan original:
       script que las borre. Se van con `docker compose -f infra/docker-compose.yml down -v`, que
       borra toda la base local.
 
-### Revisión de accesibilidad (pedida el 2026-12-13) — solo informe, sin arreglos
+### Revisión de accesibilidad (2026-12-13) — solo informe, sin arreglos
 
 - **Alcance:** ingreso, ticket, cerrar posición y ranking.
-  - Revisado en el código: etiquetas, roles, foco, orden de tabulación, contraste de los colores del
-    tema y tamaños de toque.
-  - Por revisar con la app corriendo, tras el aviso del Gerente: uso solo con teclado, contraste
-    medido en pantalla y toques a 360 px.
+  - Primero, revisión del código: etiquetas, roles, foco, orden de tabulación y colores del tema.
+  - Después, con la app corriendo contra la API real (`FEED=live`) y la cuenta de prueba del seed:
+    - uso solo con teclado (Tab, Shift+Tab, Enter, Esc) a 1280×800 y a 360×740;
+    - contraste medido en pantalla, en claro y en oscuro;
+    - toques a 360 px.
+  - Sin lector de pantalla real (NVDA o VoiceOver): lo que se anuncia se deduce de los roles.
 - **Severidad:**
   - Alta: impide completar el flujo.
   - Media: lo hace mucho más difícil a alguien.
   - Baja: molesta o se aleja de la buena práctica.
-- **Contraste:** WCAG 2.x con los colores de `src/index.css`. Texto: 4,5:1. Bordes y foco: 3:1.
+- **Resultado:** ningún hallazgo Alto. Todo el flujo se completa solo con teclado en los dos anchos.
+- **Contraste:** WCAG 2.x. Texto: 4,5:1. Bordes y foco: 3:1.
 
-| ID  | Severidad     | Hallazgo                                                                                                                                                                                                                                                | Dónde                                              |
-| --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| A1  | Media         | Escritorio, teclado: no hay enlace para saltar al ticket. Antes de las temporalidades hay unas 38 paradas de Tab: Salir, el buscador, 5 filtros y 31 símbolos. Antes del monto, unas 46 (WCAG 2.4.1).                                                   | `app.tsx` (la lista va primero en la página)       |
-| A2  | Media         | El borde de los campos usa `--line`: 1,30:1 sobre el fondo en claro y 1,41:1 en oscuro (pide 3:1). El buscador de símbolos casi no se ve como campo (WCAG 1.4.11).                                                                                      | `symbol-list.tsx` (`symbols-search`), `index.css`  |
-| A3  | Media         | Mientras el WS de cuenta reconecta, las cifras se atenúan al 60 %. La etiqueta y el P&L bajan a 2,6–2,9:1 en claro y a 3,0–4,3:1 en oscuro (pide 4,5:1).                                                                                                | `account-figures.tsx` (`opacity-60`)               |
-| A4  | Baja          | Botones con borde `--line` (1,42:1): montos rápidos sin elegir, Cancelar, Reintentar, tipo de gráfica, cortes del ranking. Su texto sí se lee bien, así que se identifican.                                                                             | Varios                                             |
-| A5  | Baja          | Toques de menos de 44 px a 360 px: las temporalidades miden 40 px de ancho (elegido para que quepan las seis). "Ingresar" dentro de `ticket-status` no tiene alto mínimo y su texto es de 12 px. "Salir" (`px-1`) podría medir menos de 44 px de ancho. | `chart-toolbar.tsx`, `order-ticket.tsx`, `app.tsx` |
-| A6  | Baja          | `ticket-status` no es región viva: un cambio de estado (bajo el mínimo, sin conexión) no se anuncia. Comprar desactivado sale del orden de Tab y no se puede enfocar para oír el motivo.                                                                | `order-ticket.tsx`                                 |
-| A7  | Baja          | La gráfica es `role="img"` y adentro queda el enlace de TradingView: un elemento enfocable dentro de una imagen. La atribución no se quita; se trata de cómo se marca.                                                                                  | `price-chart.tsx`                                  |
-| A8  | Baja          | La terminal no tiene `h1`; solo "Ranking" y "Cuenta" llevan `h2`. Moverse por encabezados no sirve.                                                                                                                                                     | `app.tsx`                                          |
-| A9  | Por confirmar | El campo del monto lleva `outline-none`. El anillo de `:focus-visible` de `index.css` está fuera de las capas de Tailwind y debería ganar, pero falta verlo.                                                                                            | `order-ticket.tsx`                                 |
+| ID  | Severidad | Hallazgo                                                                                                                                                                                                                                           | Cómo se vio                          | Dónde                                              |
+| --- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------- |
+| A1  | Media     | En escritorio no hay enlace para saltar al ticket. El monto es la parada 47 de Tab: antes van Salir, el buscador, 5 filtros, 31 símbolos, 6 temporalidades, el tipo de gráfica y el logo de TradingView (WCAG 2.4.1).                              | Teclado, 1280×800                    | `app.tsx`                                          |
+| A10 | Media     | Tras cerrar una posición, el foco pasa al resultado. A los 6 s el resultado se borra y el foco cae al `body`: el siguiente Tab vuelve a "Salir", a unas 57 paradas de donde estaba (WCAG 2.4.3).                                                   | Teclado, 1280×800                    | `positions-view.tsx`                               |
+| A2  | Media     | El borde del buscador de símbolos mide 1,42:1 contra la tarjeta, y su fondo 1,09:1: casi no se ve como campo. `--line` da 1,29–1,42:1 en los dos temas (pide 3:1; WCAG 1.4.11).                                                                    | Medido en pantalla y calculado       | `symbol-list.tsx`, `index.css`                     |
+| A3  | Media     | Mientras el WS de cuenta reconecta, las cifras se atenúan al 60 %. La etiqueta y el P&L bajan a 2,6–2,9:1 en claro y a 3,0–4,3:1 en oscuro (pide 4,5:1).                                                                                           | Calculado; no se forzó la reconexión | `account-figures.tsx` (`opacity-60`)               |
+| A5  | Baja      | Toques de menos de 44 px a 360 px: temporalidades de 40×44 (15m, 43×44); "Salir" de 35×44; "Ingresar" del ticket sin sesión de 44×16, con letra de 12 px; logo de TradingView de 35×19. Lo demás mide 44 px o más, incluido todo el ingreso.       | Medido, 360×740                      | `chart-toolbar.tsx`, `app.tsx`, `order-ticket.tsx` |
+| A7  | Baja      | El logo de TradingView es un enlace enfocable (la parada 46) dentro de la gráfica `role="img"`. Su nombre viene solo de `title`, en inglés ("Charting by TradingView"), y abre otra pestaña. La atribución no se quita; se trata de cómo se marca. | Teclado y DOM                        | `price-chart.tsx`                                  |
+| A11 | Baja      | "Ver en vivo" (ranking, corte aún no tomado) funciona, pero el botón desaparece y el foco cae al `body`.                                                                                                                                           | Teclado, 1280×800                    | `ranking-view.tsx`                                 |
+| A4  | Baja      | Botones con borde `--line` (1,42:1): montos sin elegir, Cancelar, Reintentar, tipo de gráfica y cortes del ranking. Su texto sí se lee, así que se identifican.                                                                                    | Calculado                            | Varios                                             |
+| A6  | Baja      | `ticket-status` no es región viva: un cambio de estado (bajo el mínimo, sin conexión) no se anuncia. Sin sesión, Comprar está desactivado, sale del orden de Tab y no se puede enfocar para oír el motivo.                                         | Código y teclado                     | `order-ticket.tsx`                                 |
+| A8  | Baja      | La terminal no tiene `h1`; solo "Ranking" y "Cuenta" llevan `h2`. Moverse por encabezados no sirve.                                                                                                                                                | Código                               | `app.tsx`                                          |
 
-- **Lo que está bien (código):**
-  - `lang="es"` y zoom permitido.
-  - Etiqueta en el código de ingreso, el monto y el buscador.
-  - El error del ingreso con `role="alert"`, `aria-invalid` y `aria-describedby`.
-  - En la confirmación:
-    - el foco entra a "Confirmar" (o a "Cancelar" si está bloqueada) y Esc cancela;
-    - en la hoja, Tab no sale;
-    - el foco vuelve al botón que la abrió, y tras un cierre exitoso pasa al resultado.
-  - Los resultados con `role="status"`.
-  - Las flechas con `aria-hidden` y el signo en el texto; `PriceMove` dice "sube" o "baja".
-  - `aria-pressed` en pestañas, filtros, temporalidades, montos y cortes; `aria-current` en el
-    símbolo y en la barra inferior.
-  - Las secciones ocultas salen del orden de Tab (`hidden`).
-- **Contraste de textos:** todos pasan AA en claro y en oscuro.
+- **Descartado:** A9. El campo del monto lleva `outline-none`, pero el anillo de `:focus-visible` sí
+  se ve.
+- **Lo que está bien (probado en la app):**
+  - Ingreso:
+    - orden de Tab: código, Entrar, invitado;
+    - un código corto muestra el error con `role="alert"`, `aria-invalid` y `aria-describedby`, y
+      el foco se queda en el campo.
+  - Ticket: con monto rápido, Comprar, Enter y Enter, la orden se ejecuta.
+    - La confirmación abre con el foco en "Confirmar".
+    - Esc la cierra y el foco vuelve a "Comprar".
+    - El resultado se anuncia con `role="status"`.
+  - Cerrar posición: con Enter y Enter se cierra; el foco pasa al resultado (luego ver A10).
+  - Ranking: pestaña y cortes con Enter, con `aria-pressed` al día.
+  - A 360 px, la hoja de confirmación encierra el foco (Tab y Shift+Tab solo van entre Cancelar y
+    Confirmar) y lleva `aria-modal="true"`.
+  - Anillo de foco visible en todas las paradas.
+  - Contraste medido en pantalla, en claro y en oscuro: ningún texto por debajo de AA en la
+    terminal, en posiciones (con el P&L rojo) ni en el ranking (con la fila propia).
+  - Del código: `lang="es"`, zoom permitido, flechas con `aria-hidden` y signo en el texto,
+    `PriceMove` dice "sube" o "baja", y `aria-current` en el símbolo y en la barra inferior.
+- **Contraste calculado de los colores del tema:** todos los textos pasan AA en claro y en oscuro.
   - Verde del P&L sobre la tarjeta: 5,43:1 (claro) y 9,81:1 (oscuro).
   - Rojo: 5,62:1 y 6,18:1.
   - Sobre la fila propia del ranking: 4,62:1 el verde y 4,79:1 el rojo, en claro.
@@ -435,6 +446,8 @@ Plan original:
   - Foco (`--accent`): 5,6:1 o más.
   - En claro, el verde y el rojo tienen casi la misma luminosidad (1,04:1). Alguien con daltonismo
     los distingue solo por la flecha y el signo, que están siempre.
+- **Datos de prueba:** 2 compras de 100 USD y el cierre de la posición de BTCUSD, en la cuenta
+  `DEMO1` de la base local.
 
 ### P9. Cierre de la siguiente sesión
 
