@@ -59,6 +59,14 @@ function isRequestBodyError(error: unknown): boolean {
   return statusCode === 400;
 }
 
+/**
+ * DEF-007 (Gerente, 2026-12-13): ninguna respuesta de la API se guarda en un caché, ni del
+ * navegador ni intermedio. Va en todas, también en errores, `/health` y rutas inexistentes, para que
+ * una ruta nueva quede cubierta sin que nadie se acuerde. Una ruta que necesite caché se excluye a
+ * propósito, con decisión del Gerente.
+ */
+export const API_CACHE_CONTROL = 'private, no-store';
+
 async function runCheck(check: HealthCheck, timeoutMs: number): Promise<'up' | 'down'> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<boolean>((resolve) => {
@@ -80,6 +88,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       ? { level: options.logLevel, ...(options.logStream && { stream: options.logStream }) }
       : false,
     trustProxy: options.trustProxy ?? false,
+  });
+
+  // Primero que todo: cubre las rutas, los errores y el 404 de Fastify.
+  app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('cache-control', API_CACHE_CONTROL);
+    return payload;
   });
 
   await app.register(cookie);

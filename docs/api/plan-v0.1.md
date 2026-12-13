@@ -292,6 +292,14 @@ api node dist/scripts/import-accounts.js /private/asistentes.csv /private/asiste
     `GET /leaderboard`, que faltaban. La tabla de "Límites de peticiones" queda con las llaves y
     las variables de D-13. No cambia ninguna regla.
 
+## DEF-007 (Baja, QA): `Cache-Control: private, no-store`
+
+- **Aprobado con cambios (Gerente, 2026-12-13):** en TODAS las respuestas de la API, también
+  errores y `/health` (P1 y P2 B); una ruta que necesite caché se excluye con su decisión.
+- **Hecho así:** un hook `onSend` en `app.ts`. Tests: `app.test.ts` (`/health`, 404 de Fastify,
+  500 y 503), muestra de rutas con cookie en `trading.integration.test.ts` (200, 201, 401 y el 404
+  del ranking) y el caso de QA, que pasa de `it.fails` a `it` (D-21). Los tres fallan sin el hook.
+
 ## Decisiones pendientes del Gerente
 
 - Fechas de inicio y fin de la competencia y del corte del día 2, y quién entrega la lista de
