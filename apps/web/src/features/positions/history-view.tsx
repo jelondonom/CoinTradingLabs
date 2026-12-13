@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { RetryLine } from '../../components/retry-line.js';
 import { t } from '../../i18n/index.js';
 import { errorMessage } from '../../lib/api/error-message.js';
 import { api } from '../../lib/api/index.js';
@@ -9,21 +10,6 @@ import { useSessionStore } from '../../stores/session-store.js';
 import { historyRowView, mergeOrders, type HistoryRowView } from './history.js';
 
 const fetchPage: FetchOrdersPage = (cursor) => api.listOrders({ cursor });
-
-function RetryLine({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <p role="status" className="flex items-center gap-3 px-3 py-2 text-sm text-down">
-      <span>{message}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="min-h-11 rounded-md border border-line px-3 font-semibold text-text lg:min-h-8"
-      >
-        {t('ticket.retry')}
-      </button>
-    </p>
-  );
-}
 
 function rowAttributes(id: string, view: HistoryRowView) {
   return {
