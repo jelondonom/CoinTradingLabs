@@ -1,8 +1,8 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-12 (`main` en `c266dd6`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
+Actualizado: 2026-12-12 (`main` en `4890796`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
 ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
-órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04, 2026-12-05, 2026-12-10 y 2026-12-11. Si este plan choca con
+órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11 y 2026-12-12. Si este plan choca con
 `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 Se pone al día en el PR de cada tarea que lo cambie.
 
@@ -166,7 +166,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - WS de 60 s: 31/31 símbolos con ticks y máximo 4/s desde el segundo 1, en las dos corridas.
     Obsoletos al final: ninguno en la segunda; MSFT en la primera (madrugada del domingo UTC).
     Este paso no toca el camino de los ticks ni el umbral de obsoleto; que Binance no mandara
-    precios de MSFT ese minuto queda [SIN VERIFICAR].
+    precios de MSFT ese minuto queda [SIN VERIFICAR]. La grabación del paso 5 (sábado
+    2026-12-12) es consistente con eso: el `bookTicker` de MSFT pasa hasta 53 s sin mensajes.
 - **La caída que cruza un período se prueba con corte real de red en el paso 6.**
 
 ## Paso 4 — Guardar en `candles` y leer `tradable` (M3)
@@ -226,23 +227,37 @@ después 4b (velas en Postgres). G4: el Arquitecto agrega `DATABASE_URL` a marke
     en curso con el mismo open que Binance en las nueve series. `/health` con `database: up` y
     0 errores en el log.
 
-## Paso 5 — Feed de repetición
+## Paso 5 — Feed de repetición — HECHO en `feat/market-data-replay`
 
-- **Objetivo:** reproducir mensajes grabados de Binance: QA prueba sin red y sirve de
-  contingencia si Binance cae.
-- **Archivos:** `apps/market-data/src/adapters/replay.ts` (implementa `FeedAdapter`),
-  `create-feed.ts`, `env.ts` (`FEED=replay`, `REPLAY_FILE`), una grabación nueva en
-  `apps/market-data/recordings/` y un script para grabar.
-- **Comportamiento:** cada línea de la grabación lleva el mensaje crudo y su desfase en ms; el
-  feed pasa los mensajes por el mismo normalizador que `binance.ts` y respeta los tiempos. `ts`
-  es la hora de reproducción (lección 5). Igual que el mock, bloqueado en producción salvo orden
-  del Gerente.
-- **Depende de:** nada. Los 12 mensajes de `binance.fixtures.ts` no alcanzan: grabar al menos
-  10 minutos de los 31 símbolos.
-- **Tests:** orden y ritmo con `vi.useFakeTimers()`, mensaje inválido descartado, fin de archivo
-  (repetir o parar, decidir en el plan del paso).
-- **Cómo se verifica:** `FEED=replay` y el cliente de 60 s: 31 símbolos con ticks.
-- **Estimado:** 0,5–1 sesión.
+Plan aprobado el 2026-12-12. P1: al terminar la grabación vuelve a empezar y registra cada
+vuelta. P2: la grabación de 10 minutos, comprimida, va en el repo. P3: `FEED=replay` usa la misma
+`ALLOW_MOCK_FEED_IN_PRODUCTION`; ningún feed no real en producción sin orden del Gerente.
+
+- **Archivos:** `src/adapters/replay.ts` (`name: 'replay'`, `simulated: true`), `create-feed.ts`,
+  `env.ts` (`FEED=replay`, `REPLAY_FILE`), `.env.example`, `src/tools/record-binance.ts` (fuera
+  del build; `pnpm --filter @coin/market-data record:binance`) y
+  `recordings/binance-2026-12-12.jsonl.gz`. El script quedó en `src/tools/` y no en `scripts/`
+  para que `tsc` lo revise.
+- **Comportamiento:** una línea por mensaje, `{"t": desfase en ms, "m": "spot" | "futures",
+"d": mensaje crudo}`. Pasa por el mismo `normalizeBookTicker` que el feed real, con `ts` = hora
+  de reproducción (lección 5), y respeta los tiempos grabados. Líneas o mensajes inválidos se
+  cuentan y se registran sin detener el feed. Al terminar vuelve a empezar tras una pausa de al menos 1 s: entre el final y
+  el inicio hay un salto de precio. No abre conexiones de red. Con un feed que no es `live`
+  (simulado o repetición) las velas quedan en memoria y nunca van a la tabla `candles`: sus
+  precios no corresponden a su hora (hallazgo del `/code-review`).
+- **Grabación:** 2026-12-12, de 13:46 a 13:56 (Colombia), sábado. 18 694 mensajes de los 31
+  símbolos, como mucho 4 por segundo y símbolo, 0 rechazados, 438 KB. Con la bolsa cerrada, seis
+  contratos pasan más de 30 s sin cambios en su libro (MSFT 53 s, AMZN 38 s, ORCL 49 s, NFLX
+  65 s, LLY 169 s y XPTUSD 76 s; LLY no manda nada en los primeros 2 minutos): en la repetición
+  se marcan obsoletos por momentos, igual que pasó en vivo.
+- **Evidencia (2026-12-12):** 190 tests de market-data en verde (orden y ritmo con timers
+  falsos, `ts` de reproducción, vuelta registrada, líneas y mensajes inválidos, `stop` a mitad,
+  `.gz`, archivo vacío y la grabación incluida: 10 minutos, 31 símbolos y todos sus mensajes
+  pasan el normalizador); `pnpm lint` y `pnpm build` en verde. En vivo con `FEED=replay` y las URL
+  de Binance apuntando a un puerto cerrado: cliente de 60 s con 30/31 símbolos con ticks; en una
+  vuelta completa (610 s), 31/31, máximo 4 por segundo y símbolo, una vuelta registrada y
+  0 errores. `pnpm --filter @coin/market-data deploy --prod` copia `recordings/`: la grabación
+  llega a la imagen sin tocar `files`.
 
 ## Paso 6 — Prueba de reconexión cortando la red
 

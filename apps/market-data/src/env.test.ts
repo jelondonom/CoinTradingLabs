@@ -14,6 +14,24 @@ describe('loadEnv', () => {
     expect(loadEnv({ MOCK_FEED_SEED: '42' }).mockFeedSeed).toBe(42);
   });
 
+  it('lee FEED=replay y REPLAY_FILE (paso 5)', () => {
+    const env = loadEnv({ FEED: 'replay', REPLAY_FILE: 'grabacion.jsonl.gz' });
+    expect(env.feed).toBe('replay');
+    expect(env.replayFile).toBe('grabacion.jsonl.gz');
+    expect(loadEnv({ FEED: 'replay' }).replayFile).toBeUndefined();
+  });
+
+  it('FEED=replay no arranca en producción sin la orden del Gerente (P3)', () => {
+    const prod = {
+      NODE_ENV: 'production',
+      FEED: 'replay',
+      REDIS_URL: 'redis://redis:6379',
+      DATABASE_URL: 'postgresql://coin:clave@postgres:5432/coin',
+    };
+    expect(() => loadEnv(prod)).toThrow('FEED=replay no se permite en producción');
+    expect(loadEnv({ ...prod, ALLOW_MOCK_FEED_IN_PRODUCTION: 'true' }).feed).toBe('replay');
+  });
+
   it('rechaza un FEED desconocido', () => {
     expect(() => loadEnv({ FEED: 'yahoo' })).toThrow('Variables de entorno inválidas');
   });
