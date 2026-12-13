@@ -5,8 +5,8 @@
 #
 # 1. Toma el respaldo más reciente de $COIN_ROOT/backups (`coin-*.dump`, ya completo) y lo comprueba
 #    con `pg_restore --list`.
-# 2. Lo cifra con la llave PÚBLICA gpg del Gerente, en un llavero temporal. Nunca usa una llave
-#    privada: si el archivo de la llave trae una, se niega. Sin la llave privada del Gerente y su
+# 2. Lo cifra con la llave PÚBLICA gpg del Gerente, directo desde su archivo (`--recipient-file`).
+#    Nunca usa una llave privada: si el archivo de la llave trae una, se niega. Sin la llave privada del Gerente y su
 #    frase, la copia no se puede abrir.
 # 3. Lo sube con un PUT a la URL pre-autenticada de solo escritura del Object Storage, como
 #    <respaldo>.gpg. La URL no aparece en `ps` ni en el log.
@@ -77,40 +77,45 @@ docker exec -i "$pg" pg_restore --list <"$source_file" >/dev/null ||
 umask 077
 work="$(mktemp -d "$COIN_ROOT/.offsite.XXXXXX")"
 at_exit "rm -rf $(printf '%q' "$work")"
-mkdir -m 700 "$work/gnupg"
-gpg_tmp() { gpg --batch --quiet --no-tty --homedir "$work/gnupg" "$@"; }
+mkdir "$work/gnupg"
+# --no-autostart: cifrar con la llave pública no necesita el agente de gpg, y así no queda ningún
+# proceso suelto.
+gpg_tmp() { gpg --batch --quiet --no-tty --no-autostart --homedir "$work/gnupg" "$@"; }
 
+private_key_refused="$key trae una llave PRIVADA: en el servidor solo va la pública. Bórrala y avisa al Gerente"
+if grep -q 'PRIVATE KEY BLOCK' "$key"; then die "$private_key_refused"; fi
 key_info="$(gpg_tmp --with-colons --show-keys "$key" 2>/dev/null)" ||
   die "gpg no pudo leer la llave $key"
-if grep -qE '^(sec|ssb):' <<<"$key_info"; then
-  die "$key trae una llave PRIVADA: en el servidor solo va la pública. Bórrala y avisa al Gerente"
-fi
+if grep -qE '^(sec|ssb):' <<<"$key_info"; then die "$private_key_refused"; fi
 [ "$(grep -c '^pub:' <<<"$key_info")" = 1 ] || die "$key debe traer exactamente una llave pública"
 fingerprint="$(awk -F: '$1 == "fpr" { print $10; exit }' <<<"$key_info")"
-gpg_tmp --import "$key" 2>/dev/null || die "gpg no pudo importar la llave $key"
 
 encrypted="$work/$name"
-# `pg_dump -Fc` ya viene comprimido. `--trust-model always`: el llavero temporal solo tiene esta llave.
-gpg_tmp --trust-model always --compress-algo none --recipient "$fingerprint" \
-  --output "$encrypted" --encrypt "$source_file" ||
+# `pg_dump -Fc` ya viene comprimido. `--recipient-file`: cifra con el archivo de la llave, sin
+# importarla en ningún llavero.
+gpg_tmp --compress-algo none --recipient-file "$key" --output "$encrypted" --encrypt "$source_file" ||
   die "gpg no pudo cifrar (¿la llave venció o no sirve para cifrar?)"
 # Comprueba que quedó cifrado para esa llave: sin la privada, gpg solo puede leer los destinatarios.
 recipients="$(gpg_tmp --list-packets "$encrypted" 2>&1 || true)"
 encryption_keys="$(awk -F: '$1 == "sub" || $1 == "pub" { print $5 }' <<<"$key_info")"
-grep -oE 'keyid [0-9A-F]{16}' <<<"$recipients" | awk '{ print $2 }' | grep -qxF "$encryption_keys" ||
+recipient_keys="$(grep -oE 'keyid [0-9A-F]{16}' <<<"$recipients" | awk '{ print $2 }' || true)"
+grep -qxF "$encryption_keys" <<<"$recipient_keys" ||
   die "gpg: la copia cifrada no es para la llave $fingerprint"
 
 size="$(wc -c <"$encrypted" | tr -d ' ')"
 if [ "$size" -gt $((max_mb * 1024 * 1024)) ]; then
-  die "la copia cifrada pesa $((size / 1024 / 1024)) MB, más que COIN_OFFSITE_MAX_MB ($max_mb): no la subo"
+  die "la copia cifrada pesa $size bytes, más que COIN_OFFSITE_MAX_MB ($max_mb MB): no la subo"
 fi
 
 # --- Subida ---
+upload_file="$encrypted"
+# Solo en la prueba local: el curl de Git Bash es de Windows y no entiende rutas /c/….
+if is_git_bash; then upload_file="$(cygpath -m "$encrypted")"; fi
 # La URL va por la entrada (-K -), no por argumentos: no aparece en `ps`. curl no la escribe en sus
 # errores.
 if ! printf 'url = "%s%s"\n' "$url" "$name" |
   curl -fsS --max-time 1800 --retry 3 -K - -X PUT -H 'Content-Type: application/octet-stream' \
-    --upload-file "$encrypted" -o /dev/null; then
+    --upload-file "$upload_file" -o /dev/null; then
   die "la subida de $name falló"
 fi
 printf '%s\n' "$name" >"$STATE_DIR/offsite-last"
