@@ -3,7 +3,13 @@
  * de vista con `nav-*` y `tab-*` antes de cada paso; en escritorio todo está a la vista.
  */
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { accountResponseSchema, type AccountResponse } from '@coin/shared';
+import {
+  accountResponseSchema,
+  leaderboardResponseSchema,
+  type AccountResponse,
+  type LeaderboardCutoff,
+  type LeaderboardResponse,
+} from '@coin/shared';
 import { accountKey, codeFor, type AccountCase, type ProjectName } from './e2e-env.js';
 
 export const SYMBOL = 'BTCUSD';
@@ -76,4 +82,19 @@ export async function getAccount(page: Page): Promise<AccountResponse> {
   const response = await page.request.get('/api/account');
   expect(response.status()).toBe(200);
   return accountResponseSchema.parse(await response.json());
+}
+
+/** Paso 7: abre el ranking (`nav-ranking` en celular, `tab-ranking` en escritorio, D-29). */
+export async function showRanking(page: Page, testInfo: TestInfo): Promise<void> {
+  await page.getByTestId(isMobile(testInfo) ? 'nav-ranking' : 'tab-ranking').click();
+}
+
+/** `GET /api/leaderboard` con la misma cookie de la página. */
+export async function getLeaderboard(
+  page: Page,
+  cutoff: LeaderboardCutoff = 'live',
+): Promise<LeaderboardResponse> {
+  const response = await page.request.get(`/api/leaderboard?cutoff=${cutoff}`);
+  expect(response.status()).toBe(200);
+  return leaderboardResponseSchema.parse(await response.json());
 }

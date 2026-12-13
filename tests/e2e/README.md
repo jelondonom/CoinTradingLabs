@@ -14,7 +14,7 @@ con los nombres de `docs/qa/data-testid.md`.
 |                  | Venta parcial: la posición queda abierta y más pequeña                                                                    |
 |                  | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                |
 
-El paso 7 (ranking) entra con la tarea 9 del Backend. La caída del feed (Q10) queda para después.
+La caída del feed (Q10) queda para después.
 
 - **Cómo encuentran las pruebas cada elemento:** con los `data-testid` de
   [`docs/qa/data-testid.md`](../../docs/qa/data-testid.md): reglas, nombres por pantalla y el flujo
@@ -39,10 +39,12 @@ pnpm --filter @coin/qa e2e
 El `globalSetup` arma un entorno propio y lo borra al terminar, aunque una prueba falle:
 
 1. `prepare-e2e.ts`: base `coin_qa_e2e`, una cuenta sintética por proyecto y por caso
-   ("QA E2E mobile-flow", sin datos personales), 2 horas de velas de BTCUSD y Redis `/8` vacío.
+   ("QA E2E mobile-flow", sin datos personales) y Redis `/8` vacío.
    Los códigos van a `coin-qa-e2e.codes.csv`, ignorado por git (G6).
 2. La API en el puerto 3100, market-data en el 3101 con `FEED=mock` y semilla fija, y la web con
-   Vite en el 5273. No choca con `pnpm dev` (3000, 3001 y 5173).
+   Vite en el 5273. No choca con `pnpm dev` (3000, 3001 y 5173). Con el feed simulado no hay
+   historial de velas (PR #91): el arranque espera hasta tener 2 velas de 1 minuto, hasta un
+   minuto y algo.
 3. `cleanup-e2e.ts`: borra la base, vacía Redis `/8` y borra los códigos.
 
 Si una corrida se corta a la fuerza, limpia a mano:
@@ -51,10 +53,10 @@ Si una corrida se corta a la fuerza, limpia a mano:
 pnpm --filter @coin/api exec tsx ../../tests/e2e/cleanup-e2e.ts
 ```
 
-**Requisito:** el proxy de Vite (`apps/web/vite.config.ts`) lee los puertos de `API_PORT` y
-`MARKET_DATA_PORT` (P1 del Gerente, 2026-12-12; lo cambia el Frontend). Sin ese cambio, la web
-hablaría con la API y market-data de `pnpm dev` (3000 y 3001), así que el `globalSetup` se
-detiene antes de arrancar nada.
+**Guarda:** el proxy de Vite (`apps/web/dev-proxy.ts`) lee los puertos de `API_PORT` y
+`MARKET_DATA_PORT` (P1, PR del Frontend). Antes de correr las pruebas, el `globalSetup` pide
+`/api/health` y `/market/health` a través de la web y comprueba que responden los servidores del
+E2E y no los de `pnpm dev`; si no, se detiene.
 
 Las trazas y capturas de una prueba que falla quedan en la carpeta temporal del sistema
 (`coin-qa-e2e-results`), fuera del repo.
