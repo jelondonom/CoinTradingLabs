@@ -412,7 +412,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - Gerente: la fecha de D-06.
 - **Entregable:** `docs/qa/k6-staging.md`, con las cifras del JSON de k6 (`--summary-export`).
 
-### Paso 6 — E2E con Playwright (pasos 1 a 6 hechos; falta el ranking)
+### Paso 6 — E2E con Playwright (hecho)
 
 - **Objetivo:** la casilla "E2E con Playwright del flujo completo, en móvil y escritorio".
 - **Archivos:** `tests/e2e/`, siguiendo la guía de `docs/qa/data-testid.md`: los 7 pasos y el caso
@@ -434,7 +434,19 @@ checklist se marca solo con su evidencia, en el mismo PR.
     - `history-row` sin `data-error-code`: rojo en el caso del mínimo.
   - Depende de que el proxy de Vite lea los puertos de variables de entorno (P1: lo hace el
     Frontend). Se probó con ese mismo cambio, hecho en local.
-  - Falta el paso 7 (ranking, tarea 9 del Backend) y la caída del feed (Q10).
+  - Falta la caída del feed (Q10).
+- **Paso 7 del flujo (2026-12-13, P8 del Frontend en `main`, PR #100):** ranking en vivo (la fila con
+  `data-me`, "Tu puesto" y `me` de `GET /leaderboard` coinciden) y los cortes `two_day` y
+  `thirty_day` sin foto (404, `ranking-empty` con `not-taken` y sin `ranking-me`, B1).
+  - 10 de 10 en verde en tres corridas seguidas sobre `main` en `046c24e`, ya sin cambios locales:
+    el proxy lee los puertos (P1, `apps/web/dev-proxy.ts`).
+  - Prueba de romper: sin `data-me` en las filas, rojo en el paso 7; `empty` en vez de `not-taken`,
+    rojo en el 7b; "Tu puesto" con el puesto + 1, rojo en el paso 7; la web apuntando a la API del puerto 3000, el `globalSetup` se detiene.
+  - La guarda del proxy ahora compara `/health` a través de la web con el del E2E, en vez de leer el
+    archivo de Vite.
+  - Desde el PR #91, con `FEED=mock` market-data no lee velas de Postgres: el `globalSetup` espera 2
+    velas de 1 minuto del feed simulado y el cambio a 5m se prueba con la temporalidad elegida. Entre
+    el PR #91 y este PR, el E2E de `main` fallaba en el paso 2.
 
 ### Paso 7 — Simulacro y Go/No-Go (al final; 1 sesión)
 

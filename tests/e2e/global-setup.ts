@@ -2,7 +2,7 @@
  * Levanta el entorno propio del E2E y lo borra al terminar (Gerente, 2026-12-12: base y Redis
  * propios, sin aviso):
  *
- * 1. `prepare-e2e.ts`: base `coin_qa_e2e`, cuentas sintéticas, velas y Redis `/8` vacío.
+ * 1. `prepare-e2e.ts`: base `coin_qa_e2e`, cuentas sintéticas y Redis `/8` vacío.
  * 2. La API (3100), market-data con `FEED=mock` y semilla fija (3101) y la web con Vite (5273).
  *    El proxy de Vite lee los puertos de `API_PORT` y `MARKET_DATA_PORT` (P1 del Gerente).
  * 3. Al terminar, aunque una prueba falle: para los tres procesos y corre `cleanup-e2e.ts`.
@@ -11,7 +11,6 @@
  * tenga que cargar Prisma.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import {
@@ -103,20 +102,67 @@ function stop(child: ChildProcess): void {
 }
 
 /**
- * Sin el cambio de P1 en `apps/web/vite.config.ts`, la web del E2E hablaría con la API y market-data
- * de `pnpm dev` (3000 y 3001), es decir, con la base y el Redis del Backend. Se detiene antes.
+ * La web del E2E tiene que hablar con la API y market-data del E2E, no con las de `pnpm dev` (3000
+ * y 3001, la base y el Redis del Backend). Se comprueba de verdad: `/health` pedido a través de la
+ * web tiene el mismo servicio y casi la misma antigüedad que el del puerto del E2E, que acaba de
+ * arrancar. Si no, se para antes de que corra ninguna prueba.
  */
-function assertProxyReadsPorts(): void {
-  const config = readFileSync(`${ROOT}apps/web/vite.config.ts`, 'utf8');
-  if (!config.includes('API_PORT') || !config.includes('MARKET_DATA_PORT')) {
-    throw new Error(
-      'El proxy de Vite no lee API_PORT ni MARKET_DATA_PORT (P1): el E2E hablaría con pnpm dev.',
-    );
+async function assertProxyReachesE2E(): Promise<void> {
+  const pairs = [
+    { via: `${WEB_URL}/api/health`, direct: `http://localhost:${API_PORT}/health` },
+    { via: `${WEB_URL}/market/health`, direct: `http://localhost:${MARKET_DATA_PORT}/health` },
+  ];
+  for (const { via, direct } of pairs) {
+    const [proxied, own] = await Promise.all([health(via), health(direct)]);
+    if (
+      proxied === null ||
+      own === null ||
+      proxied.service !== own.service ||
+      Math.abs(proxied.uptimeSeconds - own.uptimeSeconds) > 2
+    ) {
+      throw new Error(
+        `${via} no llega al servidor del E2E (${direct}): ¿el proxy de Vite lee API_PORT y MARKET_DATA_PORT?`,
+      );
+    }
+  }
+}
+
+/**
+ * Desde el PR #91, con `FEED=mock` market-data guarda las velas en memoria y no lee las de
+ * Postgres: no hay historial al arrancar. La gráfica queda `ready` con 2 velas (Q6), así que se
+ * espera la segunda vela de 1 minuto del feed simulado (hasta un minuto y algo) antes de las pruebas.
+ */
+async function waitForTwoCandles(timeoutMs = 150_000): Promise<void> {
+  const url = `http://localhost:${MARKET_DATA_PORT}/candles?symbol=BTCUSD&interval=1m`;
+  const started = Date.now();
+  for (;;) {
+    try {
+      const body = (await (await fetch(url)).json()) as { candles?: unknown[] };
+      if ((body.candles?.length ?? 0) >= 2) return;
+    } catch {
+      // Todavía no responde.
+    }
+    if (Date.now() - started > timeoutMs)
+      throw new Error(`market-data no juntó 2 velas en ${url}.`);
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+}
+
+async function health(url: string): Promise<{ service: string; uptimeSeconds: number } | null> {
+  try {
+    const body = (await (await fetch(url)).json()) as {
+      service?: unknown;
+      uptimeSeconds?: unknown;
+    };
+    return typeof body.service === 'string' && typeof body.uptimeSeconds === 'number'
+      ? { service: body.service, uptimeSeconds: body.uptimeSeconds }
+      : null;
+  } catch {
+    return null;
   }
 }
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
-  assertProxyReadsPorts();
   for (const port of [API_PORT, MARKET_DATA_PORT, WEB_PORT]) {
     if (await portInUse(port))
       throw new Error(`El puerto ${port} está ocupado: el E2E lo necesita.`);
@@ -152,6 +198,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     await waitFor(`http://localhost:${API_PORT}/health`, 'La API', api);
     await waitFor(`http://localhost:${MARKET_DATA_PORT}/health`, 'market-data', marketData);
     await waitFor(WEB_URL, 'La web', web);
+    await assertProxyReachesE2E();
+    await waitForTwoCandles();
   } catch (error) {
     await teardown();
     throw error;

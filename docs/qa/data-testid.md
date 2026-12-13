@@ -10,7 +10,8 @@
   `tab-ranking`, propuesto por QA hasta que el Frontend lo aplique. El 2026-12-11, con la tarea F6
   del Frontend (aviso del Gerente del 2026-12-10), `ticket-status` sumó `unavailable` y quitó
   `engine-off`, y se sumaron `position-confirm` y `position-cancel`. El 2026-12-12, con la tarea F7
-  del Frontend (aviso del Gerente), se sumó `position-result`, y F7 aplica `history-row`. Es la lista que aplica
+  del Frontend (aviso del Gerente), se sumó `position-result`, y F7 aplica `history-row`. El 2026-12-13, con la P8 del Frontend (PR #100), se
+  sumaron `ranking-cutoff-<corte>` y `ranking-empty`, y `tab-ranking` quedó aplicado. Es la lista que aplica
   `apps/web` y la que usan las pruebas de `tests/e2e/`.
 - QA mantiene esta lista; el Frontend la aplica. Un nombre, un atributo o un valor de `data-state` no
   se cambia ni se borra sin avisar a QA en el PR, para que QA actualice este archivo.
@@ -79,11 +80,11 @@ propuestas de seguimiento del Frontend (Q6, Q7).
 `tab-history`, bajo la gráfica; en escritorio, `tab-positions`, `tab-history` y `tab-ranking`, arriba
 del panel inferior. El ranking de escritorio va en esa pestaña (D-29).
 
-| `data-testid`                                               | Qué es                                       | Atributos                          | Propuso                                                              |
-| ----------------------------------------------------------- | -------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| `nav-terminal`, `nav-markets`, `nav-ranking`, `nav-account` | Botones de la barra inferior                 | `aria-current="page"` en el activo | QA                                                                   |
-| `tab-trade`, `tab-positions`, `tab-history`                 | Pestañas del panel                           | `aria-pressed`                     | QA                                                                   |
-| `tab-ranking`                                               | Pestaña "Ranking", solo en escritorio (D-29) | `aria-pressed`                     | QA: propuesta hasta que el Frontend la aplique (Gerente, 2026-12-03) |
+| `data-testid`                                               | Qué es                                       | Atributos                          | Propuso                         |
+| ----------------------------------------------------------- | -------------------------------------------- | ---------------------------------- | ------------------------------- |
+| `nav-terminal`, `nav-markets`, `nav-ranking`, `nav-account` | Botones de la barra inferior                 | `aria-current="page"` en el activo | QA                              |
+| `tab-trade`, `tab-positions`, `tab-history`                 | Pestañas del panel                           | `aria-pressed`                     | QA                              |
+| `tab-ranking`                                               | Pestaña "Ranking", solo en escritorio (D-29) | `aria-pressed`                     | QA (aplicada en la P8, PR #100) |
 
 ### Símbolos
 
@@ -172,10 +173,12 @@ base) no aparece en el historial: se ve en `ticket-result`.
 
 ### Ranking
 
-| `data-testid`          | Qué es                                                     | Atributos                                | Propuso                                             |
-| ---------------------- | ---------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------- |
-| `ranking-row-<puesto>` | Fila del ranking (`ranking-row-1`)                         | `data-me="true"` si la fila trae `isMe`  | QA (atributo: Frontend, Q7)                         |
-| `ranking-me`           | Fila aparte, fija, con el puesto del usuario ("Tu puesto") | `data-state="no-rank"` si `me` es `null` | QA (forma: Frontend, Q7; `no-rank`: G1 del Gerente) |
+| `data-testid`            | Qué es                                                                      | Atributos                                                                           | Propuso                                             |
+| ------------------------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `ranking-row-<puesto>`   | Fila del ranking (`ranking-row-1`)                                          | `data-me="true"` si la fila trae `isMe`                                             | QA (atributo: Frontend, Q7)                         |
+| `ranking-me`             | Fila aparte, fija, con el puesto del usuario ("Tu puesto")                  | `data-state="no-rank"` si `me` es `null`                                            | QA (forma: Frontend, Q7; `no-rank`: G1 del Gerente) |
+| `ranking-cutoff-<corte>` | Botón del corte: `live`, `two_day`, `thirty_day` (los nombres del contrato) | `aria-pressed`                                                                      | Frontend (P8)                                       |
+| `ranking-empty`          | Caja sin lista                                                              | `data-state`: `not-taken` (404, foto aún no tomada), `empty` (lista vacía), `error` | Frontend (P8)                                       |
 
 Una fila no puede tener dos `data-testid`: por eso la del usuario dentro de la tabla se marca con
 `data-me="true"` y `ranking-me` es una fila aparte.
@@ -189,6 +192,10 @@ Los datos salen de `GET /leaderboard` (contrato 2.1, `leaderboardResponseSchema`
 - Con `me = null` (la cuenta no tiene puesto en ese corte), `ranking-me` sigue en el DOM con
   `data-state="no-rank"` y el texto "Aún no tienes puesto" (G1 del Gerente, 2026-12-03). Con puesto,
   no lleva `data-state`.
+- Sin foto del corte (404), no hay lista ni `ranking-me`: sale `ranking-empty` con
+  `data-state="not-taken"` (B1 del Gerente, 2026-12-13). No choca con Q7: `no-rank` es para una lista
+  que existe y no trae a la cuenta (`me = null`); B1 es para cuando no hay lista. Revisado contra
+  `main` el 2026-12-13 (PR #100) y probado en el paso 7 del E2E.
 
 ### Conexión y sesión
 
