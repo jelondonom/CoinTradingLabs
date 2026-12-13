@@ -224,7 +224,8 @@ pasar a otra máquina.
    2. Otra vez **⋮ (Actions)** → **Edit** → **Public IP type**: **Reserved public IP** → **Create
       new Reserved IP Address**. **Public IP Name:** `coin-staging-ip`. **Create in
       Compartment:** el de la máquina. Pulsa **Update**.
-   3. Copia la IP nueva. Con ella entras por SSH desde ahora.
+   3. Copia la IP nueva. Con ella entras por SSH desde ahora; una sesión SSH abierta con la IP
+      vieja se corta. La primera vez, SSH vuelve a preguntar si confías: escribe `yes`.
 4. **Si la consola marca un costo, pide salir del Free Tier o da error, detente:** deja la IP
    efímera y anótalo. La documentación del Free Tier no dice si incluye la IP reservada. Con la
    IP efímera sirve igual; el runbook dirá cómo cambiar DuckDNS si algún día cambia.
