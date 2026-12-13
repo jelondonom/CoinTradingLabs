@@ -6,7 +6,8 @@
 # 1. Revisa el archivo de secretos (permisos 600, POSTGRES_PASSWORD, AUTH_TOKEN_SECRET…).
 # 2. Copia el código del commit a $COIN_ROOT/releases/<commit> y construye sus imágenes.
 # 3. Respaldo previo (motivo pre-deploy-<commit>), si ya hay base, justo antes de migrar.
-# 4. Migra (`run --rm migrate`) y levanta todo (`up -d --wait`).
+# 4. Migra (`run --rm migrate`), carga la semilla de producción (los instrumentos del contrato; se
+#    puede repetir y no crea cuentas) y levanta todo (`up -d --wait`).
 # 5. Revisa la salud por Caddy y guarda el commit actual y el anterior.
 #
 # Si la salud falla, vuelve solo a las imágenes del commit anterior. Las migraciones deben ser
@@ -100,6 +101,11 @@ if ! compose_in "$release" --profile migrate run --rm -e PRISMA_HIDE_UPDATE_MESS
   log "ERROR: las migraciones de $tag fallaron; los contenedores siguen en ${previous:-ninguno}"
   restore_hint
   exit 1
+fi
+# Con la imagen nueva de la API, antes de que market-data lea los instrumentos. En producción no
+# crea la competencia ni las cuentas de prueba (apps/api/src/db/seed.ts).
+if ! compose_in "$release" run --rm --no-deps api node dist/db/seed.js; then
+  die "la semilla de $tag falló; los contenedores siguen en ${previous:-ninguno}"
 fi
 compose_in "$release" up -d --wait --remove-orphans || fail "los contenedores de $tag no quedaron sanos"
 
