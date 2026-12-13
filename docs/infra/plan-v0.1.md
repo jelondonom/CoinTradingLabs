@@ -287,6 +287,17 @@ validate`.
   fotos en una vuelta van en un solo aviso. shellcheck limpio.
 - **Estado:** en PR (`feat/infra-alerta-ranking`).
 
+## P9.0 — Semilla de producción en `deploy.sh` (S3 del Gerente, 2026-12-12)
+
+- **Por qué:** `deploy.sh` migraba pero no cargaba los 31 instrumentos; en un servidor nuevo no se
+  podía operar.
+- **Cambio:** después de migrar y antes de levantar los servicios, `run --rm --no-deps api node
+dist/db/seed.js` con la imagen nueva. Se puede repetir y en producción no crea cuentas.
+- **Verificación:** 2026-12-12, primer deploy local con la compose de producción en base vacía:
+  31 instrumentos, 0 usuarios, 0 competencias y market-data sano; la semilla otra vez, los mismos
+  conteos. shellcheck limpio.
+- **Estado:** en PR (`fix/deploy-semilla`).
+
 ## P8 — Ruleset de `main`
 
 - **Objetivo:** que un PR en rojo no se pueda fusionar.

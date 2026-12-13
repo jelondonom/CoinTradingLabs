@@ -88,7 +88,8 @@ Una sola vez por servidor (staging y producción, un subdominio cada uno, D-32).
 ```
 
 Hace, en orden: revisa `coin.env` → build de las imágenes del commit → respaldo `pre-deploy` →
-migraciones → arranque → salud por Caddy. Al final escribe `desplegado <commit> en N s`.
+migraciones → semilla de producción (los 31 instrumentos; no crea cuentas) → arranque → salud por
+Caddy. Al final escribe `desplegado <commit> en N s`.
 
 - **Si la salud falla**, vuelve solo al commit anterior y termina con
   `el despliegue de X falló; sigue Y`. La plataforma sigue arriba con la versión anterior: revisar
@@ -107,6 +108,9 @@ migraciones → arranque → salud por Caddy. Al final escribe `desplegado <comm
   avisar al Backend por el Gerente. **Siempre** restaurar después el `pre-deploy` con
   `db-restore.sh`, aunque la base parezca bien: Prisma deja la migración marcada como fallida y
   todo deploy siguiente se detiene (error P3009) hasta que se restaura o el Backend la resuelve.
+- **Si la semilla falla** (`la semilla de X falló`), los contenedores siguen en la versión anterior
+  y las migraciones ya quedaron: el código anterior funciona sobre la base migrada (ADR-0006).
+  Revisar el error y avisar al Backend por el Gerente.
 - `otro script de operación está corriendo`: hay un deploy, un rollback o una restauración en
   curso. Esperar a que termine.
 
