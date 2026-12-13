@@ -199,8 +199,8 @@ validate`.
 
 - **Pedido y respuestas del Gerente (2026-12-13):** Oracle Object Storage dentro del Always Free
   (D-36), sin costo. S3: solo producción; staging lo prueba una vez con un ciclo de vida de 1 día.
-  S4: regla de retención de 35 días, nunca bloqueada. S5: cifrada con gpg; la frase solo en el
-  gestor de contraseñas del Gerente. Las credenciales nunca van al repo.
+  S4: regla de retención de 35 días, nunca bloqueada. S5: cifrada con gpg; corregida el mismo día a un
+  par de llaves (C1 a C3, abajo). Las credenciales nunca van al repo.
 - **Límites del Always Free** (documentación de Oracle, 2026-12-13): 20 GB en total sumando
   Standard, Infrequent Access y Archive; 50.000 llamadas a la API al mes; en la región de origen.
   Qué pasa si una cuenta Free Tier pasa el límite: no lo dice [SIN VERIFICAR].
@@ -211,11 +211,16 @@ validate`.
   solo en `/srv/coin/env/offsite.env` (600) y en el gestor del Gerente. Sin CLI de Oracle ni
   llaves de API: se sube con `curl -X PUT`. Si el usuario que la creó pierde permisos, deja de
   servir.
-- **Cifrado (S5):** el cron cifra cada noche sin nadie presente, así que el servidor no puede tener
-  la frase. Por eso se cifra con una **llave pública gpg**: en el servidor solo está la pública,
-  que cifra pero no descifra; la privada y su frase quedan solo con el Gerente. Sin ellas la copia
-  no se puede restaurar (lo dice el runbook §4). El Gerente confirma este cambio frente a "una
-  frase" antes del script.
+- **Cifrado (S5, corregida por el Gerente el 2026-12-13, C1 a C3):** el cron cifra cada noche sin
+  nadie presente; con una frase, esa frase tendría que vivir en el servidor. Por eso se cifra con un
+  **par de llaves gpg**:
+  - **C1:** solo la **llave pública** entra al servidor; cifra, pero no abre las copias.
+  - **C2:** el Gerente crea el par en su PC con Gpg4win. El Arquitecto le da los pasos exactos
+    con el PR de `db-offsite.sh`.
+  - **C3:** la llave privada exportada y su frase, en el gestor de contraseñas del Gerente, y una
+    segunda copia de la llave fuera de línea, en una USB.
+  - La llave privada y su frase nunca van al chat, al repo ni al servidor. Sin ellas, ninguna copia
+    se puede restaurar (runbook §4).
 - **Script `db-offsite.sh`** (PR aparte): una vez al día, por cron, toma el respaldo horario más
   reciente, lo comprueba con `pg_restore --list`, lo cifra y lo sube como
   `coin-<fecha>-daily.dump.gpg`. Si pesa más de 450 MB no lo sube y escribe `ERROR` (35 × 450 MB ≈
@@ -225,11 +230,12 @@ validate`.
   necesita la política de IAM `Allow service objectstorage-<región> to manage object-family in
 compartment <compartimento>`.
 - **Lo que hace el Gerente en la consola** (va a la guía cuando llegue la hora): crear el bucket,
-  la política de IAM, la retención, el ciclo de vida y la URL; generar en su PC el par de llaves
-  gpg y pasar solo la pública.
+  la política de IAM, la retención, el ciclo de vida y la URL; crear en su PC el par de llaves gpg
+  y pasar solo la pública.
 - **Verificación (en staging, una vez):** subir una copia; comprobar que la URL no deja listar ni
-  leer; bajarla, descifrarla con la llave del Gerente y restaurarla (plan de QA §4.6); ver que el
-  ciclo de 1 día la borra. Después se apaga en staging.
+  leer; ver que el ciclo de 1 día la borra. **La restauración la prueba el Gerente:** baja la copia
+  y la descifra en su PC con su llave privada; el `.dump` descifrado (no la llave) pasa a staging y
+  se restaura con `db-restore.sh` (plan de QA §4.6). Después se apaga en staging.
 - **Estado:** plan aprobado el 2026-12-13; el script espera a staging (P9).
 
 ## P7 — Runbook en borrador
