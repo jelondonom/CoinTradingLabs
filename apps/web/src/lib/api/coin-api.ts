@@ -1,18 +1,21 @@
 import {
   ACCOUNT_PATH,
   CANDLES_PATH,
+  LEADERBOARD_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
   ORDERS_PATH,
   accountResponseSchema,
   candlesResponseSchema,
   closePositionPath,
+  leaderboardResponseSchema,
   loginResponseSchema,
   orderSchema,
   ordersResponseSchema,
   type CandleInterval,
   type ClosePositionRequest,
   type InstrumentSymbol,
+  type LeaderboardCutoff,
   type PlaceOrderRequest,
 } from '@coin/shared';
 import type { ApiClient } from './api-client.js';
@@ -98,6 +101,20 @@ export function createCoinApi(client: ApiClient) {
         method: 'POST',
         body,
         schema: orderSchema,
+        signal,
+      });
+    },
+
+    /**
+     * `GET /api/leaderboard?cutoff=…` (D-25): el top 50 y la fila propia, en el orden del servidor.
+     * Un corte que todavía no se ha tomado responde 404 `not_found`.
+     */
+    getLeaderboard(cutoff: LeaderboardCutoff, signal?: AbortSignal) {
+      return client.request({
+        service: 'api',
+        path: LEADERBOARD_PATH,
+        query: { cutoff },
+        schema: leaderboardResponseSchema,
         signal,
       });
     },
