@@ -340,6 +340,25 @@ dist/db/seed.js` con la imagen nueva. Se puede repetir y en producción no crea 
   (D-35 a D-37): cuenta ya creada y en Free Tier, sin plan B de pago, Telegram en junio de 2027.
   Si la prueba pasa, esa máquina queda como staging (P9-1). Ojo: el Free Tier da 2 OCPU y 12 GB
   de A1 en total, así que staging usa todas las OCPU gratis.
+- **Plan del primer despliegue (aprobado por el Gerente, 2026-12-12):**
+  - **S1:** el Arquitecto corre los comandos por SSH desde el PC del Gerente, paso a paso y con
+    su OK para empezar. El Gerente carga la llave en el `ssh-agent`; la llave privada nunca se
+    copia ni se muestra.
+  - **S2:** dominio de staging `cointradinglabs-staging.duckdns.org` (DuckDNS está en la Public
+    Suffix List: el límite de Let's Encrypt no se comparte). La IP reservada se verifica en la
+    consola; si el Free Tier no la incluye, el runbook dirá cómo actualizar DuckDNS. El dominio de
+    producción se decide en 2027.
+  - **S3:** `deploy.sh` corre la semilla de producción tras migrar (P9.0, `fix/deploy-semilla`).
+  - **S4:** sin cuentas de prueba con códigos públicos: las de QA llegan con los scripts de la
+    tarea 10 del Backend.
+  - **S5:** 2 OCPU / 4 GB con swap.
+  - **Pasos del Gerente en Oracle y DuckDNS:** sección E de la guía (puertos 80/443 TCP y 443 UDP,
+    IP pública y subdominio).
+  - **Pasos del Arquitecto en el servidor:** Docker y Compose, swap de 4 GB, reloj sincronizado,
+    firewall del servidor para 80 y 443, `/srv/coin` y `coin.env` (600, secretos generados ahí,
+    `FEED=live`), `deploy.sh`, verificación (certificado, salud, ticks, IP real, rollback,
+    respaldo y restauración) y cron de respaldos y alertas.
+  - **Fuera:** copia diaria al Object Storage (plan propio) y Telegram (junio de 2027).
 
 ## Decisiones pendientes del Gerente
 

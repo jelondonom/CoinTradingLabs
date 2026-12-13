@@ -172,9 +172,88 @@ log del servidor (runbook §9). Los pasos quedan aquí para ese momento:
 7. Si el grupo cambia (por ejemplo, se vuelve supergrupo), el chat_id puede cambiar. El `--test`
    lo detecta; se repite el paso 5.
 
+## E. Red y dominio de staging (después de la prueba de Binance)
+
+Se hace en este orden: E.1, E.2 y E.3. Al terminar, me mandas lo de la última sección y yo empiezo
+el despliegue por SSH, solo con tu OK. El firewall dentro del servidor lo abro yo.
+
+Nombres tomados de la documentación oficial de Oracle, consultada el 2026-12-12:
+<https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/update-securitylist.htm> y
+<https://docs.oracle.com/en-us/iaas/Content/Network/Tasks/reserved-public-ip-assign.htm>. Los
+marcados [SIN VERIFICAR] no salen ahí con ese nombre exacto.
+
+### E.1 Abrir los puertos 80 y 443 (Security List)
+
+Son las reglas de Oracle que dejan entrar tráfico a la máquina. Hoy solo entra SSH (puerto 22).
+Caddy necesita el 80 para sacar el certificado y el 443 para la página.
+
+1. En la barra de búsqueda, escribe `Virtual cloud networks` y entra. Arriba a la izquierda, elige
+   el compartimento donde está `coin-staging`.
+2. Pulsa la red que se creó con la máquina en B.2 (es la única, si no creaste otra).
+3. Abre la pestaña **Security** y, ahí, **Security Lists** (en la consola antigua: **Resources** →
+   **Security Lists**). Pulsa **Default Security List for …**.
+4. Abre la pestaña **Security rules** y pulsa **Add Ingress Rules**.
+5. Llena la primera regla y, con **+ Another Ingress Rule**, las otras dos:
+
+   | Origen (Source CIDR) | Protocolo (IP Protocol) | Puerto de destino | Descripción  |
+   | -------------------- | ----------------------- | ----------------- | ------------ |
+   | `0.0.0.0/0`          | TCP                     | `80`              | `HTTP Caddy` |
+   | `0.0.0.0/0`          | TCP                     | `443`             | `HTTPS`      |
+   | `0.0.0.0/0`          | UDP                     | `443`             | `HTTP/3`     |
+   - Un puerto por regla: el campo no acepta `80,443`.
+   - **Stateless** sin marcar (como viene). El puerto de origen (Source Port Range), vacío.
+
+6. Pulsa **Add Ingress Rules** abajo.
+7. **No toques la regla del 22** y no abras ningún otro puerto: la base (5432), Redis (6379) y las
+   apps nunca salen a internet.
+
+**Listo:** en **Security rules** se ven las reglas del 22, 80 y 443 (TCP) y 443 (UDP).
+
+### E.2 La IP pública: ¿fija o no?
+
+Hay dos tipos. La **efímera** dura lo que dura la máquina: sigue igual si la apagas y la prendes,
+pero se pierde si la máquina se borra. La **reservada** es fija hasta que tú la borres y se puede
+pasar a otra máquina.
+
+1. En la barra de búsqueda, escribe `Instances` y pulsa `coin-staging`.
+2. Pestaña **Networking** → **Attached VNICs** → pulsa la VNIC → pestaña **IP administration**. Ahí
+   se ve la IP pública y si es efímera o reservada [SIN VERIFICAR: el nombre de la columna].
+3. Si es **efímera**, intenta volverla reservada. La IP cambia, así que hazlo antes de E.3:
+   1. En esa fila, **⋮ (Actions)** → **Edit** → **Public IP type**: **No public IP** → **Update**.
+      Oracle no deja asignar una reservada mientras haya otra IP pública en la VNIC.
+   2. Otra vez **⋮ (Actions)** → **Edit** → **Public IP type**: **Reserved public IP** → **Create
+      new Reserved IP Address**. **Public IP Name:** `coin-staging-ip`. **Create in
+      Compartment:** el de la máquina. Pulsa **Update**.
+   3. Copia la IP nueva. Con ella entras por SSH desde ahora; una sesión SSH abierta con la IP
+      vieja se corta. La primera vez, SSH vuelve a preguntar si confías: escribe `yes`.
+4. **Si la consola marca un costo, pide salir del Free Tier o da error, detente:** deja la IP
+   efímera y anótalo. La documentación del Free Tier no dice si incluye la IP reservada. Con la
+   IP efímera sirve igual; el runbook dirá cómo cambiar DuckDNS si algún día cambia.
+
+**Listo:** tienes la IP pública y sabes si es reservada o efímera.
+
+### E.3 El dominio en DuckDNS
+
+1. Entra a <https://www.duckdns.org> e inicia sesión con una de las cuentas que ofrece (Google,
+   GitHub, Twitter o reddit). Usa una cuenta tuya con verificación en dos pasos.
+2. Escribe `cointradinglabs-staging` en el campo del subdominio y pulsa **add domain**
+   [SIN VERIFICAR: el nombre del botón].
+3. En la fila de `cointradinglabs-staging`, pon la IP pública de E.2 en la casilla de la IP y pulsa
+   **update ip** [SIN VERIFICAR: el nombre del botón].
+4. El **token** de DuckDNS aparece en esa misma página. Guárdalo en tu gestor de contraseñas: no
+   me lo mandes ni lo pegues en un chat. Solo hace falta si la IP cambia.
+5. Comprueba desde PowerShell, en tu PC (puede tardar unos minutos en responder):
+
+   ```powershell
+   nslookup cointradinglabs-staging.duckdns.org
+   ```
+
+**Listo:** `nslookup` responde con la IP pública de E.2.
+
 ## Qué mandarle al Arquitecto
 
 - La región de origen de la cuenta.
 - Las 4 líneas de la prueba de Binance.
+- Después de E: la IP pública, si quedó reservada o efímera, y que `nslookup` ya da esa IP.
 - Lo que en la consola se vio distinto a esta guía.
-- Nada secreto: ni la llave privada, ni frases de paso, ni tokens.
+- Nada secreto: ni la llave privada, ni frases de paso, ni tokens (tampoco el de DuckDNS).
