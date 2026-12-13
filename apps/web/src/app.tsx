@@ -14,6 +14,7 @@ import { session } from './features/auth/session.js';
 import { ChartToolbar } from './features/chart/chart-toolbar.js';
 import { PriceChart } from './features/chart/price-chart.js';
 import { OrderTicket } from './features/order-ticket/order-ticket.js';
+import { RankingControls, RankingView } from './features/leaderboard/ranking-view.js';
 import { PositionsPanel } from './features/positions/positions-panel.js';
 import { SymbolList } from './features/symbols/symbol-list.js';
 import { t } from './i18n/index.js';
@@ -26,6 +27,7 @@ import { startAccountFeed } from './lib/ws/account-feed.js';
 import { startMarketFeed } from './lib/ws/market-feed.js';
 import { useAccountStore } from './stores/account-store.js';
 import { useHistoryStore } from './stores/history-store.js';
+import { useLeaderboardStore } from './stores/leaderboard-store.js';
 import { useMarketStore } from './stores/market-store.js';
 import { useSessionStore } from './stores/session-store.js';
 import { useUiStore, type NavSection } from './stores/ui-store.js';
@@ -214,13 +216,26 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
           <PositionsPanel isDesktop={isDesktop} />
         </section>
 
+        {!isDesktop && (
+          // Ranking de celular (P8). En escritorio va en una pestaña del panel inferior (D-29).
+          <section
+            className={cx(
+              nav === 'ranking' ? 'flex' : 'hidden',
+              'min-h-0 flex-1 flex-col bg-surface',
+            )}
+          >
+            <RankingControls isDesktop={false} />
+            <RankingView isDesktop={false} visible={nav === 'ranking'} />
+          </section>
+        )}
+
         {!isDesktop && nav === 'account' && authenticated ? (
           <section className="flex-1 overflow-y-auto bg-surface px-4 py-3">
             <h2 className="mb-1 text-base font-bold">{t('account.title')}</h2>
             <AccountFigures layout="list" figures={ACCOUNT_TAB_FIGURES} />
           </section>
         ) : (
-          (nav === 'ranking' || nav === 'account') && (
+          nav === 'account' && (
             <p className="flex-1 p-6 text-center text-sm text-muted lg:hidden">
               {t('nav.comingSoon')}
             </p>
@@ -242,6 +257,7 @@ function useAccountFeed() {
     if (!authenticated) {
       useAccountStore.getState().reset();
       useHistoryStore.getState().reset();
+      useLeaderboardStore.getState().reset();
       return;
     }
     return startAccountFeed();
