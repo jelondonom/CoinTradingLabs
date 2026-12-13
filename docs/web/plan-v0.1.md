@@ -370,8 +370,24 @@ Plan original:
   - 360×740: sección "Ranking" de la barra con la fila fija de "Tu puesto"; sin pestaña
     `tab-ranking`. En los dos anchos, sin scroll horizontal ni `data-testid` repetidos.
   - Sin sesión: "Ingresa para ver el ranking." y ningún pedido a `/api/leaderboard`.
-  - Falta ver "Día 2" y "Final" con una foto real (solo se probó el 404): lo cubren los tests de la
-    vista con datos del contrato.
+  - **Foto real (2026-12-13), con orden escrita del Gerente:**
+    - Competencia aparte "Prueba de fotos (Frontend)" en la base local de desarrollo: corte del
+      día 2 a las 04:55 y fin a las 05:00 (COT).
+    - 4 cuentas de prueba importadas con `accounts:import`; sus códigos solo en la carpeta temporal.
+      Compraron BTCUSD, ETHUSD y SOLUSD a las 04:29; una no operó.
+    - La API estuvo apagada durante los cortes; el respaldo los dio por vencidos
+      (`leaderboard_snapshot_expired`). Después, `ranking:snapshot` tomó las dos fotos (4 cuentas)
+      y dejó en `audit_log` las filas `source: 'manual'` con la orden.
+    - 1280×800 y 360×740, con una de esas cuentas: en "Día 2" y "Final", las 4 filas y "Tu puesto #4"
+      son iguales a `GET /api/leaderboard`.
+      - "Tomado 04:55" y "Tomado 05:00" salen de `asOf`.
+      - Retornos truncados hacia abajo (D-25): −0,1808 se muestra −0,19 % y −0,038, −0,04 %.
+      - Sin scroll horizontal ni `data-testid` repetidos.
+    - En escritorio el panel es bajo: la fila propia (4.ª) queda bajo "Tu puesto" hasta desplazar
+      el panel. No es un defecto: "Tu puesto" la muestra siempre.
+    - **Para borrarla:** la competencia, las cuentas y las fotos quedan en la base local, y no hay
+      script que las borre. Se van con `docker compose -f infra/docker-compose.yml down -v`, que
+      borra toda la base local.
 
 ### P9. Cierre de la siguiente sesión
 
