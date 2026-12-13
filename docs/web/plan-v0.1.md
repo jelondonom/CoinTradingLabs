@@ -290,7 +290,7 @@ Plan original:
   verificadas.
 - **Estimado:** 1 sesión.
 
-### P7. Integración real y apoyo al E2E de QA — hecho (2026-12-12), falta medir el 4G en Chrome
+### P7. Integración real y apoyo al E2E de QA — hecho (2026-12-12; 4G medido el 2026-12-13)
 
 - Probar el flujo completo del checklist contra la API y market-data reales, en 360×740 y
   1280×800.
@@ -313,6 +313,28 @@ Plan original:
     velas, 6 kB del primer mensaje de precios), lista y ticket en unos 2,4 s, sin contar la
     ejecución del JS en un celular lento. No se propone `React.lazy`. Falta confirmarlo con
     DevTools en un Chrome real.
+  - **Medición 4G (2026-12-13), Chrome 159 real** (Playwright con `channel: 'chrome'`):
+    - Cómo: 360×740 (`isMobile`), sin caché y con la sesión ya iniciada. Red limitada por CDP
+      con los valores de DevTools: Fast 4G (165 ms, 9 Mbps × 0,9) y Slow 4G (562,5 ms,
+      1,6 Mbps × 0,9).
+    - Contra `vite preview` y el `build`, que comprimen con gzip como Caddy en producción.
+      API y market-data reales (`FEED=live`). Se bajan 248 kB.
+    - Tres corridas por perfil; se da la mediana, contada desde que empieza la navegación:
+
+      | Perfil           | Ticket | Precio | Gráfica lista | Confirmar → resultado |
+      | ---------------- | -----: | -----: | ------------: | --------------------: |
+      | Fast 4G          | 0,64 s | 0,90 s |        0,93 s |                0,33 s |
+      | Slow 4G          | 2,28 s | 3,04 s |        3,36 s |                0,82 s |
+      | Slow 4G + CPU 4× | 2,63 s | 3,40 s |        3,72 s |                0,86 s |
+
+    - "Gráfica lista" es `chart` con `data-state="ready"`. La orden es de 100 USD: las 9 dieron
+      `ticket-result` `success`. Entre tocar "Comprar" y ver "Confirmar" pasan unos 20 ms; con
+      CPU 4×, unos 55 ms.
+    - El ticket se ve antes de 3 s incluso con Slow 4G y CPU 4×: no se propone `React.lazy`.
+      En celular la lista de símbolos está en "Mercados" y no se ve al cargar. Con Slow 4G la
+      gráfica pasa de 3 s (3,4 s), pero `React.lazy` la retrasaría más.
+    - Límites: no se comprobó si Chrome limita también el WebSocket de precios. El ingreso con
+      código no se midió: se entra con la sesión ya iniciada.
   - Mejora para V0.2: una orden rechazada por el mínimo con 10,00 USD pedidos dice "El monto
     mínimo por orden es 10,00 USD"; confunde, porque lo que cuesta quedó por debajo de 10.
 
