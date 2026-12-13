@@ -5,7 +5,8 @@
 #   alert-check.sh --test       manda un mensaje de prueba al canal
 #
 # Revisa tres cosas:
-# 1. el aviso de login del 50 % del techo de fallos de una IP (logs de `api`);
+# 1. en los logs de `api`: el aviso de login del 50 % del techo de fallos de una IP y la foto del
+#    ranking vencida (más de 15 min tarde; la decisión es del Gerente);
 # 2. el feed de precios (`/market/health` con "feed":"down");
 # 3. la salud de `api` y `market-data` por Caddy (`degraded` o sin respuesta).
 # Avisa al pasar de bien a mal y al recuperarse; mientras siga mal, un recordatorio cada
@@ -30,6 +31,8 @@ COIN_ALERT_REMIND_SECONDS="${COIN_ALERT_REMIND_SECONDS:-900}"
 ALERT_DIR="$STATE_DIR/alerts"
 DEFAULT_BODY='{"text":"%s","content":"%s"}'
 LOGIN_PATTERN='pasó del 50 % de su techo'
+# Campo fijo que la API pone en el error de una foto del ranking vencida (tarea 9 del Backend).
+RANKING_PATTERN='"alert":"leaderboard_snapshot_expired"'
 # market-data dice "feed":"down" hasta su primer tick: recién arrancado no es una caída.
 FEED_GRACE_SECONDS=60
 
@@ -113,12 +116,38 @@ if command -v flock >/dev/null; then
   }
 fi
 
-# 1. Avisos de login del 50 %. Se leen los logs desde la última vuelta que terminó bien (un minuto
-# antes, máximo una hora), así un aviso que no salió se reintenta; solo cuentan las líneas
-# posteriores a la última avisada (campo `time` de pino, en ms).
-check_login() {
-  local api last newest checked since now logs lines line t ip
-  local ips=()
+# Campo `time` de pino (ms) y otro campo, de texto o número, de una línea JSON del log.
+log_time() { sed -n 's/.*"time":\([0-9]*\).*/\1/p' <<<"$1"; }
+log_field() { sed -n "s/.*\"$2\":\"\{0,1\}\([^\",}]*\).*/\1/p" <<<"$1"; }
+
+# Deja en `found` las líneas de <logs> con <patrón> posteriores a la última avisada (archivo de
+# estado <estado>, en ms), y en `newest` el `time` mayor.
+scan_logs() {
+  local logs="$1" pattern="$2" state="$3" last line t
+  found=()
+  last="$(read_number "$ALERT_DIR/$state")"
+  newest="$last"
+  while IFS= read -r line; do
+    t="$(log_time "$line")"
+    if [ -z "$t" ] || [ "$t" -le "$last" ]; then continue; fi
+    found+=("$line")
+    if [ "$t" -gt "$newest" ]; then newest="$t"; fi
+  done < <(grep -F "$pattern" <<<"$logs" || true)
+}
+
+# Manda <mensaje> y guarda en <estado> hasta dónde se avisó. Devuelve 1 si el webhook falla.
+send_and_mark() {
+  send "$2" || return 1
+  printf '%s\n' "$newest" >"$ALERT_DIR/$1"
+}
+
+# 1. Avisos en los logs de la API: login de una IP al 50 % de su techo y foto del ranking vencida
+# (más de 15 min tarde: no se toma sin orden del Gerente). Se leen desde la última vuelta que
+# terminó bien (un minuto antes, máximo una hora), así un aviso que no salió se reintenta; solo
+# cuentan las líneas posteriores a la última avisada de cada tipo (campo `time` de pino, en ms).
+check_api_logs() {
+  local api checked since now logs line ip list ok=1 newest
+  local found=() items=()
   # Si Docker no responde, la salud por Caddy sigue y avisa; aquí solo queda en el log.
   if ! api="$(container_of api 2>&1)"; then
     log "ERROR: docker no responde: $api"
@@ -129,9 +158,7 @@ check_login() {
   api="$(head -n 1 <<<"$api")"
   [ -n "$api" ] || return 0
   now="$(date +%s)"
-  last="$(read_number "$ALERT_DIR/login-last-ms")"
-  checked="$(read_number "$ALERT_DIR/login-checked")"
-  newest="$last"
+  checked="$(read_number "$ALERT_DIR/api-logs-checked")"
   since=$((checked > 0 ? checked - 60 : now - 600))
   if [ "$since" -lt $((now - 3600)) ]; then since=$((now - 3600)); fi
   if ! logs="$(timeout 20 docker logs --since "$since" "$api" 2>&1)"; then
@@ -139,20 +166,31 @@ check_login() {
     failed=1
     return 0
   fi
-  lines="$(grep -F "$LOGIN_PATTERN" <<<"$logs" || true)"
-  while IFS= read -r line; do
-    t="$(sed -n 's/.*"time":\([0-9]*\).*/\1/p' <<<"$line")"
-    if [ -z "$t" ] || [ "$t" -le "$last" ]; then continue; fi
-    ip="$(sed -n 's/.*"ip":"\([^"]*\)".*/\1/p' <<<"$line")"
-    ips+=("${ip:-?}")
-    if [ "$t" -gt "$newest" ]; then newest="$t"; fi
-  done <<<"$lines"
-  if [ "${#ips[@]}" -gt 0 ]; then
-    send "ALERTA login: IP al 50 % del techo de fallos: ${ips[*]}. Runbook §6.2 (plan B)." ||
-      return 0
-    printf '%s\n' "$newest" >"$ALERT_DIR/login-last-ms"
+
+  scan_logs "$logs" "$LOGIN_PATTERN" login-last-ms
+  if [ "${#found[@]}" -gt 0 ]; then
+    items=()
+    for line in "${found[@]}"; do
+      ip="$(log_field "$line" ip)"
+      items+=("${ip:-?}")
+    done
+    send_and_mark login-last-ms \
+      "ALERTA login: IP al 50 % del techo de fallos: ${items[*]}. Runbook §6.2 (plan B)." || ok=0
   fi
-  printf '%s\n' "$now" >"$ALERT_DIR/login-checked"
+
+  scan_logs "$logs" "$RANKING_PATTERN" ranking-last-ms
+  if [ "${#found[@]}" -gt 0 ]; then
+    items=()
+    for line in "${found[@]}"; do
+      items+=("corte $(log_field "$line" cutoff) ($(log_field "$line" cutoffAt)), $(log_field "$line" lateMinutes) min tarde")
+    done
+    list="$(printf '%s; ' "${items[@]}")"
+    send_and_mark ranking-last-ms \
+      "ALERTA ranking: foto vencida, no se tomó: ${list%; }. Decide el Gerente. Runbook §5.5." ||
+      ok=0
+  fi
+
+  if [ "$ok" = 1 ]; then printf '%s\n' "$now" >"$ALERT_DIR/api-logs-checked"; fi
 }
 
 # Cuerpo de una salud por Caddy, o vacío si no responde. Sin -f: la API responde 503 si está
@@ -226,7 +264,7 @@ track() {
   printf '%s\n%s\n' "$state" "$now" >"$file"
 }
 
-check_login
+check_api_logs
 if lock_busy; then
   log "operación en curso (deploy, rollback o restauración): no reviso la salud"
 else

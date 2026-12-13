@@ -226,6 +226,28 @@ y **reconcilia**: en cada cuenta, el saldo debe ser la suma del libro contable y
      certificado solo cuando el DNS ya apunta al servidor.
 - **Listo:** la salud en `ok` por el dominio y `reconciliación ok`.
 
+### 5.5 Foto del ranking vencida
+
+- **Síntoma:** llega `ALERTA ranking: foto vencida, no se tomó: corte <corte> (<hora>), <N> min
+tarde`, o en `compose.sh logs api` aparece `ranking: foto de corte vencida, no se toma sin orden
+del Gerente` (campo `"alert":"leaderboard_snapshot_expired"`, con `cutoff`, `cutoffAt` y
+  `lateMinutes`).
+- **Qué pasó:** la API toma la foto de cada corte del ranking (`two_day` y `thirty_day`) en el
+  instante del corte. Si a esa hora no pudo, la toma al volver, pero solo hasta 15 minutos
+  después. Más tarde ya no la toma: los precios ya no son los del corte y una foto no se puede
+  borrar. La API repite este error cada vez que arranca, mientras el corte siga sin foto.
+- **Revisar** (solo mirar, sin cambiar nada):
+  1. Si la API o la base estaban caídas a la hora del corte: `compose.sh ps`, los avisos de ese
+     rato en `journalctl -t coin-alert --since "<fecha y hora del corte>"`, y los deploys,
+     rollbacks o restauraciones en `cat /srv/coin/state/history.log`.
+  2. Los errores del ranking cerca de esa hora:
+     `compose.sh logs --since 24h api | grep -E 'ranking: no se pud|foto de corte vencida'`.
+  3. La hora del servidor: `timedatectl` debe decir `System clock synchronized: yes`.
+- **Qué hacer:** nada sobre la foto. No se toma a mano ni se escribe en la base. Se avisa al
+  Gerente con el corte, la hora, los minutos de atraso y lo que salió en la revisión. **La decisión
+  es del Gerente.**
+- **Listo:** el Gerente decidió y la decisión quedó en `docs/decisiones-gerente.md`.
+
 ## 6. Login en el evento: alerta del 50 % y plan B
 
 El Wi-Fi del evento saca a cientos de asistentes por una sola IP. La API cuenta los fallos de
@@ -317,6 +339,7 @@ por eso esos archivos nunca salen de `/srv/coin/private/` ni van a los respaldos
 | Alerta                    | Cuándo                                                 | Caso          |
 | ------------------------- | ------------------------------------------------------ | ------------- |
 | `ALERTA login`            | una IP pasa del 50 % de su techo de fallos (con la IP) | 6             |
+| `ALERTA ranking`          | la foto de un corte no se tomó: más de 15 min tarde    | 5.5           |
 | `feed de precios caído`   | `/market/health` con `"feed":"down"`                   | 5.2           |
 | `API degradada`           | `/api/health` con `"degraded"` (dice qué check cayó)   | 5.1, 5.3      |
 | `… no responde por Caddy` | la API o market-data no contestan (o Caddy está caído) | 5.1, 5.2, 5.4 |
@@ -324,7 +347,7 @@ por eso esos archivos nunca salen de `/srv/coin/private/` ni van a los respaldos
 - Avisa al pasar de bien a mal (`ALERTA`) y al volver (`recuperado`). Mientras siga mal, repite
   cada 15 minutos (`SIGUE`).
 - No revisa la salud mientras corre un deploy, un rollback o una restauración: esas caídas son
-  esperadas. El aviso de login sí sale. En los primeros 60 segundos de market-data tampoco
+  esperadas. Los avisos de login y del ranking sí salen. En los primeros 60 segundos de market-data tampoco
   avisa del feed: hasta el primer precio dice `"feed":"down"`.
 - Si el webhook falla, lo reintenta en el minuto siguiente y escribe `ERROR` en el log.
 - **El canal es solo del equipo que opera la plataforma, nunca de los participantes:** la IP al
