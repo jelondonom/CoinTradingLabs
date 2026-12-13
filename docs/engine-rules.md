@@ -207,26 +207,23 @@ Los tests del motor y las pruebas de QA deben comprobar siempre:
 ## 10. Coordinación de contratos
 
 Solicitudes al Agente Arquitecto sobre `packages/shared`. El Agente Backend no cambia esos
-archivos.
+archivos. Una solicitud nueva entra con el número siguiente, como "Abierta", con su dueño; se
+cierra con la evidencia que la cumple. Los números no cambian.
 
-| N.º | Solicitud                                                                                                                                                                                      | Afecta a         |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| 1   | Agregar `stale_price` a `orderRejectReasonSchema`                                                                                                                                              | Frontend, QA     |
-| 2   | Volver obligatorio `clientOrderId` en `placeOrderRequestSchema`                                                                                                                                | Frontend, QA     |
-| 3   | Definir con Datos de Mercado la llave y el formato del último tick en Redis (propuesta: `last:{symbol}`)                                                                                       | Datos de Mercado |
-| 4   | Publicar el umbral de precio obsoleto por símbolo en un lugar que el motor pueda leer                                                                                                          | Datos de Mercado |
-| 5   | Confirmar que una posición larga se valora al `bid`. El comentario de `tickSchema` dice que `last` valora                                                                                      | Frontend         |
-| 6   | Confirmar `quantityPrecision` del catálogo: el motor acepta los valores actuales de `INSTRUMENTS` sin cambio                                                                                   | Datos de Mercado |
-| 7   | Mover al contrato el login (`POST /auth/login`), la respuesta de `GET /account` y el formato de error                                                                                          | Frontend, QA     |
-| 8   | Agregar Postgres al CI para que corran los tests de integración de la API                                                                                                                      | QA               |
-| 9   | Publicar en `shared`, junto a `staleAfterMs`, la tolerancia de tick futuro (D-11). Cumplida en el contrato v2: `MAX_TICK_FUTURE_MS` en `price-freshness.ts`, que el motor usa sin copia propia | Datos de Mercado |
-| 10  | Agregar `below_minimum` a los motivos de rechazo y publicar `MIN_ORDER_USD` = 10 (D-01). Cumplida en el contrato v2; el motor y la API ya los usan                                             | Frontend, QA     |
+| N.º | Solicitud                                                                               | Afecta a         | Estado                                                                                                                                                                                           |
+| --- | --------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Agregar `stale_price` a `orderRejectReasonSchema`                                       | Frontend, QA     | Cerrada: contrato v2 (PR #11). La API lo devuelve tal cual en `rejectReason` (PR #23); test "rechazos: no mueven dinero…" de `trading.integration.test.ts`                                       |
+| 2   | Volver obligatorio `clientOrderId` en `placeOrderRequestSchema`                         | Frontend, QA     | Cerrada: contrato v2 (PR #11). Sin `clientOrderId`, `POST /orders` responde 400: propiedad A1 de QA en `tests/security/api-conformance.test.ts`                                                  |
+| 3   | Definir con Datos de Mercado la llave y el formato del último tick en Redis             | Datos de Mercado | Cerrada: `last:{symbol}` con un `tickSchema` en JSON. Lo escribe market-data (`redis-tick-publisher.ts`, commit `96efb69`, con su test) y lo lee la API (`tick-source.ts`)                       |
+| 4   | Publicar el umbral de precio obsoleto por símbolo en un lugar que el motor pueda leer   | Datos de Mercado | Cerrada: `staleAfterMs` en el contrato v2 (PR #11); el motor lo importa (PR #23), test "umbral obsoleto por símbolo desde @coin/shared (D-11)"                                                   |
+| 5   | Confirmar que una posición larga se valora al `bid`                                     | Frontend         | Cerrada: D-10. El comentario de `tickSchema` ya lo dice (PR #26)                                                                                                                                 |
+| 6   | Confirmar `quantityPrecision` del catálogo                                              | Datos de Mercado | Cerrada: el motor usa los valores de `INSTRUMENTS` sin cambio; test "invalid_quantity por decimales de más, bajo el mínimo, cero o negativa" de `market-order.test.ts`                           |
+| 7   | Mover al contrato el login, la respuesta de `GET /account` y el formato de error        | Frontend, QA     | Cerrada: contrato v2 (PR #11). Adoptada completa: cookie de sesión (PR #40), `GET /account` con `accountResponseSchema` (PR #48) y test "errores del contrato (apiErrorSchema)" de `app.test.ts` |
+| 8   | Agregar Postgres al CI para que corran los tests de integración de la API               | QA               | Cerrada: Postgres y Redis en `ci.yml` (PR #14); ningún test puede quedar `skipped`                                                                                                               |
+| 9   | Publicar en `shared` la tolerancia de tick futuro (D-11)                                | Datos de Mercado | Cerrada: `MAX_TICK_FUTURE_MS` en `price-freshness.ts` (PR #11); el motor lo usa sin copia propia (PR #23)                                                                                        |
+| 10  | Agregar `below_minimum` a los motivos de rechazo y publicar `MIN_ORDER_USD` = 10 (D-01) | Frontend, QA     | Cerrada: contrato v2 (PR #11); el motor y la API ya los usan                                                                                                                                     |
 
-El contrato v2 (PR #11, `CONTRACT_VERSION = 2`) cumple también las solicitudes 1, 2, 4 y 7. La API
-ya adopta la 1 (`stale_price` y `below_minimum` salen tal cual en `rejectReason`), la 2 y la 4.
-La 7 ya está adoptada completa: `loginRequestSchema`, el formato de error, la cookie de sesión
-(tarea 4, PR #40) y `GET /account` con `accountResponseSchema` (tarea 6). El cierre de esta sección
-es la tarea 11.
+Al 2026-12-13 no queda ninguna abierta (tarea 11).
 
 ## 11. API REST V0
 
@@ -243,16 +240,21 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
   `Retry-After` y un 401 sigue siendo `unauthorized`.
 - Un error no controlado responde 500 `internal` con un mensaje fijo. El detalle va solo al log.
 
-| Ruta                        | Sesión | Qué hace                                                                                            |
-| --------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
-| `POST /auth/login`          | No     | Recibe `loginRequestSchema`; responde `loginResponseSchema` y la cookie `coin_session`              |
-| `POST /auth/logout`         | No     | Borra la cookie y revoca el token si la sesión era válida; siempre 204                              |
-| `POST /orders`              | Sí     | Recibe `placeOrderRequestSchema` (`quantity` o `amountUsd`) y devuelve la orden (`orderSchema`)     |
-| `GET /account`              | Sí     | Devuelve `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)                  |
-| `GET /orders`               | Sí     | Recibe `ordersQuerySchema`; devuelve `ordersResponseSchema`, de la más nueva a la más antigua       |
-| `GET /positions`            | Sí     | Devuelve `positionsResponseSchema`: las posiciones abiertas, como en `GET /account`                 |
-| `POST /positions/:id/close` | Sí     | Recibe `closePositionRequestSchema`; vende la posición completa y devuelve la orden (`orderSchema`) |
-| WS `/ws/account`            | Sí     | Snapshot y eventos de la cuenta (`accountServerMessageSchema`); ver abajo                           |
+Tabla única de rutas (contrato v2). Toda ruta puede responder además 500 `internal`. Los límites
+D-13, con sus llaves y variables, están en "Límites de peticiones" (abajo).
+
+| Ruta                        | Sesión | Respuesta correcta                                                                                                                      | Errores                               | Límite (D-13)                                         |
+| --------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- |
+| `GET /health`               | No     | 200 `healthResponseSchema` con `status: 'ok'`; 503 con `status: 'degraded'` si Postgres o Redis no responden                            | —                                     | —                                                     |
+| `POST /auth/login`          | No     | 200 `loginResponseSchema` y la cookie `coin_session` (y `coin_device` si no la trae); recibe `loginRequestSchema`                       | 400, 401, 429                         | Fallos: 10 por dispositivo y 2.000 por IP cada 15 min |
+| `POST /auth/logout`         | No     | 204 siempre; borra la cookie y revoca el token si la sesión era válida                                                                  | —                                     | —                                                     |
+| `POST /orders`              | Sí     | 201 `orderSchema`, ejecutada o rechazada (`quantity` o `amountUsd`); 200 con la original si el `clientOrderId` ya se usó                | 400, 401, 422 `invalid_quantity`, 429 | 30 por minuto y 1.000 por día UTC, por cuenta         |
+| `POST /positions/:id/close` | Sí     | 201 `orderSchema`: vende la posición completa; 200 con la original si el `clientOrderId` ya se usó; recibe `closePositionRequestSchema` | 400, 401, 404, 429                    | Los mismos de `POST /orders`, que cuentan juntos      |
+| `GET /account`              | Sí     | 200 `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)                                                           | 401                                   | —                                                     |
+| `GET /orders`               | Sí     | 200 `ordersResponseSchema`, de la más nueva a la más antigua; recibe `ordersQuerySchema`                                                | 400, 401                              | —                                                     |
+| `GET /positions`            | Sí     | 200 `positionsResponseSchema`: las abiertas, como en `GET /account`                                                                     | 401                                   | —                                                     |
+| `GET /leaderboard`          | Sí     | 200 `leaderboardResponseSchema`; recibe `leaderboardQuerySchema` (`live`, `two_day`, `thirty_day`)                                      | 400, 401, 404                         | —                                                     |
+| WS `/ws/account`            | Sí     | `accountServerMessageSchema`: snapshot y eventos de la cuenta                                                                           | 403 por `Origin`; cierre 4401         | —                                                     |
 
 - **`GET /account`** (tarea 6): `account` trae además `realizedPnl` (suma de `realized_pnl` de
   todas las posiciones de la cuenta, abiertas y cerradas) y `unrealizedPnl` (suma de las abiertas,

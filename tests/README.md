@@ -8,8 +8,8 @@ escribe aquí sin avisar a QA; QA no escribe en `apps/` ni en `packages/`.
 | `properties/` | Invariantes contables del motor y orden por monto (D-09) | Vitest y fast-check | 23 propiedades                                                                                          |
 | `load/`       | Escenarios de carga                                      | k6                  | `ws-market-500.js` corrido en local (PR #25); ráfagas de órdenes y de login corridas en local (DEF-005) |
 | `e2e/`        | Flujos completos en navegador, escritorio y móvil        | Playwright          | Los 7 pasos del flujo, invitado, mínimo y venta parcial; ver `e2e/README.md`                            |
-| `security/`   | Autorización, validación de entradas y abuso             | Vitest y fast-check | Payloads v2, R17, sesión (PR #69) y concurrencia                                                        |
-| `audit/`      | Consultas y scripts de auditoría del ranking y el libro  | SQL sobre Postgres  | Vacía                                                                                                   |
+| `security/`   | Autorización, validación de entradas y abuso             | Vitest y fast-check | Payloads v2, R17, sesión (PR #69), concurrencia y R5 del ranking                                        |
+| `audit/`      | Consultas y scripts de auditoría del ranking y el libro  | SQL sobre Postgres  | Reconstrucción del ranking desde el libro, contra `GET /leaderboard` y la foto del día 2                |
 
 Los reportes viven en `docs/qa/`: plan de pruebas, defectos y reglamento anti-trampa.
 

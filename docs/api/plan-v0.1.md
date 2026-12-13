@@ -284,6 +284,13 @@ api node dist/scripts/import-accounts.js /private/asistentes.csv /private/asiste
 - **§10:** cerrar las solicitudes cumplidas, con su evidencia.
 - **§11:** una sola tabla de rutas, errores y límites. El comentario de CI ya está al día.
 - **Estimado:** 0,5 sesiones.
+- **Aprobado (Gerente, 2026-12-13):** P4 A, la misma tabla de §10 con una columna "Estado".
+- **Hecho así:**
+  - §10: las 10 solicitudes cerradas, cada una con su evidencia (PR o test); los números no
+    cambian.
+  - §11: una sola tabla con ruta, sesión, respuesta, errores y límite, con `GET /health` y
+    `GET /leaderboard`, que faltaban. La tabla de "Límites de peticiones" queda con las llaves y
+    las variables de D-13. No cambia ninguna regla.
 
 ## Decisiones pendientes del Gerente
 

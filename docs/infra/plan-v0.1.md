@@ -195,6 +195,49 @@ validate`.
   vuelta automática en 9 s, restauración en 11 s.
 - **Entregable:** PR con los scripts y la salida de esas pruebas.
 
+## P6.1 — Copia de respaldos fuera del servidor (plan; nada en la nube aún)
+
+- **Pedido y respuestas del Gerente (2026-12-13):** Oracle Object Storage dentro del Always Free
+  (D-36), sin costo. S3: solo producción; staging lo prueba una vez con un ciclo de vida de 1 día.
+  S4: regla de retención de 35 días, nunca bloqueada. S5: cifrada con gpg; corregida el mismo día a un
+  par de llaves (C1 a C3, abajo). Las credenciales nunca van al repo.
+- **Límites del Always Free** (documentación de Oracle, 2026-12-13): 20 GB en total sumando
+  Standard, Infrequent Access y Archive; 50.000 llamadas a la API al mes; en la región de origen.
+  Qué pasa si una cuenta Free Tier pasa el límite: no lo dice [SIN VERIFICAR].
+- **Bucket** `coin-backups` en la región de origen: nivel Standard (Archive cobra un mínimo de 90
+  días), privado, sin versiones (versiones y retención no se pueden combinar).
+- **Credencial:** una URL pre-autenticada de solo escritura ("Permit object writes", sin listar,
+  vence el 2027-12-31). No sirve para leer, listar ni borrar. Oracle la muestra una sola vez: vive
+  solo en `/srv/coin/env/offsite.env` (600) y en el gestor del Gerente. Sin CLI de Oracle ni
+  llaves de API: se sube con `curl -X PUT`. Si el usuario que la creó pierde permisos, deja de
+  servir.
+- **Cifrado (S5, corregida por el Gerente el 2026-12-13, C1 a C3):** el cron cifra cada noche sin
+  nadie presente; con una frase, esa frase tendría que vivir en el servidor. Por eso se cifra con un
+  **par de llaves gpg**:
+  - **C1:** solo la **llave pública** entra al servidor; cifra, pero no abre las copias.
+  - **C2:** el Gerente crea el par en su PC con Gpg4win. El Arquitecto le da los pasos exactos
+    con el PR de `db-offsite.sh`.
+  - **C3:** la llave privada exportada y su frase, en el gestor de contraseñas del Gerente, y una
+    segunda copia de la llave fuera de línea, en una USB.
+  - La llave privada y su frase nunca van al chat, al repo ni al servidor. Sin ellas, ninguna copia
+    se puede restaurar (runbook §4).
+- **Script `db-offsite.sh`** (PR aparte): una vez al día, por cron, toma el respaldo horario más
+  reciente, lo comprueba con `pg_restore --list`, lo cifra y lo sube como
+  `coin-<fecha>-daily.dump.gpg`. Si pesa más de 450 MB no lo sube y escribe `ERROR` (35 × 450 MB ≈
+  16 GB < 20 GB). Unas 30 llamadas al mes.
+- **35 días:** una regla de retención de 35 días (sin bloquear: bloquearla no se deshace) impide
+  sobrescribir o borrar una copia con la URL. Una regla de ciclo de vida borra lo de más de 36 días;
+  necesita la política de IAM `Allow service objectstorage-<región> to manage object-family in
+compartment <compartimento>`.
+- **Lo que hace el Gerente en la consola** (va a la guía cuando llegue la hora): crear el bucket,
+  la política de IAM, la retención, el ciclo de vida y la URL; crear en su PC el par de llaves gpg
+  y pasar solo la pública.
+- **Verificación (en staging, una vez):** subir una copia; comprobar que la URL no deja listar ni
+  leer; ver que el ciclo de 1 día la borra. **La restauración la prueba el Gerente:** baja la copia
+  y la descifra en su PC con su llave privada; el `.dump` descifrado (no la llave) pasa a staging y
+  se restaura con `db-restore.sh` (plan de QA §4.6). Después se apaga en staging.
+- **Estado:** plan aprobado el 2026-12-13; el script espera a staging (P9).
+
 ## P7 — Runbook en borrador
 
 - **Objetivo:** que cualquiera pueda operar el evento.
@@ -297,6 +340,22 @@ dist/db/seed.js` con la imagen nueva. Se puede repetir y en producción no crea 
   31 instrumentos, 0 usuarios, 0 competencias y market-data sano; la semilla otra vez, los mismos
   conteos. shellcheck limpio.
 - **Estado:** en PR (`fix/deploy-semilla`).
+
+## P9.1 — Prueba de humo tras cada deploy (`smoke-staging.sh`)
+
+- **Pedido del Gerente (2026-12-13):** revisar HTTPS, `/api/health`, el WebSocket de mercado y un
+  precio fresco; salir con 1 si algo falla. Se corre a mano tras el deploy (S1); falla si el
+  certificado vence en menos de 14 días (S2).
+- **Cómo:** `curl` por Caddy con `--resolve` (certificado validado, salvo `localhost`), `openssl`
+  para el vencimiento, y el WebSocket con el Node de la imagen de la API desplegada, en la red de la
+  compose hacia la IP de Caddy. Importa `WS_MARKET_PATH`, `staleAfterMs`, `MAX_TICK_FUTURE_MS` y
+  `symbolSchema` de `@coin/shared`. Sin dependencias nuevas.
+- **Verificación (2026-12-13, compose de producción en local, `FEED=live`):** todo bien → 0 con
+  BTCUSD y EURUSD. Sale con 1, diciendo qué falló, con: un símbolo fuera del contrato,
+  market-data parado, market-data arriba sin llegar a Binance (`feed down` y `stale:true`), la API
+  parada, Caddy parado, un dominio que no es el del certificado y Docker caído. shellcheck limpio.
+  El vencimiento del certificado se prueba en staging (`localhost` lo omite).
+- **Estado:** en PR (`chore/infra-smoke-offsite`).
 
 ## P8 — Ruleset de `main`
 

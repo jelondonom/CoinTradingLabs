@@ -111,6 +111,20 @@ Caddy. Al final escribe `desplegado <commit> en N s`.
 - **Si la semilla falla** (`la semilla de X falló`), los contenedores siguen en la versión anterior
   y las migraciones ya quedaron: el código anterior funciona sobre la base migrada (ADR-0006).
   Revisar el error y avisar al Backend por el Gerente.
+- **Después de cada deploy, la prueba de humo** (a mano; `deploy.sh` no la corre):
+
+  ```sh
+  /srv/coin/bin/smoke-staging.sh            # BTCUSD; otro símbolo: smoke-staging.sh EURUSD
+  ```
+
+  Revisa como un participante: HTTPS y que el certificado no venza en 14 días, `/api/health`,
+  `/market/health` con el feed arriba, el WebSocket de mercado y un precio fresco. Escribe una
+  línea `ok` o `FALLA` por revisión y termina con `todo ok`, o con `ERROR` y código 1.
+  - Si falla el certificado o HTTPS: los logs de Caddy (`compose.sh logs --since 1h caddy`).
+  - Si falla `/api/health` o `/market/health`: casos 5.1 a 5.3.
+  - Si solo falla el precio fresco: caso 5.2 (feed). El deploy no se deshace solo por esto; se
+    vuelve atrás (3.2) solo si el commit nuevo es la causa.
+
 - `otro script de operación está corriendo`: hay un deploy, un rollback o una restauración en
   curso. Esperar a que termine.
 
@@ -138,7 +152,11 @@ salud revisada. Antes de cada despliegue en esa semana, un respaldo manual:
 - **Automáticos:** `db-backup.sh` deja `coin-<fecha UTC>-<motivo>.dump` en `/srv/coin/backups/` y
   guarda los 72 más recientes. El `pre-deploy` más reciente no cuenta.
 - **Manual:** `/srv/coin/bin/db-backup.sh manual`.
-- **Fuera del servidor:** una copia diaria al Object Storage del proveedor, 35 días (llega con P9).
+- **Fuera del servidor:** una copia diaria al Object Storage del proveedor, 35 días (llega con P9,
+  plan en `docs/infra/plan-v0.1.md`, P6.1). Va cifrada con la llave pública gpg del Gerente: es la única
+  que está en el servidor, y cifra pero no abre. La llave privada y su frase están solo con el
+  Gerente (gestor de contraseñas y una USB fuera de línea), nunca en el servidor, el repo ni un
+  chat. **Sin la llave privada del Gerente y su frase, la copia no se puede restaurar.**
 
 Cron del servidor (`crontab -e`). Lo instala el Gerente; **una sola de las dos líneas** a la vez:
 
@@ -390,5 +408,7 @@ Sin `alert.env` el script solo escribe los avisos en el log (`sin webhook config
 
 - Canal de alertas real (probablemente un grupo de Telegram del equipo): lo confirma el Gerente;
   después, `--test` con ese canal.
-- Copia diaria de respaldos al Object Storage y su restauración (P9).
+- Copia diaria de respaldos al Object Storage y su restauración (P6.1): el Gerente la baja y la
+  descifra en su PC con su llave privada; el `.dump` descifrado pasa al servidor y se restaura con
+  `db-restore.sh`. Sin esa llave y su frase, la copia no sirve.
 - Comandos probados en staging, con el dominio real (P9), y el simulacro de QA.
