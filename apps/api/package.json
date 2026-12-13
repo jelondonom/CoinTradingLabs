@@ -13,7 +13,10 @@
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "node --env-file-if-exists=../../.env node_modules/prisma/build/index.js migrate deploy",
-    "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts"
+    "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts",
+    "competition:create": "tsx --env-file-if-exists=../../.env src/scripts/create-competition.ts",
+    "accounts:import": "tsx --env-file-if-exists=../../.env src/scripts/import-accounts.ts",
+    "ranking:snapshot": "tsx --env-file-if-exists=../../.env src/scripts/snapshot-cutoff.ts"
   },
   "dependencies": {
     "@coin/shared": "workspace:*",

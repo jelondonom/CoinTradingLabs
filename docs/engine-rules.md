@@ -304,6 +304,9 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
       locales sin carga; el test exige menos de 1 s. Cada foto guarda su desfase (`driftMs`).
       El tick leído es el último conocido; su propia hora (`ts`) puede ser anterior si el precio
       no se movió.
+    - **Fecha corregida:** si la fecha de un corte cambia con el temporizador ya armado
+      (`competition:create --update`, solo antes del inicio), la revisión siguiente lo vuelve a
+      programar a la fecha nueva.
     - **Respaldo:** una revisión cada 30 s, y al arrancar, toma la foto de un corte pasado que no
       la tenga, con los ticks de ese momento. Si la API estaba caída a la hora del corte, el
       desfase es el tiempo que estuvo caída, y queda en la auditoría con `source: 'backup'`.
@@ -316,8 +319,12 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
       respondiendo 404.
     - **Si pasa:** decide el Gerente. La foto se toma solo con su orden explícita y por escrito,
       que dice con qué precios (por ejemplo, los del momento de la orden). La ejecuta el Backend
-      con un comando manual, que todavía no existe: llega con los scripts de la tarea 10. El
+      con `ranking:snapshot` (tarea 10, S1; uso en `apps/api/src/scripts/README.md`). El
       Arquitecto tiene el texto del error en las alertas y en el runbook.
+    - **Foto manual:** saldo y posiciones son los de la hora del corte, igual que las otras fotos;
+      los precios son los del momento en que se corre el comando. Se niega si la foto ya existe o
+      si el corte todavía no llega. La auditoría guarda `source: 'manual'` y el texto de la orden
+      (`order`), además de lo de siempre.
     - **Auditoría (D-19):** `audit_log` registra `leaderboard.snapshot`, con los ticks usados
       (`bid`, `ask`, `ts`), `ticksReadAt`, `driftMs` y el número de cuentas, para que QA rehaga la
       foto desde el libro contable.
