@@ -43,7 +43,7 @@ export function TicketResult({
           type="button"
           onClick={onRetry}
           disabled={retryDisabled}
-          className="mt-2 min-h-11 rounded-md border border-line px-3 text-sm font-semibold disabled:opacity-60 lg:min-h-9"
+          className="mt-2 min-h-11 rounded-md border border-control px-3 text-sm font-semibold disabled:opacity-60 lg:min-h-9"
         >
           {t('ticket.retry')}
         </button>

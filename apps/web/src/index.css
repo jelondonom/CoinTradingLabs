@@ -8,6 +8,8 @@
   --text: #14181f;
   --muted: #566070;
   --line: #d5d9e0;
+  /* Borde de campos y botones: 3:1 o más sobre los tres fondos (WCAG 1.4.11). */
+  --control: #7a8391;
   --up: #0b7a3e;
   --down: #c62828;
   --accent: #1f4fd8;
@@ -24,6 +26,7 @@
     --text: #e8ebf0;
     --muted: #9aa4b2;
     --line: #2a3039;
+    --control: #707a8a;
     --up: #4ade80;
     --down: #f87171;
     --accent: #7aa2ff;
@@ -39,6 +42,7 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-control: var(--control);
   --color-up: var(--up);
   --color-down: var(--down);
   --color-accent: var(--accent);

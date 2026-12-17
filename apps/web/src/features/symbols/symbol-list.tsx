@@ -109,7 +109,7 @@ export function SymbolList() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('symbols.search')}
-            className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-base lg:min-h-9 lg:text-sm"
+            className="min-h-11 w-full rounded-lg border border-control bg-bg px-3 text-base lg:min-h-9 lg:text-sm"
           />
         </label>
         <div
@@ -127,7 +127,7 @@ export function SymbolList() {
                 'min-h-11 flex-none rounded-md border px-2.5 text-sm lg:min-h-8 lg:px-2 lg:text-xs',
                 option === filter
                   ? 'border-text bg-text font-semibold text-surface'
-                  : 'border-line text-muted',
+                  : 'border-control text-muted',
               )}
             >
               {FILTER_LABEL[option]}
