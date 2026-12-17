@@ -389,7 +389,7 @@ Plan original:
       script que las borre. Se van con `docker compose -f infra/docker-compose.yml down -v`, que
       borra toda la base local.
 
-### Revisión de accesibilidad (2026-12-13) — solo informe, sin arreglos
+### Revisión de accesibilidad (2026-12-13) — informe; los arreglos van en la sección siguiente
 
 - **Alcance:** ingreso, ticket, cerrar posición y ranking.
   - Primero, revisión del código: etiquetas, roles, foco, orden de tabulación y colores del tema.
@@ -448,6 +448,24 @@ Plan original:
     los distingue solo por la flecha y el signo, que están siempre.
 - **Datos de prueba:** 2 compras de 100 USD y el cierre de la posición de BTCUSD, en la cuenta
   `DEMO1` de la base local.
+
+### Arreglos de accesibilidad (aprobados por el Gerente el 2026-12-17)
+
+PR de `fix/web-accesibilidad`. Ningún `data-testid` cambió. A7 queda fuera: el logo de TradingView
+no se toca.
+
+| ID     | Qué quedó                                                                                                                                                                                  | Comprobado en la app                                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| A1     | "Saltar al ticket", primera parada de Tab en escritorio; solo se ve con el foco.                                                                                                           | El monto queda a 3 pulsaciones (eran 47).                                                                                              |
+| A2, A4 | Color `--control` para bordes de campos y botones; los separadores siguen con `--line`.                                                                                                    | Buscador en claro: 3,83:1 contra la tarjeta y 3,51:1 contra el campo. Calculado: 3,26:1 o más sobre los tres fondos, en los dos temas. |
+| A3     | Al reconectar, `◌` antes de la etiqueta (P1 A); las cifras no se atenúan.                                                                                                                  | Etiqueta a 6,36:1 en claro. Se simuló el estado, no se cortó el WS.                                                                    |
+| A5     | Temporalidades, "Salir" e "Ingresar" del ticket a 44×44 o más.                                                                                                                             | A 360 px, el único menor es el logo de TradingView. La barra y las temporalidades caben en una línea, también con "Reconectando…".     |
+| A6     | Región viva oculta a la vista, aparte de `ticket-status`: dice el estado, sin cifras.                                                                                                      | El texto cambia al perder la conexión y al volver. Sin lector de pantalla real.                                                        |
+| A8     | El nombre de la app es `h1`; un `h2` por sección, oculto a la vista salvo en el ranking de celular.                                                                                        | Test en los dos anchos.                                                                                                                |
+| A10    | A los 6 s, si el foco sigue en el resultado del cierre, pasa a la pestaña "Posiciones" (P2 A).                                                                                             | 1280×800 y 360×740.                                                                                                                    |
+| A11    | "Ver en vivo" deja el foco en el corte "En vivo".                                                                                                                                          | 1280×800.                                                                                                                              |
+| A12    | "Reintentar" perdía el foco en los cuatro sitios (P3 A). Ahora va a: el botón de la orden (ticket), "Cerrar" o el resultado (cierre), la pestaña (historial) y el corte elegido (ranking). | Reproducido antes del arreglo; después, con otra falla y con éxito, 1280×800.                                                          |
+| A13    | "Ver más" del historial, que hace de "Reintentar" si la página falla, también lo perdía, y en la última página.                                                                            | 1280×800.                                                                                                                              |
 
 ### P9. Cierre de la siguiente sesión
 
