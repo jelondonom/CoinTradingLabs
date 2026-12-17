@@ -1,18 +1,18 @@
 # tests/e2e/
 
-E2E con Playwright del flujo del participante (paso 6 de QA, D-30). Se corre en local y en staging,
-**no en el CI** (Gerente, 2026-12-12). Chromium, a 360×740 (`mobile`) y 1280×800 (`desktop`),
-con los nombres de `docs/qa/data-testid.md`.
+E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en el CI** en cada PR y en
+`main` (Gerente, 2026-12-17; reemplaza la decisión del 2026-12-12), y también en local. Chromium, a
+360×740 (`mobile`) y 1280×800 (`desktop`), con los nombres de `docs/qa/data-testid.md`.
 
 ## Qué prueba
 
-| Archivo          | Casos                                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `flow.spec.ts`   | Pasos 1 a 6 del flujo: entrar, gráfica y precio en vivo, comprar por monto, P&L vivo, cerrar y cuadrar con `GET /account` |
-|                  | Un código que no existe da `login-error` con `unauthorized`                                                               |
-| `ticket.spec.ts` | Monto bajo el mínimo: bloqueado en el ticket, rechazado por el servidor (`below_minimum`) y visible en el historial       |
-|                  | Venta parcial: la posición queda abierta y más pequeña                                                                    |
-|                  | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                |
+| Archivo          | Casos                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `flow.spec.ts`   | Los 7 pasos del flujo: entrar, gráfica y precio en vivo, comprar por monto, P&L vivo, cerrar, cuadrar con `GET /account` y ranking |
+|                  | Un código que no existe da `login-error` con `unauthorized`                                                                        |
+| `ticket.spec.ts` | Monto bajo el mínimo: bloqueado en el ticket, rechazado por el servidor (`below_minimum`) y visible en el historial                |
+|                  | Venta parcial: la posición queda abierta y más pequeña                                                                             |
+|                  | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
 
 La caída del feed (Q10) queda para después.
 
@@ -22,7 +22,20 @@ La caída del feed (Q10) queda para después.
 - **Tamaños de pantalla:** los dos en Chromium; el celular es táctil. WebKit en celular se suma en la
   fase 2.
 
-## Cómo correrlo
+## En el CI
+
+Es el trabajo "E2E (Playwright)" de `.github/workflows/ci.yml` (Arquitecto, PR #113), con un solo
+worker y sin reintentos. Si falla, la corrida guarda 7 días el archivo `e2e-trazas`; se abre así:
+
+```bash
+pnpm --filter @coin/qa exec playwright show-trace <ruta de trace.zip>
+```
+
+El repo es público y cualquiera puede ver las trazas: las pruebas solo usan cuentas sintéticas. Será
+obligatorio para fusionar después de 10 corridas seguidas sin fallos falsos (P8.1 de
+`docs/infra/plan-v0.1.md`).
+
+## Cómo correrlo en local
 
 Una vez por máquina, baja Chromium (unos 150 MB, fuera del repo):
 
