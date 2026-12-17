@@ -5,19 +5,21 @@
 - QA no corrige: reporta con pasos para reproducir. Un defecto se cierra solo después de volver
   a probarlo.
 
-| ID                                                                                                | Severidad                       | Módulo | Estado               | Título                                                                |
-| ------------------------------------------------------------------------------------------------- | ------------------------------- | ------ | -------------------- | --------------------------------------------------------------------- |
-| DEF-001                                                                                           | Alta                            | Motor  | Cerrado (2026-11-18) | El redondeo a centavos por orden crea dinero                          |
-| DEF-002                                                                                           | Media                           | Motor  | Cerrado (2026-11-18) | Un tick con fecha futura nunca se considera obsoleto                  |
-| DEF-003                                                                                           | Media                           | API    | Cerrado (2026-11-21) | Una cantidad fuera de `DECIMAL(28,8)` responde 500                    |
-| DEF-004                                                                                           | Baja                            | API    | Cerrado (2026-11-24) | El login no aplica el esquema del contrato v2                         |
-| DEF-005                                                                                           | Alta (por confirmar en staging) | API    | Abierto (2026-12-12) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s |
-| \1                                                                                                | DEF-007                         | Baja   | API                  | Abierto (2026-12-13)                                                  | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store` | \n  |
-| Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el   |
-| mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.   |
-| Vueltos a probar el 2026-11-18 sobre la rama `qa/cierre-def-001-def-002`, que reúne la corrección |
-| de DEF-001 (`37fc65a`, ajustada al contrato v2 en `11bb4c5`), la de DEF-002 (`0fc8d0f`, ya en     |
-| `main`) y `main` al día: los dos se cierran. Detalle en la sección "Cierre" de cada uno.          |
+| ID      | Severidad                       | Módulo | Estado               | Título                                                                                      |
+| ------- | ------------------------------- | ------ | -------------------- | ------------------------------------------------------------------------------------------- |
+| DEF-001 | Alta                            | Motor  | Cerrado (2026-11-18) | El redondeo a centavos por orden crea dinero                                                |
+| DEF-002 | Media                           | Motor  | Cerrado (2026-11-18) | Un tick con fecha futura nunca se considera obsoleto                                        |
+| DEF-003 | Media                           | API    | Cerrado (2026-11-21) | Una cantidad fuera de `DECIMAL(28,8)` responde 500                                          |
+| DEF-004 | Baja                            | API    | Cerrado (2026-11-24) | El login no aplica el esquema del contrato v2                                               |
+| DEF-005 | Alta (por confirmar en staging) | API    | Abierto (2026-12-12) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s                       |
+| DEF-006 | Alta                            | API    | Cerrado (2026-12-12) | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
+| DEF-007 | Baja                            | API    | Cerrado (2026-12-17) | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`            |
+
+Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
+mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
+Vueltos a probar el 2026-11-18 sobre la rama `qa/cierre-def-001-def-002`, que reúne la corrección
+de DEF-001 (`37fc65a`, ajustada al contrato v2 en `11bb4c5`), la de DEF-002 (`0fc8d0f`, ya en
+`main`) y `main` al día: los dos se cierran. Detalle en la sección "Cierre" de cada uno.
 
 DEF-003 y DEF-004 se probaron el 2026-11-21 sobre `main` en `4d12094`. DEF-003 se volvió a probar
 el mismo día sobre `main` en `268bf1e`, ya con la corrección del PR #21, y se cierra. DEF-004 se
@@ -285,3 +287,16 @@ debe.
 
 **Arreglo acordado**: `Cache-Control: private, no-store` en esas respuestas (Gerente, 2026-12-13).
 Quien lo corrija cambia ese `it.fails` a `it` en su PR (D-21).
+
+**Cierre** (2026-12-17)
+
+- Corrección del Backend en el PR #109 (`2f6ecfc`, en `main` desde el 2026-12-13): un hook `onSend`
+  en `apps/api/src/app.ts` pone `Cache-Control: private, no-store` en todas las respuestas de la
+  API, también en los errores, `/health` y las rutas inexistentes. Es más de lo que pedía el defecto.
+- En `tests/`, el PR solo pasó el caso `DEF-007` de `it.fails` a `it`; las comprobaciones son las
+  mismas (D-21).
+- Vuelto a probar con el CI, que corre con Postgres y falla si algún test queda saltado:
+  - antes, en `c00b9e1`: verde con `it.fails`, o sea que la cabecera faltaba;
+  - después, en `main` en `e0859c8`: verde con `it`, o sea que las tres rutas la mandan.
+- En local solo se corrió `apps/api/src/app.test.ts`, sin base (12 de 12). El test de integración
+  no, por la regla de ventanas del Gerente.

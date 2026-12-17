@@ -20,6 +20,7 @@ Cada paso sigue el flujo del rol: plan → OK del Gerente → carpeta propia
 | P7   | Runbook en borrador           | `docs/runbook.md`                | P5, P6 (comandos)               | Hecho (#65)   | 0,5      |
 | P7.1 | Script de alertas (D-32)      | —                                | P6, P7                          | En PR         | 0,5      |
 | P8   | Ruleset de `main`             | —                                | Gerente                         | No            | 0        |
+| P8.1 | E2E de Playwright en el CI    | —                                | Nada                            | En PR         | 0,5      |
 | P9   | Staging                       | Staging desplegado               | D-06, servidor, dominio, P5, P6 | No            | 1        |
 
 ## P1 — Alertas de `pnpm audit`
@@ -236,7 +237,19 @@ compartment <compartimento>`.
   leer; ver que el ciclo de 1 día la borra. **La restauración la prueba el Gerente:** baja la copia
   y la descifra en su PC con su llave privada; el `.dump` descifrado (no la llave) pasa a staging y
   se restaura con `db-restore.sh` (plan de QA §4.6). Después se apaga en staging.
-- **Estado:** plan aprobado el 2026-12-13; el script espera a staging (P9).
+- **Script (Gerente, 2026-12-13):** `infra/scripts/db-offsite.sh`, en PR
+  (`chore/infra-db-offsite`). Cifra solo con la llave pública, directo desde su archivo
+  (`--recipient-file`, sin llavero ni agente de gpg); si el archivo trae una privada, se niega.
+  Comprueba que la copia quedó cifrada para esa llave. Sale con 1 si falla gpg, la subida o
+  `pg_restore --list`. Pasos de Gpg4win para el Gerente: guía P9, sección F. Runbook §4.2.
+- **Verificación (2026-12-13, en local con GnuPG 2.4, un `postgres:17-alpine` suelto y un servidor
+  PUT falso; nada en Oracle):** sube un respaldo nuevo y no repite el mismo; con el servidor en 500
+  reintenta, sale con 1 y lo sube en la vuelta siguiente; sale con 1 con una llave privada, una
+  llave vencida, un respaldo dañado, una URL que no es de Oracle, una copia de más del máximo y
+  sin postgres. Las 3 copias recibidas se abren con la llave privada de prueba y son idénticas al
+  respaldo. La URL no sale en el log. shellcheck limpio.
+- **Estado:** script en PR; la configuración en Oracle y la prueba de restauración del Gerente
+  esperan a staging (P9).
 
 ## P7 — Runbook en borrador
 
@@ -369,6 +382,26 @@ dist/db/seed.js` con la imagen nueva. Se puede repetir y en producción no crea 
 - **Verificación:** `curl -s https://api.github.com/repos/jelondonom/CoinTradingLabs/rules/branches/main`
   ya no responde `[]`.
 - **Ojo:** si el repo vuelve a ser privado, GitHub Free no permite rulesets.
+
+## P8.1 — E2E de Playwright en el CI (pedido del Gerente, 2026-12-17)
+
+- **Objetivo:** que cada PR valide el flujo del participante sin cargar la máquina de QA. Reemplaza
+  la decisión del 2026-12-12 (P2 de QA: "no en el CI").
+- **Costo: 0.** Repo público y `ubuntu-latest`; nunca las "larger runners", que cobran.
+- **Cambio:** trabajo "E2E (Playwright)" en `ci.yml`, en paralelo con "Lint, test y build", con
+  Postgres 17 y Redis 8. Corre en todos los PR, un worker, sin reintentos. Playwright se detiene a
+  los 10 minutos y el trabajo a los 15, para alcanzar a guardar las trazas.
+- **Trazas:** si falla, 7 días en la corrida. Solo cuentas sintéticas de una base que ya se borró;
+  si algún día traen otra cosa, se apagan y se avisa al Gerente.
+- **Verificación (2026-12-17, en GitHub, rama de prueba ya borrada):** 4 corridas en verde (#244,
+  #245, #246 y #250, la última con la versión final); el trabajo tarda entre 84 y 160 s. Con
+  `position-confirm` renombrado a propósito (#248), rojo solo en el paso 5, en móvil y escritorio,
+  y la traza guardada. Las #247 y #249 fallaron por errores de los commits temporales en `ci.yml`,
+  no por el E2E.
+- **Obligatorio para fusionar:** después de 10 corridas seguidas sin fallos falsos (Gerente), y
+  cuando el Gerente active P8. La cuenta empieza con la corrida de este PR.
+- **Falta:** sumar el caso Q10 (caída del feed) cuando QA lo tenga en `main`.
+- **Estado:** en PR (`ci/e2e-playwright`).
 
 ## P9 — Staging
 
