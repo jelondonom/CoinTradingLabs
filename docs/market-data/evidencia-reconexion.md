@@ -20,6 +20,7 @@ Plan aprobado por el Gerente ese día. Todas las horas son de Colombia.
   `HTTPS_PROXY`. No se cambió código ni las URL de Binance.
 - Redis apuntaba a un puerto cerrado para no mezclar precios con otros agentes. Por eso `/health`
   respondió `degraded`, con `feed` y `database` en `up`.
+- El relleno del arranque terminó con 186 series, 0 fallidas y 79 887 velas, en 19,5 s.
 - Un cliente del WebSocket de market-data anotó cada `status` y cada hueco de más de 5 s entre
   ticks. Después de cada corte y al final se compararon las velas de la API, la tabla y las
   klines de Binance. El proxy y los scripts no están en el repo (Gerente, P2).
@@ -43,7 +44,8 @@ Los dos cruzan un cambio de vela de 5 minutos.
 | Relleno del historial                                              | 3,0 s, 0 fallidas | 2,3 s, 0 fallidas       |
 
 Reintentos del mercado spot en el corte A (`delayMs` del log): 600, 1302, 3983, 6313, 14330,
-25019, 21787, 29184 y 25718. La espera crece y no pasa de 30 s.
+25019, 21787, 29184 y 25718. Crece el tope, hasta 30 s; la espera es al azar entre la mitad del tope
+y el tope, y por eso a veces baja.
 
 ### Velas de los 31 símbolos
 
@@ -61,14 +63,18 @@ Se revisó desde las 12:41 en 1m, 12:40 en 5m y 12:00 en 1h, hasta las 16:00. La
 - Las 124 velas de 1m que quedaron enteras dentro de los cortes (4 minutos × 31 símbolos) son
   iguales a las de Binance: las trajo el historial.
 - Las velas armadas en vivo difieren de Binance un 0,47 % como mucho (NVDA, 15:49) y menos de
-  0,19 % en el 99 % de las de 1m y 5m. Es lo esperado: en vivo usamos el punto medio entre compra
-  y venta, y Binance usa el precio de cada operación. Las que cruzan un corte difieren como mucho
-  0,08 % en 1m y 5m, y 0,31 % en 1h.
+  0,19 % en el 99 % de las de 1m y 5m. Las que cruzan un corte, como mucho 0,08 % en 1m y 5m, y
+  0,31 % en 1h.
+- Una diferencia pequeña es normal: en vivo usamos el punto medio entre compra y venta, con 4 ticks
+  por segundo como mucho, y Binance usa el precio de cada operación. Que eso explique también las
+  más grandes, todas en los últimos minutos antes del cierre de la bolsa, queda [SIN VERIFICAR].
 
 ## Defecto encontrado: un intento de conexión puede quedar colgado 5 minutos
 
-En el corte B, market-data registró un solo reintento. El siguiente quedó esperando hasta que el
-proxy abrió, sin que `adapters/binance.ts` lo cancelara.
+En el corte B, market-data registró un solo reintento. El intento quedó en curso hasta que el proxy
+abrió, sin que `adapters/binance.ts` lo cancelara. El proxy sí vio conexiones nuevas cada 10 s, que
+es cuando él cerraba la anterior: las repetía Node por dentro, sin avisar a market-data. Los 3,8 s
+que tardó en volver dependen de eso.
 
 Se midió aparte con un servidor local que acepta la conexión y nunca contesta: `new WebSocket`
 (Node 24.22.1) tardó **306 s** en fallar. El vigilante de silencio solo revisa conexiones ya
@@ -79,9 +85,9 @@ No se corrige aquí: va en un plan aparte (regla del Gerente, 2026-12-12).
 
 ## G5: ¿30 s es poco para las acciones quietas?
 
-Tiempo sin precio por símbolo, sin contar los cortes ni el minuto siguiente. "Veces" es cuántas
-veces pasa a obsoleto y "%" qué parte del tiempo pasa así. Solo aparecen los símbolos con algún
-hueco de más de 30 s.
+Tiempo sin precio por símbolo, sin contar los cortes ni el minuto siguiente. "Veces" es cuántos
+huecos pasan del umbral y "%" qué parte del tiempo suman por encima de él. Hoy solo LLY llegó a
+`stale: true` fuera de los cortes, 2 veces: el hueco de XPTUSD terminó antes de la revisión.
 
 | Símbolo  | Abierta: hueco mayor | Abierta: más de 30 s | Cerrada: hueco mayor | Cerrada con 30 s | Cerrada con 60 s |
 | -------- | -------------------- | -------------------- | -------------------- | ---------------- | ---------------- |
