@@ -68,3 +68,62 @@ jobs:
           fi
           echo "Ningún test quedó saltado."
       - run: pnpm build
+
+  # El `globalSetup` de QA arma su entorno (base coin_qa_e2e, Redis /8, API, market-data con
+  # FEED=mock y la web) y lo borra al terminar: no depende de Binance. Ver tests/e2e/README.md.
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Los mismos servicios que el trabajo de arriba.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: coin
+          POSTGRES_PASSWORD: coin
+          POSTGRES_DB: coin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost -U coin -d coin"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:shared
+      # Sin caché del navegador: Playwright no la recomienda, restaurarla tarda como bajarlo.
+      - name: Instalar Chromium
+        run: pnpm --filter @coin/qa exec playwright install --with-deps chromium
+      # Playwright se detiene a los 10 minutos, antes que el trabajo (15): así alcanza a guardar las
+      # trazas aunque fallen muchos casos, que esperan 90 s cada uno.
+      - name: E2E en móvil y escritorio
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://coin:coin@localhost:5432/coin
+        run: pnpm --filter @coin/qa e2e --forbid-only --workers=1 --global-timeout=600000
+      # Cualquiera puede ver las trazas de un repo público. Solo pueden traer cuentas sintéticas de
+      # la base que ya se borró; si algún día traen otra cosa, este paso se quita (Gerente).
+      - name: Guardar trazas y capturas
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-trazas
+          path: /tmp/coin-qa-e2e-results/
+          retention-days: 7
+          if-no-files-found: ignore
