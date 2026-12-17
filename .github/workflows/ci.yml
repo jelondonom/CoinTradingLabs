@@ -111,10 +111,12 @@ jobs:
       # Sin caché del navegador: Playwright no la recomienda, restaurarla tarda como bajarlo.
       - name: Instalar Chromium
         run: pnpm --filter @coin/qa exec playwright install --with-deps chromium
+      # Playwright se detiene a los 10 minutos, antes que el trabajo (15): así alcanza a guardar las
+      # trazas aunque fallen muchos casos, que esperan 90 s cada uno.
       - name: E2E en móvil y escritorio
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://coin:coin@localhost:5432/coin
-        run: pnpm --filter @coin/qa e2e --forbid-only --workers=1
+        run: pnpm --filter @coin/qa e2e --forbid-only --workers=1 --global-timeout=600000
       # Cualquiera puede ver las trazas de un repo público. Solo pueden traer cuentas sintéticas de
       # la base que ya se borró; si algún día traen otra cosa, este paso se quita (Gerente).
       - name: Guardar trazas y capturas
