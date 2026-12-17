@@ -315,6 +315,8 @@ Aprobado por el Gerente el 2026-12-17 (P1 A, P2 A). Sin cambios de contrato ni d
 - Tests en `write-order.integration.test.ts`: las mismas órdenes dejan las mismas filas en las seis
   tablas, y los mismos eventos del WS, que el camino viejo (`testing/write-order-per-table.ts`);
   tope de consultas por tipo de orden; todo o nada; y dos procesos con el mismo `clientOrderId`.
+- Medido con 450 cuentas en local: p95 de 23 a 31 ms (antes, de 195 a 5.020 ms). Detalle en
+  `docs/api/def-005-diagnostico.md`. QA vuelve a correr propiedades y ráfaga antes de cerrar.
 
 ## Decisiones pendientes del Gerente
 

@@ -84,3 +84,26 @@ de unos 70 % de ocupación. Si staging no cumple, el arreglo 1, y el 2 solo si e
 - Los scripts de medición usan cerca del 2 % de la CPU del proceso (1 % más durante el perfil).
 - Variación grande entre rondas iguales (p95 de 1,0 a 2,7 s con pool 20).
 - Al terminar: Redis `/8` vacío y códigos y resúmenes de k6 borrados; no quedan fuera del repo.
+
+## Arreglo 1: antes y después (2026-12-17)
+
+El Gerente aprobó el arreglo 1. La orden se escribe en una sola sentencia y la vista de la cuenta
+sale de una sola consulta (`docs/api/plan-v0.1.md`, "DEF-005, arreglo 1").
+
+Ocho corridas de 14:40 a 14:52, alternando `main` (`e0859c8`) y la rama (`f67630f`): la misma
+ráfaga de QA, 450 cuentas, pool 20, el mismo equipo. "Con WS" es con los 450 WS de cuenta abiertos,
+como en el evento; el diagnóstico no midió ese caso.
+
+| Corrida   | p95 `main` | p95 rama | Consultas por orden | CPU por orden    | CPU API     |
+| --------- | ---------- | -------- | ------------------- | ---------------- | ----------- |
+| Sin WS, 1 | 1.293 ms   | 31 ms    | 10,6 → 6,0          | 7,6 ms → 3,4 ms  | 97 % → 49 % |
+| Sin WS, 2 | 195 ms     | 23 ms    | 10,8 → 6,0          | 6,1 ms → 2,5 ms  | 87 % → 37 % |
+| Con WS, 1 | 5.020 ms   | 28 ms    | 18,9 → 7,0          | 10,8 ms → 3,1 ms | 98 % → 45 % |
+| Con WS, 2 | 527 ms     | 25 ms    | 19,0 → 7,0          | 7,5 ms → 3,0 ms  | 98 % → 43 % |
+
+- En las 8: 9.100 órdenes en la base, 0 respuestas inesperadas, 0 repetidas con otra orden y 0
+  cuentas con el saldo distinto a su libro.
+- El p95 baja mucho más que la CPU porque el proceso deja de estar lleno: ya no se forma fila.
+- `main` cambia mucho entre rondas (la segunda sin WS queda en 195 ms); la rama, no. Durante las
+  corridas había otra medición liviana en la misma máquina.
+- Falta medir en staging (D-34): otro procesador y Linux. El arreglo 2 no hizo falta aquí.
