@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../../i18n/index.js';
-import { TICKET_STATUS_MESSAGE, ticketStatus, type TicketStatusInput } from './ticket-status.js';
+import {
+  TICKET_STATUS_MESSAGE,
+  ticketAnnouncement,
+  ticketStatus,
+  type TicketStatusInput,
+} from './ticket-status.js';
 
 const READY: TicketStatusInput = {
   connected: true,
@@ -48,5 +53,21 @@ describe('ticketStatus', () => {
     for (const key of Object.values(TICKET_STATUS_MESSAGE)) {
       expect(t(key, { symbol: 'BTCUSD', min: '10,00 USD' })).not.toMatch(/\{|^$/);
     }
+  });
+});
+
+describe('ticketAnnouncement: lo que oye el lector de pantalla (A6)', () => {
+  it('dice el estado, sin cifras que cambien con el precio', () => {
+    expect(ticketAnnouncement(READY, 'BTCUSD')).toBe(t('ticket.ready'));
+    expect(ticketAnnouncement({ ...READY, connected: false }, 'BTCUSD')).toBe(t('ticket.offline'));
+    expect(ticketAnnouncement({ ...READY, symbol: 'stale' }, 'BTCUSD')).toBe(
+      t('ticket.stale', { symbol: 'BTCUSD' }),
+    );
+  });
+
+  it('bajo el mínimo dice el mínimo, sin dejar la variable a la vista', () => {
+    const text = ticketAnnouncement({ ...READY, belowMinimum: true }, 'BTCUSD');
+    expect(text).not.toMatch(/[{}]/);
+    expect(text).not.toBe(t('ticket.ready'));
   });
 });

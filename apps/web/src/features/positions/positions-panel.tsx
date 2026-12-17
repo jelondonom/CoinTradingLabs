@@ -1,4 +1,5 @@
 import { PanelTabs } from '../../components/panel-tabs.js';
+import { t } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
 import { RankingControls, RankingView } from '../leaderboard/ranking-view.js';
 import { useUiStore } from '../../stores/ui-store.js';
@@ -35,13 +36,16 @@ export function PositionsPanel({ isDesktop }: { isDesktop: boolean }) {
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className={cx(shown !== 'positions' && 'hidden')}>
+          <h2 className="sr-only">{t('tabs.positions')}</h2>
           <PositionsView isDesktop={isDesktop} />
         </div>
         <div className={cx(shown !== 'history' && 'hidden')}>
+          <h2 className="sr-only">{t('tabs.history')}</h2>
           <HistoryView isDesktop={isDesktop} visible={historyVisible} />
         </div>
         {isDesktop && (
           <div className={cx(shown !== 'ranking' && 'hidden')}>
+            <h2 className="sr-only">{t('ranking.title')}</h2>
             <RankingView isDesktop visible={shown === 'ranking'} />
           </div>
         )}
