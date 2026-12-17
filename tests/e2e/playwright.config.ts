@@ -1,6 +1,7 @@
 /**
- * E2E con Playwright (paso 6 de QA, D-30). Solo en local y en staging, no en el CI (Gerente,
- * 2026-12-12). Dos proyectos en Chromium con los tamaños de `docs/qa/data-testid.md` (Q2).
+ * E2E con Playwright (paso 6 de QA, D-30). Corre en el CI en cada PR y en `main` (Gerente,
+ * 2026-12-17), y en local. Dos proyectos en Chromium con los tamaños de `docs/qa/data-testid.md`
+ * (Q2). El CI usa un solo worker (`--workers=1`, en `.github/workflows/ci.yml`).
  *
  *   pnpm --filter @coin/qa e2e
  */
