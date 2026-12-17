@@ -77,12 +77,13 @@ describe('AccountFiguresView', () => {
     expect(html).toContain('data-testid="account-equity"');
   });
 
-  it('mientras el WS de cuenta reconecta, las cifras se atenúan y lo dicen al lector', () => {
+  it('mientras el WS de cuenta reconecta, la etiqueta lleva ◌, sin atenuar, y lo dicen al lector', () => {
     const stale = render(ACCOUNT, 'reconnecting');
-    expect(stale).toContain('opacity-60');
+    expect(stale.match(/◌/g)).toHaveLength(ALL.length);
+    expect(stale).not.toContain('opacity-');
     expect(element(stale, 'account-equity')).toContain(t('account.updating'));
     const live = render(ACCOUNT, 'open');
-    expect(live).not.toContain('opacity-60');
+    expect(live).not.toContain('◌');
     expect(live).not.toContain(t('account.updating'));
   });
 
