@@ -27,29 +27,29 @@ sean correctos y que el ranking sea justo. El evento dura dos días y no hay seg
 
 ## 3. Riesgos, de mayor a menor
 
-Prioridad = impacto × probabilidad. P0 bloquea el Go; P1 se cierra antes del simulacro; P2 antes
+Prioridad = impacto × probabilidad. P0 bloquea el Go; P1 se cierra antes del simulacro (V1.0); P2 antes
 del congreso.
 
-| N.º | Riesgo                                                                                                                 | Prioridad | Cómo se prueba                        | Estado                                                                                                                                                                          |
-| --- | ---------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | Dinero creado o perdido por redondeo                                                                                   | P0        | Propiedades sobre el motor            | DEF-001 cerrado (D-01)                                                                                                                                                          |
-| R2  | El saldo no coincide con el libro contable                                                                             | P0        | Propiedades; SQL sobre Postgres       | Motor en verde; base pendiente                                                                                                                                                  |
-| R3  | El ranking mostrado no coincide con el reconstruido                                                                    | P0        | `pnpm audit:leaderboard`              | Sin diferencias en local (2026-12-13, `tests/audit/`); falta correrla en staging y en el evento (paso 5)                                                                        |
-| R4  | Órdenes ejecutadas a un precio obsoleto o que nadie publicó                                                            | P0        | Propiedades; resiliencia del feed     | DEF-002 cerrado; feed pendiente                                                                                                                                                 |
-| R5  | Una cuenta lee o modifica datos de otra                                                                                | P0        | `tests/security/`                     | Cubierto en REST, el WS de cuenta (paso 2) y `GET /leaderboard` (2026-12-13: solo los campos del contrato, sin ids ni códigos, sin cruzar competencias); DEF-007 (Baja) abierto |
-| R6  | Órdenes duplicadas por reintentos o concurrencia                                                                       | P0        | Integración con Postgres; ráfagas k6  | Pendiente                                                                                                                                                                       |
-| R7  | Caída o degradación con 500 usuarios                                                                                   | P0        | k6: WebSocket y ráfagas de órdenes    | WS local pasa; falta staging                                                                                                                                                    |
-| R8  | Multicuentas y cuentas coordinadas                                                                                     | P0        | Señales en `tests/audit/`; reglamento | Reglamento en borrador                                                                                                                                                          |
-| R17 | Bloqueo masivo del login por IP compartida (wifi del evento o proxy mal configurado)                                   | P0        | `tests/security/`; ráfaga en staging  | Cerrado en local (D-23, PR #40): 5 casos en verde como `it`; falta la ráfaga en staging (paso 5)                                                                                |
-| R9  | Límite de peticiones en login y órdenes que no frena el abuso                                                          | P1        | `tests/security/`; k6                 | Límite en `main` (PR #17); números de D-13 validados (Gerente, 2026-11-25)                                                                                                      |
-| R10 | Caída del feed: la pantalla y el motor se contradicen                                                                  | P1        | Resiliencia con feed simulado         | Pendiente                                                                                                                                                                       |
-| R11 | Pérdida de datos al reiniciar la API o restaurar la base                                                               | P1        | Simulacro de restauración             | Sin respaldos todavía                                                                                                                                                           |
-| R12 | Sesión robada o compartida: token de 7 días sin revocación                                                             | P1        | `tests/security/`                     | Riesgo residual parcial, aceptado para V0.1 (D-24); vencimiento, firma, revocación y logout con el WS abierto probados (paso 2)                                                 |
-| R13 | Explotar el gap al abrir la ventana de la competencia                                                                  | P1        | Propiedades con reloj controlado      | Parcial (R2 de las propiedades)                                                                                                                                                 |
-| R14 | Flujo completo roto en móvil                                                                                           | P1        | Playwright con emulación de móvil     | Sin flujo de órdenes en la web                                                                                                                                                  |
-| R15 | Dependencias vulnerables                                                                                               | P2        | `pnpm audit`                          | 0 críticas, 0 altas, 0 moderadas y 1 baja, solo dev (2026-12-12, con el override de D-30, PR #84)                                                                               |
-| R16 | Cabeceras, CORS y TLS mal configurados                                                                                 | P2        | OWASP ZAP contra staging              | Sin staging                                                                                                                                                                     |
-| R18 | El WS de cuenta no limita sockets por cuenta: una cuenta puede abrir muchos y gastar memoria y conexiones del servidor | P2        | Sin prueba en V0.1                    | Riesgo aceptado para V0.1, prioridad baja (Gerente, 2026-12-04)                                                                                                                 |
+| N.º | Riesgo                                                                                                                 | Prioridad | Cómo se prueba                        | Estado                                                                                                                                                                                        |
+| --- | ---------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Dinero creado o perdido por redondeo                                                                                   | P0        | Propiedades sobre el motor            | DEF-001 cerrado (D-01)                                                                                                                                                                        |
+| R2  | El saldo no coincide con el libro contable                                                                             | P0        | Propiedades; SQL sobre Postgres       | Motor en verde; base pendiente                                                                                                                                                                |
+| R3  | El ranking mostrado no coincide con el reconstruido                                                                    | P0        | `pnpm audit:leaderboard`              | Sin diferencias en local (2026-12-13, `tests/audit/`); falta correrla en staging y en el evento (paso 5)                                                                                      |
+| R4  | Órdenes ejecutadas a un precio obsoleto o que nadie publicó                                                            | P0        | Propiedades; resiliencia del feed     | DEF-002 cerrado; feed pendiente                                                                                                                                                               |
+| R5  | Una cuenta lee o modifica datos de otra                                                                                | P0        | `tests/security/`                     | Cubierto en REST, el WS de cuenta (paso 2) y `GET /leaderboard` (2026-12-13: solo los campos del contrato, sin ids ni códigos, sin cruzar competencias); DEF-007 (Baja) cerrado el 2026-12-17 |
+| R6  | Órdenes duplicadas por reintentos o concurrencia                                                                       | P0        | Integración con Postgres; ráfagas k6  | Pendiente                                                                                                                                                                                     |
+| R7  | Caída o degradación con 500 usuarios                                                                                   | P0        | k6: WebSocket y ráfagas de órdenes    | WS local pasa; falta staging                                                                                                                                                                  |
+| R8  | Multicuentas y cuentas coordinadas                                                                                     | P0        | Señales en `tests/audit/`; reglamento | Reglamento en borrador                                                                                                                                                                        |
+| R17 | Bloqueo masivo del login por IP compartida (wifi del evento o proxy mal configurado)                                   | P0        | `tests/security/`; ráfaga en staging  | Cerrado en local (D-23, PR #40): 5 casos en verde como `it`; falta la ráfaga en staging (paso 5)                                                                                              |
+| R9  | Límite de peticiones en login y órdenes que no frena el abuso                                                          | P1        | `tests/security/`; k6                 | Límite en `main` (PR #17); números de D-13 validados (Gerente, 2026-11-25)                                                                                                                    |
+| R10 | Caída del feed: la pantalla y el motor se contradicen                                                                  | P1        | Resiliencia con feed simulado         | Pendiente                                                                                                                                                                                     |
+| R11 | Pérdida de datos al reiniciar la API o restaurar la base                                                               | P1        | Simulacro de restauración             | Sin respaldos todavía                                                                                                                                                                         |
+| R12 | Sesión robada o compartida: token de 7 días sin revocación                                                             | P1        | `tests/security/`                     | Riesgo residual parcial, aceptado para V0.1 (D-24); vencimiento, firma, revocación y logout con el WS abierto probados (paso 2)                                                               |
+| R13 | Explotar el gap al abrir la ventana de la competencia                                                                  | P1        | Propiedades con reloj controlado      | Parcial (R2 de las propiedades)                                                                                                                                                               |
+| R14 | Flujo completo roto en móvil                                                                                           | P1        | Playwright con emulación de móvil     | Sin flujo de órdenes en la web                                                                                                                                                                |
+| R15 | Dependencias vulnerables                                                                                               | P2        | `pnpm audit`                          | 0 críticas, 0 altas, 0 moderadas y 1 baja, solo dev (2026-12-12, con el override de D-30, PR #84)                                                                                             |
+| R16 | Cabeceras, CORS y TLS mal configurados                                                                                 | P2        | OWASP ZAP contra staging              | Sin staging                                                                                                                                                                                   |
+| R18 | El WS de cuenta no limita sockets por cuenta: una cuenta puede abrir muchos y gastar memoria y conexiones del servidor | P2        | Sin prueba en V0.1                    | Riesgo aceptado para V0.1, prioridad baja (Gerente, 2026-12-04)                                                                                                                               |
 
 ### Riesgos vistos al leer el código, todavía sin probar
 
@@ -161,7 +161,7 @@ del bloqueo de la fila.
     Backend (D-27). La alerta sobre ese `warn` y el plan B para subir el techo son del runbook del
     Arquitecto; QA los mide en la ráfaga hostil de staging.
 
-  - **Staging y simulacro** (fase 2):
+  - **Staging** (fase 2):
     - por el proxy, el `request.ip` del log es la IP del cliente, no la de Caddy;
     - ráfaga de apertura: 450 logins desde una sola IP, con entre 10 % y 20 % de errores de tipeo
       y sus reintentos. Criterio de Go: ningún código válido recibe 429;
@@ -199,8 +199,8 @@ del bloqueo de la fila.
   En vivo y en la foto, solo los campos del contrato; ningún `accountId`, `userId`, código, hash del
   código ni id de competencia en el cuerpo o en las cabeceras; `isMe` y `me` solo de la cookie; sin
   cruzar competencias; 401 sin cookie y 400 con un corte inválido. Prueba de romper: `accountId` en
-  las filas da rojo. DEF-007 (`Cache-Control`) con `it.fails`, que se pone en rojo con la cabecera
-  agregada.
+  las filas da rojo. DEF-007 (`Cache-Control`) se reportó con `it.fails`; el PR #109 lo corrigió y
+  pasó a `it`.
 - `pnpm audit:leaderboard`, de solo lectura, corre la misma reconstrucción contra staging y el
   evento (paso 5, P1 del Gerente), con los precios de cada foto en `audit_log` (D-19).
 - Se corre antes de cada premiación. Cualquier diferencia bloquea la premiación.
@@ -220,9 +220,11 @@ del bloqueo de la fila.
 | Restauración de respaldo verificada                                                                | Sin probar        |
 | Recuperación tras caída del feed verificada                                                        | Sin probar        |
 | Auditoría del ranking sin diferencias                                                              | Sin probar        |
-| Simulacro con usuarios reales y hallazgos cerrados                                                 | Sin fecha         |
 | Ráfaga de apertura (450 logins desde una IP, 10–20 % de errores): ningún código válido recibe 429  | Sin probar        |
 | Ráfaga hostil: de la alerta del 50 % al reingreso de dispositivos nuevos en 5 min o menos (plan B) | Sin probar        |
+
+El simulacro con usuarios reales ya no es criterio de V0.1: pasa al Go/No-Go de V1.0 (Gerente,
+2026-12-17).
 
 ## 6. Lo que QA necesita de cada agente
 
@@ -263,7 +265,8 @@ para la aprobación del ranking). Siguen abiertas:
 
 1. Sanciones y proceso de descargos del reglamento.
 2. Cómo se verifica una persona por cuenta.
-3. Fecha y participantes del simulacro general, al menos dos semanas antes del congreso.
+3. Fecha y participantes del simulacro general, al menos dos semanas antes del congreso. Es de V1.0
+   (Gerente, 2026-12-17) y no frena V0.1.
 
 Resuelto: la excepción de cierre total por menos de 10 USD quedó en D-31.
 
@@ -281,7 +284,7 @@ Orden aprobado por el Gerente el 2026-11-27:
 1. fase 2 en local (pasos 1 a 4);
 2. con staging (D-06), el paso 5;
 3. el E2E cuando exista el flujo completo (paso 6);
-4. al final, simulacro y Go/No-Go (paso 7).
+4. al final, Go/No-Go (paso 7). El simulacro pasó a V1.0 (Gerente, 2026-12-17).
 
 Cada paso sigue el flujo de `docs/agents/qa-seguridad.md`: plan, OK del Gerente, implementar,
 `pnpm infra:up`, `pnpm test` (0 omitidos), `pnpm lint`, `/code-review` y PR. Una casilla del
@@ -448,12 +451,12 @@ checklist se marca solo con su evidencia, en el mismo PR.
     velas de 1 minuto del feed simulado y el cambio a 5m se prueba con la temporalidad elegida. Entre
     el PR #91 y este PR, el E2E de `main` fallaba en el paso 2.
 
-### Paso 7 — Simulacro y Go/No-Go (al final; 1 sesión)
+### Paso 7 — Go/No-Go (al final; 1 sesión)
 
 - **Objetivo:** la casilla "Reporte Go/No-Go de V0.1".
 - **Entregable:** `docs/qa/go-no-go-v0.1.md`, con cada criterio de §5 y su evidencia.
-- **Depende de:** los pasos 1 a 6 y la fecha del simulacro (G4).
+- **Depende de:** los pasos 1 a 6. El simulacro (G4) ya no cuenta: pasó a V1.0 (Gerente, 2026-12-17).
 - **Borrador (2026-12-12, pedido del Gerente):** `docs/qa/go-no-go-v0.1.md`, con lo medido y lo que
-  falta. Veredicto provisional: No-Go hasta staging y el simulacro.
+  falta. Veredicto provisional: No-Go hasta staging.
 
 **Total estimado: 7,5 a 8,5 sesiones.** Los pasos 1 a 4 (3,5 sesiones) se pueden hacer ya.
