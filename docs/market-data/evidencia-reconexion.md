@@ -67,7 +67,8 @@ Se revisó desde las 12:41 en 1m, 12:40 en 5m y 12:00 en 1h, hasta las 16:00. La
   0,31 % en 1h.
 - Una diferencia pequeña es normal: en vivo usamos el punto medio entre compra y venta, con 4 ticks
   por segundo como mucho, y Binance usa el precio de cada operación. Que eso explique también las
-  más grandes, todas en los últimos minutos antes del cierre de la bolsa, queda [SIN VERIFICAR].
+  12 más grandes (0,31 % a 0,47 %), todas entre las 15:45 y el cierre de la bolsa, queda
+  [SIN VERIFICAR].
 
 ## Defecto encontrado: un intento de conexión puede quedar colgado 5 minutos
 
