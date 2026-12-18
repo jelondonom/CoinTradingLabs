@@ -80,6 +80,8 @@ export type KlinesClientOptions = {
   spotUrl: string;
   /** URL base de la API REST de futuros, sin ruta. */
   futuresUrl: string;
+  /** Tope de cada pedido, de conectar al último byte. Por defecto 10 s. */
+  requestTimeoutMs?: number;
   /** Inyectables para tests. */
   fetch?: typeof fetch;
   now?: () => number;
@@ -90,6 +92,7 @@ export class BinanceKlinesClient {
   private readonly baseUrls: Record<BinanceMarket, string>;
   private readonly fetchFn: typeof fetch;
   private readonly now: () => number;
+  private readonly requestTimeoutMs: number;
 
   constructor(options: KlinesClientOptions) {
     this.baseUrls = {
@@ -98,6 +101,7 @@ export class BinanceKlinesClient {
     };
     this.fetchFn = options.fetch ?? fetch;
     this.now = options.now ?? Date.now;
+    this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   async fetch({ symbol, interval, startTime, limit }: KlinesRequest): Promise<KlinesResult> {
@@ -106,7 +110,9 @@ export class BinanceKlinesClient {
     if (startTime !== undefined) params.set('startTime', String(startTime));
     const url = `${this.baseUrls[source.market]}${KLINES_PATH[source.market]}?${params}`;
 
-    const response = await this.fetchFn(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    const response = await this.fetchFn(url, {
+      signal: AbortSignal.timeout(this.requestTimeoutMs),
+    });
     if (!response.ok) {
       // Sin leer ni cancelar el cuerpo, la conexión queda ocupada hasta el recolector de basura.
       await response.body?.cancel().catch(() => undefined);
