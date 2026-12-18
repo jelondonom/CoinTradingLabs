@@ -14,7 +14,7 @@
 | DEF-005 | Alta (por confirmar en staging) | API         | Por confirmar en staging (2026-12-18) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s                       |
 | DEF-006 | Alta                            | API         | Cerrado (2026-12-12)                  | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
 | DEF-007 | Baja                            | API         | Cerrado (2026-12-17)                  | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`            |
-| DEF-008 | Media                           | Market-data | Abierto (2026-12-18)                  | Si Binance acepta la conexión y no contesta, market-data tarda unos 5 min en reintentar     |
+| DEF-008 | Media                           | Market-data | Cerrado (2026-12-18)                  | Si Binance acepta la conexión y no contesta, market-data tarda unos 5 min en reintentar     |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -342,5 +342,19 @@ con Node 24.22.1. Durante ese tiempo no hay reintento.
   que acepta y nunca contesta, y `new WebSocket` hacia él. El primer evento fue `error` a los
   **304,7 s**; antes no hubo ni `open` ni `close`. Coincide con los 306 s de Datos.
 
-**Cierre**: cuando el PR de Datos esté en `main`, QA vuelve a probar con su test (un intento que no
-abre se corta y se reintenta) y cierra el defecto aquí.
+**Cierre** (2026-12-18)
+
+- Corrección de Datos en el PR #122, en `main` en `2cd8762`: `connectTimeoutMs`, 10 s por defecto. Si
+  la conexión no abre a tiempo, se corta y entra a los reintentos de siempre con la causa
+  `sin respuesta al conectar`.
+- Vuelto a probar por QA sobre `2cd8762`, con Node 24.22.1:
+  - el adaptador real, con sus valores por defecto, contra un servidor local que acepta y nunca
+    contesta: primer corte a los **10,0 s** y segundo a los 20,7 s. Antes, 304,7 s sin reintento;
+  - `binance.test.ts` y `binance-klines.test.ts`: 26 de 26 en verde. Si el corte no hace nada, los dos
+    tests de DEF-008 del adaptador dan rojo;
+  - CI de `main` en `2cd8762` en verde, con el E2E.
+- La prueba con `FEED=live` y un proxy mudo es de Datos (`docs/market-data/plan-v0.1.md`)
+  [SIN VERIFICAR POR QA].
+- **Queda fuera de este cierre:** cortar el intento no libera su conexión TCP. Según Datos, mientras
+  Binance acepte sin contestar, cada intento cortado deja una conexión abierta
+  [SIN VERIFICAR POR QA]. Datos lo reporta al Gerente aparte.
