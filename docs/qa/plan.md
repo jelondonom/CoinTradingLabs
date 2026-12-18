@@ -38,7 +38,7 @@ del congreso.
 | R4  | Órdenes ejecutadas a un precio obsoleto o que nadie publicó                                                            | P0        | Propiedades; resiliencia del feed     | DEF-002 cerrado; feed pendiente                                                                                                                                                               |
 | R5  | Una cuenta lee o modifica datos de otra                                                                                | P0        | `tests/security/`                     | Cubierto en REST, el WS de cuenta (paso 2) y `GET /leaderboard` (2026-12-13: solo los campos del contrato, sin ids ni códigos, sin cruzar competencias); DEF-007 (Baja) cerrado el 2026-12-17 |
 | R6  | Órdenes duplicadas por reintentos o concurrencia                                                                       | P0        | Integración con Postgres; ráfagas k6  | Pendiente                                                                                                                                                                                     |
-| R7  | Caída o degradación con 500 usuarios                                                                                   | P0        | k6: WebSocket y ráfagas de órdenes    | WS local pasa; falta staging                                                                                                                                                                  |
+| R7  | Caída o degradación con 500 usuarios                                                                                   | P0        | k6: WebSocket y ráfagas de órdenes    | WS local y ráfagas de órdenes locales pasan (p95 de 14,4 ms, 2026-12-18); falta staging                                                                                                       |
 | R8  | Multicuentas y cuentas coordinadas                                                                                     | P0        | Señales en `tests/audit/`; reglamento | Señales S1–S4 en `tests/audit/`, verificadas en local (2026-12-18) con umbrales provisionales; reglamento en borrador                                                                         |
 | R17 | Bloqueo masivo del login por IP compartida (wifi del evento o proxy mal configurado)                                   | P0        | `tests/security/`; ráfaga en staging  | Cerrado en local (D-23, PR #40): 5 casos en verde como `it`; falta la ráfaga en staging (paso 5)                                                                                              |
 | R9  | Límite de peticiones en login y órdenes que no frena el abuso                                                          | P1        | `tests/security/`; k6                 | Límite en `main` (PR #17); números de D-13 validados (Gerente, 2026-11-25)                                                                                                                    |
@@ -369,7 +369,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   C4, C5). Riesgo bajo aceptado (Gerente, 2026-12-10): el mismo `clientOrderId` con otro cuerpo
   devuelve la orden original sin avisar (C5).
 
-### Paso 4 — k6 de ráfagas en local (corrido; p95 pendiente por DEF-005)
+### Paso 4 — k6 de ráfagas en local (hecho el 2026-12-18)
 
 - **Objetivo:** la casilla "k6 de ráfagas contra `POST /orders`" y la parte local de D-13.
 - **Archivos:**
@@ -400,6 +400,10 @@ checklist se marca solo con su evidencia, en el mismo PR.
   no hay 500. DEF-005 se confirma en staging (paso 5).
 - **DEF-006 cerrado (2026-12-12):** con el PR #83, 0 respuestas 500 en la misma ráfaga; el p95
   sigue en 2,56 s (DEF-005, staging).
+- **Con el arreglo de DEF-005 (2026-12-18, pedido del Gerente):** PR #116 en `main` (`3ec5b4b`). Dos
+  corridas de 450 cuentas: p95 de 14,4 y 16,9 ms, 0 respuestas inesperadas, límite y login como
+  antes, base que cuadra; propiedades 29/29. Casilla local marcada. DEF-005 queda por confirmar en
+  staging (paso 5).
 
 ### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
 
