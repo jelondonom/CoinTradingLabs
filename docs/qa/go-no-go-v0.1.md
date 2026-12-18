@@ -30,17 +30,17 @@ Los demás conservan su número.
 
 ## Riesgos P0 (`plan.md` §3)
 
-| Riesgo                                  | Estado                                                                                                                          |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| R1 Dinero creado por redondeo           | Cerrado: DEF-001 y 23 propiedades en verde (`tests/properties/`)                                                                |
-| R2 Saldo distinto del libro             | Motor y concurrencia en verde; `verify-orders.ts` cuadra 450 cuentas después de cada ráfaga. Falta la reconciliación en staging |
-| R3 Ranking distinto del reconstruido    | Sin diferencias en local (criterio 6); falta staging                                                                            |
-| R4 Órdenes a precio obsoleto            | DEF-002 cerrado; la caída del feed sigue sin probar (criterio 5)                                                                |
-| R5 Una cuenta lee datos de otra         | REST, WS de cuenta y `GET /leaderboard` en verde (2026-12-13). DEF-007 (Baja, `Cache-Control`) cerrado el 2026-12-17            |
-| R6 Órdenes duplicadas                   | Cubierto: 7 casos de concurrencia con dos instancias (paso 3) y 0 respuestas distintas en 893 reintentos bajo carga             |
-| R7 Caída con 500 usuarios               | Abierto: criterios 1 y 2                                                                                                        |
-| R8 Multicuentas                         | Reglamento en borrador; las señales de `tests/audit/` siguen pendientes                                                         |
-| R17 Bloqueo del login por IP compartida | Cerrado en local (D-23); falta la ráfaga en staging (criterio 8)                                                                |
+| Riesgo                                  | Estado                                                                                                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| R1 Dinero creado por redondeo           | Cerrado: DEF-001 y 23 propiedades en verde (`tests/properties/`)                                                                         |
+| R2 Saldo distinto del libro             | Motor y concurrencia en verde; `verify-orders.ts` cuadra 450 cuentas después de cada ráfaga. Falta la reconciliación en staging          |
+| R3 Ranking distinto del reconstruido    | Sin diferencias en local (criterio 6); falta staging                                                                                     |
+| R4 Órdenes a precio obsoleto            | DEF-002 cerrado; la caída del feed sigue sin probar (criterio 5)                                                                         |
+| R5 Una cuenta lee datos de otra         | REST, WS de cuenta y `GET /leaderboard` en verde (2026-12-13). DEF-007 (Baja, `Cache-Control`) cerrado el 2026-12-17                     |
+| R6 Órdenes duplicadas                   | Cubierto: 7 casos de concurrencia con dos instancias (paso 3) y 0 respuestas distintas en 893 reintentos bajo carga                      |
+| R7 Caída con 500 usuarios               | Abierto: criterios 1 y 2                                                                                                                 |
+| R8 Multicuentas                         | Reglamento en borrador; señales S1–S4 en `tests/audit/` con umbrales provisionales (el simulacro pasó a V1.0); faltan las de dispositivo |
+| R17 Bloqueo del login por IP compartida | Cerrado en local (D-23); falta la ráfaga en staging (criterio 8)                                                                         |
 
 ## Otras casillas de QA
 
