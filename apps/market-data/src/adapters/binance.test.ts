@@ -1,5 +1,4 @@
-import { createServer, type Socket } from 'node:net';
-import type { AddressInfo } from 'node:net';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { SYMBOLS, type Tick } from '@coin/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FUTURES_MESSAGES, SPOT_MESSAGES } from '../normalizer/binance.fixtures.js';
@@ -295,17 +294,14 @@ describe('BinanceFeedAdapter', () => {
 });
 
 describe('BinanceFeedAdapter contra un servidor que acepta y nunca contesta (DEF-008)', () => {
-  it('corta el intento de conexión, cierra el socket y reintenta', async () => {
+  it('corta cada intento de conexión y reintenta', async () => {
     // Acepta la conexión TCP y nunca responde al upgrade: sin límite propio, `new WebSocket`
-    // de Node tarda unos 5 minutos en fallar (medido en el paso 6).
+    // de Node tarda unos 5 minutos en fallar (medido en el paso 6). Que Node suelte la conexión
+    // cortada depende de su versión: no se prueba aquí.
     const accepted: Socket[] = [];
-    let closedByClient = 0;
     const server = createServer((socket) => {
       accepted.push(socket);
       socket.on('error', () => undefined);
-      socket.on('close', () => {
-        closedByClient += 1;
-      });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -324,16 +320,14 @@ describe('BinanceFeedAdapter contra un servidor que acepta y nunca contesta (DEF
     });
     try {
       await feed.start({ onTick: () => undefined, onStatus: () => undefined });
-      await vi.waitFor(() => expect(accepted.length).toBeGreaterThanOrEqual(2), {
-        timeout: 3_000,
-      });
-      expect(warnings[0]).toMatchObject({
-        message: 'binance: mercado caído, se reintenta',
-        details: { market: 'spot', cause: 'sin respuesta al conectar', attempt: 1 },
-      });
-      await vi.waitFor(() => expect(closedByClient).toBeGreaterThanOrEqual(1), {
-        timeout: 3_000,
-      });
+      // El segundo corte solo ocurre si hubo un segundo intento.
+      await vi.waitFor(() => expect(warnings).toHaveLength(2), { timeout: 3_000 });
+      for (const [index, warning] of warnings.entries()) {
+        expect(warning).toMatchObject({
+          message: 'binance: mercado caído, se reintenta',
+          details: { market: 'spot', cause: 'sin respuesta al conectar', attempt: index + 1 },
+        });
+      }
     } finally {
       await feed.stop();
       for (const socket of accepted) socket.destroy();
