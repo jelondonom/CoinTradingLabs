@@ -42,11 +42,11 @@ del congreso.
 | R8  | Multicuentas y cuentas coordinadas                                                                                     | P0        | Señales en `tests/audit/`; reglamento | Señales S1–S4 en `tests/audit/`, verificadas en local (2026-12-18) con umbrales provisionales; reglamento en borrador                                                                         |
 | R17 | Bloqueo masivo del login por IP compartida (wifi del evento o proxy mal configurado)                                   | P0        | `tests/security/`; ráfaga en staging  | Cerrado en local (D-23, PR #40): 5 casos en verde como `it`; falta la ráfaga en staging (paso 5)                                                                                              |
 | R9  | Límite de peticiones en login y órdenes que no frena el abuso                                                          | P1        | `tests/security/`; k6                 | Límite en `main` (PR #17); números de D-13 validados (Gerente, 2026-11-25)                                                                                                                    |
-| R10 | Caída del feed: la pantalla y el motor se contradicen                                                                  | P1        | Resiliencia con feed simulado         | Pendiente                                                                                                                                                                                     |
+| R10 | Caída del feed: la pantalla y el motor se contradicen                                                                  | P1        | Resiliencia con feed simulado         | E2E de Q10 en verde en local (2026-12-18): WS caído y proveedor sin precios; falta el corte real en staging                                                                                   |
 | R11 | Pérdida de datos al reiniciar la API o restaurar la base                                                               | P1        | Simulacro de restauración             | Sin respaldos todavía                                                                                                                                                                         |
 | R12 | Sesión robada o compartida: token de 7 días sin revocación                                                             | P1        | `tests/security/`                     | Riesgo residual parcial, aceptado para V0.1 (D-24); vencimiento, firma, revocación y logout con el WS abierto probados (paso 2)                                                               |
 | R13 | Explotar el gap al abrir la ventana de la competencia                                                                  | P1        | Propiedades con reloj controlado      | Parcial (R2 de las propiedades)                                                                                                                                                               |
-| R14 | Flujo completo roto en móvil                                                                                           | P1        | Playwright con emulación de móvil     | Los 7 pasos en verde, en el CI y en local (paso 6); falta la caída del feed (Q10)                                                                                                             |
+| R14 | Flujo completo roto en móvil                                                                                           | P1        | Playwright con emulación de móvil     | Los 7 pasos en verde, en el CI y en local (paso 6); caída del feed (Q10) en verde en local                                                                                                    |
 | R15 | Dependencias vulnerables                                                                                               | P2        | `pnpm audit`                          | 0 críticas, 0 altas, 0 moderadas y 1 baja, solo dev (2026-12-12, con el override de D-30, PR #84)                                                                                             |
 | R16 | Cabeceras, CORS y TLS mal configurados                                                                                 | P2        | OWASP ZAP contra staging              | Sin staging                                                                                                                                                                                   |
 | R18 | El WS de cuenta no limita sockets por cuenta: una cuenta puede abrir muchos y gastar memoria y conexiones del servidor | P2        | Sin prueba en V0.1                    | Riesgo aceptado para V0.1, prioridad baja (Gerente, 2026-12-04)                                                                                                                               |
@@ -441,7 +441,16 @@ checklist se marca solo con su evidencia, en el mismo PR.
     - `history-row` sin `data-error-code`: rojo en el caso del mínimo.
   - Depende de que el proxy de Vite lea los puertos de variables de entorno (P1: lo hace el
     Frontend). Se probó con ese mismo cambio, hecho en local.
-  - Falta la caída del feed (Q10).
+  - Caída del feed (Q10): ver más abajo.
+- **Caída del feed, Q10 (2026-12-18, ventana del Gerente):** `tests/e2e/feed-down.q10.ts` con
+  `pnpm e2e:q10` (plan aprobado el 2026-12-13). Casos A (market-data detenido de verdad y vuelto a
+  levantar) y B (grabación con 50 s sin precios), en móvil y escritorio: 4 de 4 en verde en 3,2 min
+  sobre `main` en `388d876`, y los puertos 3100, 3101 y 5273 libres al terminar.
+  - Prueba de romper, con cambios locales en `apps/web` que no se subieron: sin obsoleto por
+    desconexión, sin `connection-banner` o sin reconexión dan rojo en A; sin el obsoleto del
+    servidor, rojo en B.
+  - Una falla forzada a mitad del caso A deja el 3101 libre, sin procesos, PID ni base sobrantes.
+  - No corre en el CI. Falta el corte real de red en staging (criterio 5).
 - **En el CI (2026-12-17):** el Gerente cambió su P2 del 2026-12-12 ("no en el CI"). El trabajo "E2E
   (Playwright)" corre en cada PR y en `main` (Arquitecto, PR #113; detalle en P8.1 de
   `docs/infra/plan-v0.1.md`). Primera corrida en `main`: verde en `7333e4c`, con los 10 casos.
