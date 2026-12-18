@@ -291,19 +291,26 @@ Plan aprobado el 2026-12-18 (Media).
   defecto. El tope ahora es configurable (`requestTimeoutMs`) para probarlo contra el mismo
   servidor mudo.
 - **Tests:** en `adapters/binance.test.ts`, uno con un servidor local real que acepta y nunca
-  contesta. Sin el arreglo falla: solo llega una conexión y nunca hay reintento. También hay tres
-  con timers falsos: corta a los 10 s, no corta una conexión que abre a tiempo, y `stop()` a mitad
-  de la conexión. En `history/binance-klines.test.ts`, el pedido falla a su tope y cierra la
-  conexión. 195 tests de market-data en verde, con `pnpm lint` y `pnpm build`.
+  contesta: dos intentos seguidos se cortan con `sin respuesta al conectar`. Sin el arreglo falla,
+  porque no hay ningún corte. También hay tres con timers falsos: corta a los 10 s, no corta una
+  conexión que abre a tiempo, y `stop()` a mitad de la conexión. En `history/binance-klines.test.ts`,
+  el pedido falla a su tope. 195 tests de market-data en verde, con `pnpm lint` y `pnpm build`.
 - **En vivo (2026-12-18, `FEED=live`, puerto 3011, en memoria):** proxy local mudo 2 minutos, que
   acepta los intentos nuevos y nunca contesta. El silencio se detectó a los 31 s. Después, cada
   intento se cortó a los 10 s con esperas de 1975 a 26 413 ms, y el feed volvió solo al abrir el
   proxy, con el historial sin fallas. Antes del arreglo, un solo intento quedaba colgado todo el
   corte.
-- **Conexiones que quedan:** con conexión directa, como en producción, cerrar el intento libera
-  la conexión. Si se cuelga el saludo TLS, Node la cierra a los 10,7 s. Solo a través de un proxy
-  HTTP, que se usó en las pruebas, la conexión al proxy queda abierta hasta que Node la cierra por
-  su cuenta.
+- **Lo que el arreglo no resuelve:** cortar el intento no libera su conexión TCP. Con Node 24.11 y
+  24.23, ni el `close()` de un WebSocket que conecta ni el `abort` de un `fetch` cerraron la
+  conexión colgada; la 24.23 la dejó abierta los 330 s que duró la medición. Con la 24.0, el
+  `fetch` sí la cerró 4 s después. Lo que sí se cierra al
+  instante es una conexión nueva que Node abre en ese momento. Mientras Binance siga aceptando sin
+  contestar, cada intento cortado (uno cada 10 a 40 s por mercado) deja una conexión abierta; el
+  historial ya tenía este comportamiento con su tope de 10 s. Market-data no tiene acceso a esas
+  conexiones con el `WebSocket` y el `fetch` de Node. Se reporta al Gerente aparte.
+- **CI:** los primeros tests revisaban que el servidor viera cerrarse la conexión. En local
+  pasaban por la conexión nueva y en el CI fallaron. Ahora el test del feed prueba el reintento con
+  un segundo corte, y ninguno depende de cuándo suelta Node la conexión.
 
 ## Decisiones del Gerente sobre este plan
 
