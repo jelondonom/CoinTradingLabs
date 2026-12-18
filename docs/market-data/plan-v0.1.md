@@ -1,9 +1,9 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-17 (`main` en `e0859c8`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
+Actualizado: 2026-12-18 (`main` en `388d876`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
 ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
 órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11, 2026-12-12, 2026-12-13
-y 2026-12-17. Si este plan choca con
+2026-12-17 y 2026-12-18. Si este plan choca con
 `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 Se pone al día en el PR de cada tarea que lo cambie.
 
@@ -269,11 +269,41 @@ vuelta. P2: la grabación de 10 minutos, comprimida, va en el repo. P3: `FEED=re
 - **Evidencia:** `docs/market-data/evidencia-reconexion.md`. Dos cortes el 2026-12-17 (conexiones
   cerradas y conexiones mudas): los 31 símbolos volvieron a `stale: false`, y en 1m, 5m y 1h no
   falta ni se repite ninguna vela, en `GET /candles` y en la tabla `candles`.
-- **Queda pendiente, fuera de este paso:**
-  - Defecto: un intento de conexión sin respuesta puede quedar colgado unos 5 minutos
-    (`adapters/binance.ts`). Plan aparte.
-  - G5: propuesta de subir a 60 s el umbral de 7 símbolos. Deciden el Gerente y el Arquitecto.
-  - Corte real de red en staging.
+- **Lo que salió de este paso:**
+  - Defecto: un intento de conexión sin respuesta podía quedar colgado unos 5 minutos. Es DEF-008;
+    ver la sección siguiente.
+  - G5: el Gerente eligió B (2026-12-18). El Arquitecto sube a 60 s el umbral de NFLX, LLY,
+    XPTUSD, AMZN, MSFT, AVGO y ORCL en `packages/shared`.
+  - Corte real de red: queda para staging.
+
+## DEF-008 — Límite de 10 s al conectar con Binance — HECHO en `fix/market-data-connect-timeout`
+
+Plan aprobado el 2026-12-18 (Media).
+
+- **Problema:** un servidor que acepta la conexión y no contesta dejaba el intento colgado; con
+  Node 24 tardó 306 s en fallar. El vigilante de silencio solo revisa conexiones abiertas, así que
+  ese mercado seguía sin precios unos 5 minutos más (sus símbolos sí salían `stale: true`).
+- **Arreglo:** `adapters/binance.ts` (`connectTimeoutMs`, 10 s por defecto, el mismo tope que el
+  historial). Si la conexión no abre a tiempo, se cierra y entra a los reintentos de siempre con
+  la causa `sin respuesta al conectar`. Un evento tardío del intento cortado se ignora, y `stop()`
+  no deja temporizadores.
+- **Historial:** `history/binance-klines.ts` ya tenía un tope de 10 s por pedido y no tenía el
+  defecto. El tope ahora es configurable (`requestTimeoutMs`) para probarlo contra el mismo
+  servidor mudo.
+- **Tests:** en `adapters/binance.test.ts`, uno con un servidor local real que acepta y nunca
+  contesta. Sin el arreglo falla: solo llega una conexión y nunca hay reintento. También hay tres
+  con timers falsos: corta a los 10 s, no corta una conexión que abre a tiempo, y `stop()` a mitad
+  de la conexión. En `history/binance-klines.test.ts`, el pedido falla a su tope y cierra la
+  conexión. 195 tests de market-data en verde, con `pnpm lint` y `pnpm build`.
+- **En vivo (2026-12-18, `FEED=live`, puerto 3011, en memoria):** proxy local mudo 2 minutos, que
+  acepta los intentos nuevos y nunca contesta. El silencio se detectó a los 31 s. Después, cada
+  intento se cortó a los 10 s con esperas de 1975 a 26 413 ms, y el feed volvió solo al abrir el
+  proxy, con el historial sin fallas. Antes del arreglo, un solo intento quedaba colgado todo el
+  corte.
+- **Conexiones que quedan:** con conexión directa, como en producción, cerrar el intento libera
+  la conexión. Si se cuelga el saludo TLS, Node la cierra a los 10,7 s. Solo a través de un proxy
+  HTTP, que se usó en las pruebas, la conexión al proxy queda abierta hasta que Node la cierra por
+  su cuenta.
 
 ## Decisiones del Gerente sobre este plan
 
@@ -287,7 +317,8 @@ G1–G4 quedaron resueltas por D-28 (2026-12-02):
 | G4  | Base de tests del paso 4   | Ayudante propio en `apps/market-data/src/testing/`              |
 
 **G5. Umbral de obsoleto de las acciones quietas** (Gerente, 2026-12-13): opción C, medir con la
-bolsa abierta y proponer. Medido el 2026-12-17; la propuesta está en `evidencia-reconexion.md`.
+bolsa abierta y proponer. Medido el 2026-12-17 (`evidencia-reconexion.md`). Decisión del 2026-12-18:
+B, subir a 60 s NFLX, LLY, XPTUSD, AMZN, MSFT, AVGO y ORCL. Lo cambia el Arquitecto en `packages/shared`.
 
 ## Fuera de V0.1
 
