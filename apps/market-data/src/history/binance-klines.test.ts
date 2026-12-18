@@ -1,3 +1,4 @@
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { CANDLE_INTERVAL_MS, candleSchema } from '@coin/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -127,5 +128,34 @@ describe('BinanceKlinesClient', () => {
     await expect(client.fetch({ symbol: 'AAPL', interval: '1d', limit: 10 })).rejects.toThrow(
       /fuera de formato/,
     );
+  });
+});
+
+describe('BinanceKlinesClient contra un servidor que acepta y nunca contesta (DEF-008)', () => {
+  it('el pedido falla al pasar su tope', async () => {
+    // Que Node suelte la conexión abortada depende de su versión: no se prueba aquí.
+    const accepted: Socket[] = [];
+    const server = createServer((socket) => {
+      accepted.push(socket);
+      socket.on('error', () => undefined);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const client = new BinanceKlinesClient({
+      spotUrl: url,
+      futuresUrl: url,
+      requestTimeoutMs: 200,
+    });
+    try {
+      const startedAt = Date.now();
+      await expect(client.fetch({ symbol: 'BTCUSD', interval: '1m', limit: 2 })).rejects.toThrow(
+        /aborted|timeout/i,
+      );
+      expect(Date.now() - startedAt).toBeLessThan(2_000);
+      expect(accepted.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      for (const socket of accepted) socket.destroy();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });

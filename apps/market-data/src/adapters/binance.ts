@@ -29,6 +29,11 @@ export type BinanceFeedOptions = {
   logger?: FeedLogger;
   /** Si un mercado pasa este tiempo sin mensajes, se da por caído y se reconecta. */
   silenceTimeoutMs?: number;
+  /**
+   * Si una conexión no abre en este tiempo, se cierra y se reintenta. Sin este límite, un servidor
+   * que acepta la conexión y no contesta la deja colgada unos 5 minutos (DEF-008).
+   */
+  connectTimeoutMs?: number;
   backoffBaseMs?: number;
   backoffMaxMs?: number;
   /** Inyectables para tests. */
@@ -46,6 +51,7 @@ type Connection = {
   lastMessageAt: number;
   rejected: number;
   reconnectTimer: NodeJS.Timeout | undefined;
+  connectTimer: NodeJS.Timeout | undefined;
 };
 
 const WATCHDOG_INTERVAL_MS = 5_000;
@@ -69,6 +75,7 @@ export class BinanceFeedAdapter implements FeedAdapter {
   private readonly now: () => number;
   private readonly random: () => number;
   private readonly silenceTimeoutMs: number;
+  private readonly connectTimeoutMs: number;
   private readonly backoffBaseMs: number;
   private readonly backoffMaxMs: number;
   private handlers: FeedHandlers | undefined;
@@ -95,6 +102,7 @@ export class BinanceFeedAdapter implements FeedAdapter {
           lastMessageAt: 0,
           rejected: 0,
           reconnectTimer: undefined,
+          connectTimer: undefined,
         },
       ];
     });
@@ -103,6 +111,8 @@ export class BinanceFeedAdapter implements FeedAdapter {
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
     this.silenceTimeoutMs = options.silenceTimeoutMs ?? 30_000;
+    // El mismo tope que cada pedido del historial (`history/binance-klines.ts`).
+    this.connectTimeoutMs = options.connectTimeoutMs ?? 10_000;
     this.backoffBaseMs = options.backoffBaseMs ?? 1_000;
     this.backoffMaxMs = options.backoffMaxMs ?? 30_000;
   }
@@ -124,6 +134,8 @@ export class BinanceFeedAdapter implements FeedAdapter {
     for (const connection of this.connections) {
       clearTimeout(connection.reconnectTimer);
       connection.reconnectTimer = undefined;
+      clearTimeout(connection.connectTimer);
+      connection.connectTimer = undefined;
       const { socket } = connection;
       connection.socket = undefined;
       connection.open = false;
@@ -142,9 +154,15 @@ export class BinanceFeedAdapter implements FeedAdapter {
     connection.socket = socket;
     // Un socket viejo puede seguir emitiendo eventos después de ser reemplazado: se ignoran.
     const isCurrent = () => connection.socket === socket;
+    connection.connectTimer = setTimeout(
+      () => this.handleDrop(connection, socket, 'sin respuesta al conectar'),
+      this.connectTimeoutMs,
+    );
 
     socket.addEventListener('open', () => {
       if (!isCurrent()) return;
+      clearTimeout(connection.connectTimer);
+      connection.connectTimer = undefined;
       connection.open = true;
       connection.attempt = 0;
       connection.lastMessageAt = this.now();
@@ -181,6 +199,8 @@ export class BinanceFeedAdapter implements FeedAdapter {
 
   private handleDrop(connection: Connection, socket: SocketLike, cause: string): void {
     if (connection.socket !== socket) return;
+    clearTimeout(connection.connectTimer);
+    connection.connectTimer = undefined;
     connection.socket = undefined;
     connection.open = false;
     socket.close();

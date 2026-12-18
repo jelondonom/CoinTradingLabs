@@ -1,3 +1,4 @@
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { SYMBOLS, type Tick } from '@coin/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FUTURES_MESSAGES, SPOT_MESSAGES } from '../normalizer/binance.fixtures.js';
@@ -21,7 +22,7 @@ class FakeSocket implements SocketLike {
   }
 }
 
-function setup(overrides: { symbols?: readonly Tick['symbol'][] } = {}) {
+function setup(overrides: { symbols?: readonly Tick['symbol'][]; connectTimeoutMs?: number } = {}) {
   const sockets: FakeSocket[] = [];
   const ticks: Tick[] = [];
   const statuses: FeedStatus[] = [];
@@ -173,7 +174,11 @@ describe('BinanceFeedAdapter', () => {
   });
 
   it('la espera de reconexión no pasa de 30 s', async () => {
-    const { feed, handlers, sockets, socketAt } = setup({ symbols: ['BTCUSD'] });
+    // Sin límite de conexión en la ventana: aquí se mide solo la espera entre intentos.
+    const { feed, handlers, sockets, socketAt } = setup({
+      symbols: ['BTCUSD'],
+      connectTimeoutMs: 60_000,
+    });
     await feed.start(handlers);
     for (let i = 0; i < 10; i += 1) {
       socketAt(i).emit('close');
@@ -197,6 +202,58 @@ describe('BinanceFeedAdapter', () => {
     expect(warnings.at(-1)?.details).toMatchObject({ cause: 'sin mensajes' });
     expect(sockets).toHaveLength(2);
     await feed.stop();
+  });
+
+  it('corta una conexión que no abre en 10 s y reintenta (DEF-008)', async () => {
+    const { feed, handlers, sockets, socketAt, statuses, warnings } = setup({
+      symbols: ['BTCUSD'],
+    });
+    await feed.start(handlers);
+
+    vi.advanceTimersByTime(9_999);
+    expect(socketAt(0).closed).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(socketAt(0).closed).toBe(true);
+    expect(warnings.at(-1)).toMatchObject({
+      message: 'binance: mercado caído, se reintenta',
+      details: { cause: 'sin respuesta al conectar', attempt: 1, delayMs: 1_000 },
+    });
+    expect(statuses).toEqual([]);
+
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(2);
+    // Un evento tardío del socket cortado no cuenta.
+    socketAt(0).emit('open');
+    expect(statuses).toEqual([]);
+    socketAt(1).emit('open');
+    expect(statuses).toEqual(['connected']);
+    await feed.stop();
+  });
+
+  it('una conexión que abre a tiempo no se corta', async () => {
+    const { feed, handlers, sockets, socketAt, warnings } = setup({ symbols: ['BTCUSD'] });
+    await feed.start(handlers);
+    vi.advanceTimersByTime(9_000);
+    socketAt(0).emit('open');
+    socketAt(0).emit('message', SPOT_MESSAGES[0]);
+
+    vi.advanceTimersByTime(20_000);
+    expect(socketAt(0).closed).toBe(false);
+    expect(sockets).toHaveLength(1);
+    expect(warnings).toEqual([]);
+    await feed.stop();
+  });
+
+  it('stop mientras conecta no deja temporizadores', async () => {
+    const { feed, handlers, sockets, socketAt } = setup();
+    await feed.start(handlers);
+    await feed.stop();
+
+    expect(socketAt(0).closed).toBe(true);
+    expect(socketAt(1).closed).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(2);
   });
 
   it('ignora eventos de un socket ya reemplazado', async () => {
@@ -233,5 +290,48 @@ describe('BinanceFeedAdapter', () => {
     await feed.start(handlers);
     await expect(feed.start(handlers)).rejects.toThrow('ya está iniciado');
     await feed.stop();
+  });
+});
+
+describe('BinanceFeedAdapter contra un servidor que acepta y nunca contesta (DEF-008)', () => {
+  it('corta cada intento de conexión y reintenta', async () => {
+    // Acepta la conexión TCP y nunca responde al upgrade: sin límite propio, `new WebSocket`
+    // de Node tarda unos 5 minutos en fallar (medido en el paso 6). Que Node suelte la conexión
+    // cortada depende de su versión: no se prueba aquí.
+    const accepted: Socket[] = [];
+    const server = createServer((socket) => {
+      accepted.push(socket);
+      socket.on('error', () => undefined);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const warnings: Array<{ details: object; message: string }> = [];
+    const feed = new BinanceFeedAdapter({
+      spotUrl: url,
+      futuresUrl: url,
+      symbols: ['BTCUSD'],
+      connectTimeoutMs: 200,
+      backoffBaseMs: 50,
+      random: () => 1,
+      logger: {
+        info: () => undefined,
+        warn: (details, message) => warnings.push({ details, message }),
+      },
+    });
+    try {
+      await feed.start({ onTick: () => undefined, onStatus: () => undefined });
+      // El segundo corte solo ocurre si hubo un segundo intento.
+      await vi.waitFor(() => expect(warnings).toHaveLength(2), { timeout: 3_000 });
+      for (const [index, warning] of warnings.entries()) {
+        expect(warning).toMatchObject({
+          message: 'binance: mercado caído, se reintenta',
+          details: { market: 'spot', cause: 'sin respuesta al conectar', attempt: index + 1 },
+        });
+      }
+    } finally {
+      await feed.stop();
+      for (const socket of accepted) socket.destroy();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
