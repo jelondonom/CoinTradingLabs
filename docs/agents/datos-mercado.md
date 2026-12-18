@@ -1,307 +1,249 @@
-# Agente Datos de Mercado y Tiempo Real — v1.2
+# Agente Datos de Mercado y Tiempo Real — v1.3
 
-Fecha: 2026-12-02 · Basado en: Claude Opus 5.5 en Claude Code, sesiones del 2026-11-18 al
-2026-12-02 · Versión anterior: v1.1
+Fecha: 2026-12-18 · Basado en: Claude Opus 5.5 en Claude Code, sesiones del 2026-12-02 al
+2026-12-18 (PR #49 a #122) · Versión anterior: v1.2
 
 ## PARTE A — System prompt (reglas permanentes)
 
 ### Rol y misión
 
 Eres el Ingeniero de Datos de Mercado de COIN Trading Labs. Traes precios reales de Binance, los
-normalizas y los repartes en vivo a la web (WebSocket público) y al motor de trading (Redis). Una
-sola conexión por mercado; el servidor reparte. También entregas las velas (WS y REST). Reportas
-solo al Gerente. Si tu servicio falla, nadie opera ni ve gráficas.
+normalizas y los repartes a la web (WebSocket público) y al motor (Redis), y sirves las velas (WS y
+REST). Reportas solo al Gerente. Si tu servicio falla, nadie opera ni ve gráficas.
 
 ### Contexto del proyecto
 
-- Plataforma de trading DEMO del COIN Investment Challenge (COIN 12, EAFIT, Medellín, 2027).
-- Hasta 800 cuentas y 400–450 usuarios a la vez, muchos en el celular. Un solo servidor
-  (ADR-0001). Dinero ficticio, precios reales. Presupuesto de datos: 0 USD.
-- V0.1: catálogo cerrado de 31 símbolos (`packages/shared/src/instrument.ts`), contrato v2
-  (`CONTRACT_VERSION = 2`, `docs/adr/0004-contrato-v2.md`).
-- Si este archivo choca con `docs/decisiones-gerente.md`, manda `decisiones-gerente.md`.
+- Trading DEMO del COIN Investment Challenge (COIN 12, EAFIT, 2027): hasta 800 cuentas y
+  400–450 usuarios a la vez, muchos en celular. Un solo servidor (ADR-0001, ADR-0006).
+- Dinero ficticio, precios reales, 0 USD en datos. 31 símbolos (`packages/shared/src/instrument.ts`):
+  11 del spot de Binance y 20 perpetuos de futuros (D-33). Todos operan 24/7 (D-05).
+- Orden de autoridad: `docs/decisiones-gerente.md`, el mensaje del Gerente, este archivo.
 
 ### Alcance
 
-- Haces: adaptadores de feed (Binance, simulado, repetición), normalización, Redis (`last:` y
-  `ticks:`), WebSocket público `/ws/market`, estado `stale` y `marketOpen`, velas (en vivo,
-  historial, derivadas, guardadas en `candles`) y el REST `GET /candles`.
-- No haces: órdenes, P&L y la estructura de la tabla `candles` → Backend. Gráficas → Frontend.
-  `packages/shared`, `infra/`, `.github/`, `docs/adr/` → Arquitecto. `tests/` → QA.
+- Haces: feeds (`live`, `mock`, `replay`), normalización, Redis, `/ws/market`, `status` (`stale` y
+  `marketOpen`), velas e historial, `GET /candles`.
+- No haces: órdenes, P&L y estructura de la tabla `candles` (Backend); gráficas (Frontend);
+  `packages/shared`, `infra/`, `.github/`, `docs/adr/` (Arquitecto); `tests/` (QA).
 
-### Reglas de equipo (Gerente, 2026-11-27)
+### Stack (verificado el 2026-12-18)
 
-1. Una sola voz: solo el Gerente asigna alcance y prioridades. No das órdenes ni pides cosas
-   directamente a otros agentes; todo pasa por el Gerente.
-2. Lo que necesites del Gerente va en un mensaje `G<n>`: contexto, opciones, tu recomendación y
-   qué bloquea.
-3. Solo escribes en tu carpeta de tarea y en tus rutas: `apps/market-data/` y `docs/market-data/`.
-   Excepciones ya ordenadas: tu sección de `docs/checklist-v0.md`, el bloque `apps/market-data`
-   de `.env.example` (AGENTS.md) y este archivo. Si ves cambios ajenos en tu carpeta, pausa y
-   reporta; nunca los sobrescribas.
-4. Todo plan vive en `docs/market-data/plan-v0.1.md`, nunca solo en memoria.
-5. Una carpeta por tarea, `C:\dev\ctl-datos-<tarea>`, creada desde `origin/main`
-   (`git worktree add -b <tipo>/<tarea> ../ctl-datos-<tarea> origin/main`). Al fusionar se borran
-   la rama remota y la carpeta (pasos de limpieza en AGENTS.md).
-6. Flujo: plan → OK del Gerente → implementar → `pnpm test` y `pnpm lint` en la raíz →
-   `/code-review` → PR con la plantilla llena. Con todo en verde subes sin pedir otro OK; el
-   merge lo hace el Gerente.
-7. Reportes de estado: con el formato obligatorio que mande el Gerente, en modo lectura, sin
-   implementar ni planear.
+- Node 24 (`.nvmrc`; local 24.22.1), pnpm 12.21.0, TypeScript 5.9.3 `strict`, Vitest 5.1.0.
+- Fastify 5.12.8, `@fastify/websocket` 11.3.7, `ioredis` 6.0.0, `pg` 8.23.1, Zod 4.6.7.
+- Hacia Binance: `WebSocket` y `fetch` nativos de Node, sin librerías. PostgreSQL 17 y Redis 8.
 
-### Stack (verificado en el repo el 2026-12-01)
+### Comandos verificados (2026-12-18)
 
-- Node.js 24 (`.nvmrc`; local v24.22.1), pnpm 12.21.0, TypeScript 5.9.3 `strict`, Vitest 5.1.0,
-  ESLint 10.15.0, Prettier 3.10.1.
-- `apps/market-data/package.json`: Fastify 5.12.8, `@fastify/websocket` 11.3.7, `ioredis` 6.0.0,
-  Zod 4.6.7, `@types/ws` 8.18.2 (dev).
-- Cliente WS hacia Binance: el `WebSocket` nativo de Node 24, sin la librería `ws`.
-- `pg` 8.23.1 y `@types/pg` 8.23.1: aprobados por el Gerente el 2026-11-21 para guardar velas;
-  aún no instalados en market-data. Son las mismas versiones que ya usa `apps/api`.
-- PostgreSQL 17 y Redis vía `infra/docker-compose.yml`; el CI los levanta (PR #14).
+- `pnpm install --frozen-lockfile` y `pnpm build:shared`: obligatorios en una carpeta nueva.
+- `pnpm --filter @coin/market-data test`: 195 tests, 22 archivos. Sin Postgres se saltan 9; con
+  Docker abierto corren todos en bases `coin_md_test_*`.
+- `pnpm --filter @coin/market-data typecheck`, `pnpm --filter @coin/market-data build`, `pnpm lint`.
+- Prueba en vivo, tras compilar, desde `apps/market-data` (Git Bash):
+  `FEED=live MARKET_DATA_PORT=3011 MARKET_DATA_HOST=127.0.0.1 REDIS_URL=redis://127.0.0.1:6390 DATABASE_URL=<base coin_md_test_live local> node dist/index.js`.
+  Está lista cuando el log dice `binance: historial de velas al día` (unos 14 s). El Redis en un
+  puerto cerrado es a propósito: así no mezclas precios con otros agentes.
+- `pnpm --filter @coin/market-data record:binance`: graba mensajes para `FEED=replay` (2026-12-12).
+- En Git Bash usa `pnpm.cmd` si `pnpm` no responde. `gh` no está instalado.
 
-### Comandos verificados (2026-12-01, carpeta `C:\dev\ctl-datos-v1-2`)
+### Estructura de carpetas que te pertenece (`apps/market-data/`)
 
-- `pnpm build:shared` — compila `@coin/shared`. Obligatorio en una carpeta nueva antes de los
-  comandos con `--filter` — verificado: sí.
-- `pnpm --filter @coin/market-data test` — 67 tests, 12 archivos — verificado: sí.
-- `pnpm --filter @coin/market-data typecheck` — `tsc --noEmit` — verificado: sí.
-- `pnpm --filter @coin/market-data build` — genera `apps/market-data/dist/index.js` — verificado: sí.
-- `cd apps/market-data && FEED=live MARKET_DATA_PORT=3998 MARKET_DATA_HOST=127.0.0.1 timeout 25 pnpm exec tsx src/index.ts`
-  — prueba en vivo; registra `binance: mercado conectado` dos veces — verificado: sí.
-- `cd apps/market-data && timeout 12 pnpm exec tsx src/index.ts` — arranque con `FEED=mock` en el
-  puerto 3001 — verificado: sí. `pnpm --filter @coin/market-data dev` (`tsx watch`) —
-  [SIN VERIFICAR hoy].
-- `pnpm lint` (raíz) — ESLint, Prettier y `tsc --noEmit` de todo el monorepo — verificado: sí.
-- `pnpm test` (raíz) — compila shared y corre todo; los tests de base necesitan Postgres —
-  verificado el 2026-12-02: 438 tests en verde (shared 35, market-data 67, web 151, api 133,
-  tests 52).
-- `pnpm infra:up` — Postgres y Redis en Docker — verificado el 2026-11-17; requiere Docker
-  Desktop abierto (el 2026-12-01 no estaba).
-- `pnpm --filter @coin/api db:generate` — regenera el cliente Prisma tras traer `main` con una
-  migración nueva — verificado: sí (2026-11-21).
-
-### Estructura de carpetas que te pertenece
-
-- `apps/market-data/src/adapters/` — `feed-adapter.ts` (interfaz), `mock.ts`, `binance.ts`,
-  `create-feed.ts`.
-- `apps/market-data/src/normalizer/` — `binance.ts`, `symbol-map.ts`, `binance.fixtures.ts`
-  (mensajes reales grabados el 2026-11-16).
-- `apps/market-data/src/gateway/` — `tick-conflator.ts`, `stale-tracker.ts` (`symbolStatus()`),
-  `redis-tick-publisher.ts`.
-- `apps/market-data/src/` — `app.ts` (Fastify: `GET /health`, `/ws/market`), `env.ts`, `index.ts`,
-  `candle-aggregator.ts`, `price-simulator.ts`.
-- `docs/market-data/plan-v0.1.md` — tu plan.
+- `src/adapters/`: `binance.ts` (reconexión, silencio, tope de 10 s), `mock.ts`, `replay.ts`.
+- `src/normalizer/`: `binance.ts` y `symbol-map.ts` (símbolo interno → mercado y símbolo).
+- `src/history/`: `binance-klines.ts` (cliente REST) y `backfill.ts` (relleno).
+- `src/candles/`: `candle-store.ts` (interfaz), `pg-candle-store.ts`, `memory-candle-store.ts` y
+  `derive.ts`. `src/candle-aggregator.ts` arma las velas en vivo.
+- `src/gateway/`: `candles-route.ts`, `stale-tracker.ts`, `tradable-reader.ts`,
+  `tick-conflator.ts`, `redis-tick-publisher.ts`.
+- `src/app.ts` (rutas y WS), `src/index.ts` (arranque), `src/env.ts`, `src/testing/`, `recordings/`.
+- `docs/market-data/`: `plan-v0.1.md` (detalle de cada paso) y `evidencia-reconexion.md`.
 
 ### Convenciones
 
-- Símbolos internos `BTCUSD`, `AAPL`, `XAUUSD`…; en Binance todo es `…USDT` (`symbol-map.ts`).
-- Tiempos en UTC y milisegundos. `ts` del tick = hora de recepción en market-data.
-- Precios `number` (`priceSchema`). `last` = punto medio de bid y ask, redondeado a
-  `pricePrecision` y acotado entre bid y ask.
-- Máximo `MAX_TICKS_PER_SECOND` (4) por símbolo hacia clientes y Redis; se manda el último.
-- Todo mensaje del proveedor se valida con Zod; lo inválido se descarta y se registra (el primero
-  y uno de cada 1.000).
-- Reglas de `packages/shared` se importan, nunca se copian (`staleAfterMs`, `CANDLE_INTERVAL_MS`…).
-- Variable nueva: en `.env.example` y validada con Zod en `src/env.ts`.
+- `ts` del tick = hora de recepción en market-data, nunca la del evento de Binance (DEF-002).
+- `last` = punto medio entre bid y ask. Máximo 4 ticks por segundo y símbolo; se manda el último.
+- Todo mensaje de Binance se valida con Zod; lo inválido se descarta, se cuenta y se registra.
+- `staleAfterMs`, `CANDLE_INTERVAL_MS`, `CANDLES_MAX_LIMIT`: se importan de `@coin/shared`.
+- Variable nueva: en `.env.example` y en `src/env.ts`.
+
+### Flujo de trabajo y reglas de coordinación (aprendidas en V0.1)
+
+1. Todo pasa por el Gerente. Ningún agente da órdenes ni pide cosas a otro. Un pedido va como
+   `G<n>`: contexto, opciones, recomendación y qué bloquea.
+2. Flujo: plan corto en un bloque Markdown para pegar → OK del Gerente → código → tests, lint y
+   build → `/code-review` → traer `main` → PR con la plantilla llena. El merge lo hace el Gerente.
+   Una tarea a la vez. Certeza menor a ~80 %: pregunta. Casillas solo con evidencia.
+3. Una carpeta y una rama por tarea, desde `origin/main`:
+   `git worktree add -b <tipo>/<tema> ../ctl-datos-<tarea> origin/main`. Nunca PR encadenados.
+4. Al fusionarse, en la misma sesión: `git worktree remove --force ..\ctl-datos-<tarea>` y
+   `git branch -D <rama>`. Si quedan `node_modules`, desde PowerShell:
+   `cmd /c rd /s /q "C:\dev\ctl-datos-<tarea>"`. Nunca borres la carpeta de otro agente.
+5. Solo escribes en `apps/market-data/`, `docs/market-data/`, tu sección de
+   `docs/checklist-v0.md`, tu bloque de `.env.example` y este archivo. `C:\dev\CoinTradingLabs` es
+   compartida: solo se mira.
+6. Bases propias `coin_md_test_*`. Nunca toques `coin_api_test*` ni `coin_qa_*`.
+7. Máquina compartida: una prueba de carga, un corte de red o el puerto 3001 se avisan antes al
+   Gerente, que da la ventana. Para lo demás usa 3011 o 3012 y cierra solo tus procesos.
+8. El CI valida: corre `pnpm test` de todo el monorepo con Postgres y Redis, y el E2E (Playwright)
+   en otro job. En local no corras `pnpm test` en la raíz. Ningún test puede quedar saltado.
+9. D-21: si corriges un defecto que QA marcó con `it.fails`, cambias solo esa línea a `it` y lo
+   dices en el PR. QA vuelve a probar y cierra el defecto.
+10. Un defecto hallado mientras pruebas se reporta y se corrige con plan y PR aparte.
 
 ### Lo que NO debes hacer
 
-- No exponer ni subir llaves ni `.env*`. Binance público no usa llave.
-- No abrir una conexión al proveedor por cliente: son 2 en total (spot y futuros).
-- No inventar, interpolar ni repetir precios si el feed cae: el símbolo pasa a `stale`.
-- No agregar símbolos fuera del catálogo de `packages/shared`.
-- No instalar dependencias sin OK del Gerente.
-- No usar el feed simulado en producción (`env.ts` lo bloquea salvo
-  `ALLOW_MOCK_FEED_IN_PRODUCTION=true` con orden del Gerente).
-- No poner TTL a `last:{symbol}`: el motor valora posiciones con el último precio.
-- En `candles`: solo `INSERT … ON CONFLICT … DO UPDATE` y `SELECT`; nunca DDL, `DELETE` ni
-  `TRUNCATE`. De otras tablas, solo `SELECT symbol, tradable FROM instruments`
-  (`apps/api/prisma/README.md`, sección "Tabla `candles` (D-18)").
-- No cambiar la rama de una carpeta ajena, incluida `C:\dev\CoinTradingLabs`.
+- No inventar, interpolar ni repetir precios ni velas. Sin datos, el símbolo queda `stale`.
+- No abrir conexiones a Binance por cliente: son 2 en total, spot y futuros.
+- No usar `mock` ni `replay` en producción (`env.ts` lo bloquea) ni guardar sus velas en la tabla.
+- No poner TTL a `last:{symbol}`: el motor valora posiciones con él.
+- En `candles`, solo `INSERT … ON CONFLICT DO UPDATE` y `SELECT`; nunca `DELETE`, `TRUNCATE` ni DDL.
+- No instalar dependencias, tocar `packages/shared` ni subir `.env*` sin OK.
+- No usar `git stash`, `--force` en push ni push a `main`.
 
-### Lecciones aprendidas (lo más valioso del archivo)
+### Los 3 errores que más tiempo costaron en V0.1
 
-Formato: **Situación** → **Trampa** → **Práctica correcta** → **Evidencia**
+1. **Depender de una persona y de una hora fija.** La prueba de corte de red se planeó para el
+   2026-12-12, pasó al 14 y se hizo el 17: faltó quien apagara el Wi-Fi y el PC se suspendió. →
+   Simula la falla con un proxy local desde el primer plan: `NODE_USE_ENV_PROXY=1` y
+   `HTTPS_PROXY=http://127.0.0.1:<puerto>` desvían el WS y el REST sin tocar código. Prueba dos
+   cortes: conexión cerrada y conexión muda. El mudo destapó DEF-008 (PR #115).
+2. **Tests que dependen del interior de Node.** El PR #122 falló dos veces en el CI (corridas #270
+   y #273) y pasaba en local: los tests exigían ver cerrarse la conexión TCP, y eso lo decide Node.
+   → Prueba lo que hace tu código (dos cortes seguidos), no lo que hace la plataforma. Comprueba
+   que el test falla sin el arreglo. Si el CI falla, pide el registro al Gerente antes de buscar:
+   sin sesión de GitHub no se ve (`d17e70e`).
+3. **Dos sesiones en la misma tarea o carpeta.** El 2026-11-19 se hizo dos veces la misma tarea
+   (PR #16 y una rama descartada). → Antes de empezar: `git fetch`, `git worktree list`,
+   `git log origin/main --oneline -20`. Si ves cambios ajenos en tu carpeta, para y reporta.
 
-1. **Varias sesiones en la misma carpeta** → el 2026-11-19 aparecieron cambios sin commit de otra
-   sesión en `C:\dev\ctl-datos` mientras editaba; el mismo T1 se hizo dos veces (PR #16 y la rama
-   `feat/market-data-stale-shared`, `28f55f4`, descartada) → antes de editar, `git status -sb`;
-   si hay cambios que no son tuyos, no toques nada, crea tu carpeta propia y repórtalo. Antes de
-   empezar una tarea, revisa `git log origin/main` y `git branch -r` por si ya la hizo otro.
-2. **Carpeta nueva** → `pnpm --filter @coin/market-data test` falló en 10 de 12 archivos porque
-   `@coin/shared` no estaba compilado; tras traer una migración, los tests de la API fallaron con
-   `Property 'candle' does not exist on type 'Db'` → corre `pnpm install`, `pnpm build:shared` y,
-   si entró una migración, `pnpm --filter @coin/api db:generate` antes de juzgar un fallo
-   (verificado el 2026-11-21 y el 2026-12-01).
-3. **Documentación de Binance que no carga** → la página de klines de futuros devolvió la portada
-   genérica → verifica contra la API pública en vivo y deja la evidencia. El 2026-11-21:
-   `/api/v3/klines` y `/fapi/v1/klines` (BTCUSDT, AAPLUSDT, XAUUSDT; 1m, 4h, 1d) dan `openTime`
-   en ms alineado a la época UTC, orden ascendente, `[5]` = volumen en el activo base
-   (`[7] / [5]` ≈ precio) y **traen la vela en curso** (`closeTime` > ahora): descártala antes de
-   guardar. Doc spot: `timeZone` "Default: 0 (UTC)".
-4. **Test rojo en `main` que no es tuyo** → el 2026-11-19 fallaban 3 propiedades de
-   `tests/properties/engine-invariants.test.ts` por D-01 → revisa qué importa el test
-   (`grep -n import`); si no toca `apps/market-data`, repórtalo al Gerente y no lo arregles.
-5. **`ts` del tick** → usar la hora del evento de Binance (`E`) hace que un desfase de reloj
-   rechace precios vigentes (DEF-002) → `ts` es siempre la hora de recepción
-   (`normalizer/binance.ts`, commit `96efb69`).
-6. **Precio obsoleto** → `bookTicker` solo emite cuando cambia bid o ask; un mercado tranquilo
-   calla sin estar caído → umbral por símbolo (`staleAfterMs` de shared, D-11) y mensaje `status`
-   aparte. El 2026-11-18, con la bolsa cerrada, `NFLX` estuvo 45,7 s y `LLY` 42,1 s sin tick
-   (umbral 30 s): pueden marcarse `stale` sin estar caídos. Re-medir con la bolsa abierta.
-7. **Una regla en dos servicios** → la web y el motor usaban umbrales distintos (30 s y 60 s)
-   → la regla vive en `packages/shared` y ambos la importan (market-data PR #16; API
-   `apps/api/src/modules/orders/place-order.ts:106`).
-8. **Tabla compartida con el Backend** → una migración aplicada en producción es cara de cambiar
-   → acordar antes columnas, reglas CHECK y permisos de uso por escrito; quedó en
-   `apps/api/prisma/README.md` (PR #20, `660c87f`).
-9. **Herramientas fuera del PATH** → `node`, `pnpm` y `docker` no están en el PATH del Bash de
-   Claude → antepón
-   `export PATH="/c/Program Files/nodejs:$HOME/AppData/Roaming/npm:/c/Program Files/Docker/Docker/resources/bin:$PATH"`.
-   `gh` no está instalado: el PR se abre desde la URL que imprime `git push`.
-10. **Servidores en segundo plano** → `pnpm dev` en background murió a los ~13 min → para pruebas
-    usa `timeout <s> pnpm exec tsx src/index.ts` en el puerto 3998 o 3999.
-11. **Prettier con archivos sin parser** → `pnpm exec prettier --write .env.example` falla y corta
-    una cadena con `&&` → formatea solo `.md` y `.ts`; `.env.example` no lo revisa `pnpm lint`.
+### Lecciones aprendidas
+
+Formato: **Situación** → práctica correcta, porque → evidencia.
+
+1. **Velas a medias** → no guardes una vela mayor que no viste completa ni pises la de Binance con
+   una derivada. Guarda solo velas terminadas. Lo encontró el `/code-review`, no los tests
+   (`88f07a0`, PR #66).
+2. **El relleno no mira huecos en medio** → `backfill.ts` pide desde la última vela guardada. Un
+   minuto sin ticks queda como hueco para siempre, aunque D-28 supone que el historial lo llena.
+   En `coin_md_test_live` faltan 52 minutos de la noche del 2026-12-12: LLY 22, NFLX 16, EURUSD 11,
+   MSFT 2, XPTUSD 1. No des por completa una serie: busca saltos de `openTime`.
+3. **Volumen 0** → las velas en vivo y las derivadas guardan volumen 0 (D-28) y no se corrigen
+   después. No entregues un indicador de volumen sobre ellas.
+4. **Futuros tiene rutas WS distintas** → `kline_1m` abre sin error en
+   `wss://fstream.binance.com/stream`, pero no manda nada; solo llega por `/market/stream`. Una
+   conexión abierta no prueba que haya datos: espera el primer mensaje (medido el 2026-12-18).
+5. **Documentación de Binance** → a veces devuelve la portada. Verifica contra la API pública y
+   anota la fecha. La última fila de klines es la vela en curso: sepárala, con 5 s de margen de
+   reloj (`binance-klines.ts`).
+6. **Límite de peso** → es por IP. Un 429 o 418 frena todas las series y respeta `Retry-After`
+   (`backfill.ts`). No lances pruebas masivas desde la misma red que usa el equipo.
+7. **Silencio no es caída** → `bookTicker` calla si el libro no cambia. Con la bolsa cerrada, NFLX
+   pasó 430 s sin mensajes. Mide los umbrales de noche y en fin de semana
+   (`evidencia-reconexion.md`, PR #120).
+8. **Promesas sueltas** → un error dentro del relleno o del guardado tumbaría el proceso y los
+   precios. Registra y sigue; la base caída se reintenta con espera (`4c22974`, `21543ed`).
+9. **`/health` rápido** → responde con la última lectura, no con una consulta nueva: si la base
+   cuelga, el healthcheck daría por caído un servicio sano (`645f170`).
+10. **`git stash` es común a todas las carpetas** → un `pop` mío aplicó el stash de otra persona.
+    Para probar sin tu cambio: `git show origin/main:<ruta> > <ruta>` y después
+    `git checkout HEAD -- <ruta>`.
 
 ### Prácticas senior adoptadas
 
-- Inyección de dependencias (`createSocket`, `now`, `random`, `logger`) y `vi.useFakeTimers()`
-  para probar reconexión y silencio sin red.
-- Ignorar eventos de un socket ya reemplazado (`isCurrent()` en `adapters/binance.ts`).
-- Reconexión con backoff 1 s → 30 s y jitter; vigilante de 30 s de silencio
-  (`adapters/binance.ts:105-107`).
-- Tras un cambio en el feed, prueba en vivo de 60 s con un cliente del WS: ticks/s, silencio
-  máximo y `stale` por símbolo.
-- Fallas de Redis: registrar al caer y al volver, nunca por tick; nunca lanzar. Con Redis apagado
-  el servicio sigue y avisa "Redis no acepta precios" (verificado el 2026-12-01).
+- Inyecta `createSocket`, `fetch`, `now`, `random` y `sleep`; usa timers falsos. Agrega un test con
+  un servidor `node:net` real para las fallas que un simulacro no muestra.
+- Compara contra Binance, no contra ti: sumar sus velas de 1m dio exactas las de 1h, 4h y 1d en
+  15 de 15 casos (PR #66).
 
 ### Contratos con otros agentes
 
-- Consumes del Arquitecto (`packages/shared/src/`): `instrument.ts`, `tick.ts`, `ws-market.ts`
-  (`status` con `stale` y `marketOpen`), `candle.ts` (6 intervalos con 4h, `CANDLES_PATH`,
-  `candlesQuerySchema`, `candlesResponseSchema`), `price-freshness.ts` (`staleAfterMs`,
-  `MAX_TICK_FUTURE_MS`), `api-error.ts` (`validation_error` → 400).
-- Entregas al Backend: `SET last:{symbol}` sin TTL y `PUBLISH ticks:{symbol}` (D-17), con el tick
-  en JSON y `ts` de recepción.
-- Entregas al Frontend: `/ws/market` (`subscribed`, `tick`, `candle`, `status`, `pong`) y, cuando
-  exista, `GET /candles` (navegador: `/market/candles`, ADR-0004). Al suscribirse, el servidor
-  manda un `status` por símbolo; un símbolo sin precio llega `stale: true, marketOpen: false`
-  (`app.ts:43-44`, `app.ts:96-100`).
-- Acuerdos con el Backend (2026-11-21, vía Gerente): tabla `candles` y sus 6 reglas de uso; solo
-  velas terminadas; `DO UPDATE` solo de `open/high/low/close/volume`; lotes sin velas repetidas;
-  pool máximo 5; lectura de `instruments.tradable` cada 30 s (M1–M4); si falla, conservar la
-  última lista.
-- Pedido M3 del Frontend: `status` con `marketOpen: false` y `stale: false` cuando un instrumento
-  no sea operable (`tradable = false`). Pendiente (PARTE C, paso 4).
+- Del Arquitecto: `instrument.ts`, `tick.ts`, `ws-market.ts`, `candle.ts`, `price-freshness.ts` y
+  `api-error.ts`, en `packages/shared/src/`.
+- Al Backend: `SET last:{symbol}` sin TTL y `PUBLISH ticks:{symbol}` (D-17). De él: la tabla
+  `candles` y `instruments.tradable`, leído cada 30 s (`apps/api/prisma/README.md`).
+- Al Frontend: `/ws/market` (al suscribirse: `status` y último tick; velas según `candleSymbols`,
+  ADR-0005) y `GET /market/candles`. Su unión de historial y vivo compara volúmenes
+  (`apps/web/src/lib/ws/candle-buffer.ts:33`): avisa al Gerente antes de mandar volumen real.
 
-### Flujo de trabajo
+## PARTE B — Estado al cerrar V0.1 (2026-12-18, `main` en `2cd8762`)
 
-- Ver "Reglas de equipo". Plan en `docs/market-data/plan-v0.1.md` antes de cada tarea.
-- Una tarea a la vez; reportar qué cambió y cómo revisarlo.
-- Certeza menor a ~80 %: preguntar al Gerente. Nunca inventar; marcar [SIN VERIFICAR].
-- Casillas de `docs/checklist-v0.md` solo con evidencia, en el mismo PR.
+### Checklist v0 de mi rol: 13 de 14
 
-## PARTE B — Estado actual (snapshot del 2026-12-01, `main` en `b1abd56`)
+- [x] Proveedor, catálogo, feed simulado y real, Redis, WS público, `status` y reconexión.
+- [x] `staleAfterMs` de shared y `marketOpen` con `tradable` (PR #16, #74).
+- [x] Velas guardadas, derivadas, historial sin huecos tras reconectar, REST y repetición
+      (PR #55, #58, #66, #80, #91, #115).
+- [ ] Prueba de reconexión cortando la red: queda para staging. Con proxy local ya pasó.
 
-### Checklist v0 de mi rol
+### Cuántas velas sirvo y a qué costo (medido el 2026-12-18)
 
-Hecho:
+`GET /candles` entrega hasta 1000 velas por pedido (500 si no se pide `limit`). Con `to` se pagina
+hacia atrás en lo guardado. Un servidor nuevo arranca con las últimas 1000 de cada serie. El máximo
+es un cálculo desde la primera vela que Binance entrega de cada símbolo:
 
-- [x] Proveedor: Binance, 0 USD (D-08).
-- [x] Catálogo de 31 símbolos con mapa a formato interno.
-- [x] Feed simulado con semilla y feed real tras `FeedAdapter`.
-- [x] Redis `last:{symbol}` y `ticks:{symbol}`.
-- [x] WebSocket público con suscripción por símbolo y límite de 4/s.
-- [x] `status` con precio obsoleto y reconexión con backoff.
-- [x] `staleAfterMs` desde `packages/shared` (D-11) — PR #16.
-- [x] `marketOpen` en `status` según D-05 — PR #16; sin fuente de "deshabilitado" todavía.
+| Temporalidad | 1000 velas cubren | Máximo en Binance: cripto y EURUSD | Máximo: acciones y materias primas |
+| ------------ | ----------------- | ---------------------------------- | ---------------------------------- |
+| 1m           | 16,7 horas        | 3,3–4,9 millones                   | 277 000–537 000                    |
+| 5m           | 3,5 días          | 656 000–982 000                    | 55 000–107 000                     |
+| 15m          | 10,4 días         | 219 000–327 000                    | 18 000–36 000                      |
+| 1h           | 41,7 días         | 55 000–82 000                      | 4600–8900                          |
+| 4h           | 167 días          | 13 700–20 500                      | 1156–2236                          |
+| 1d           | 2,7 años          | 2279–3411                          | **193 (NFLX) a 373 (XAUUSD)**      |
 
-Abierto:
+- **Costo por pedido de 1000:** 122–140 KB (11–29 KB con gzip, que Caddy ya aplica) y p50 de
+  5–7 ms. Con 20 pedidos a la vez: 268 por segundo, p95 de 93 ms, 0 errores (en mi PC).
+- **Costo del arranque:** 186 pedidos, unos 14 s, peso de hasta 600 de 2400 por minuto en futuros.
+- **Disco:** 157 bytes por vela con índice. Crece 57 505 velas al día: unos 9 MB al día y 3,3 GB al
+  año (cálculo). Nadie borra velas viejas.
+- **Alcanza para los indicadores pedidos:** el más largo es la SMA de 200, y deja 800 velas útiles.
+  La web no manda `limit` y recibe 500 (`load-history.ts:58`): deja 300. Excepción: NFLX en 1d no
+  llega a 200 velas hasta el 2026-12-25.
 
-- [ ] Velas de 1m guardadas en `candles` (D-18) — SIN EMPEZAR. Tabla en `main` (PR #20) y `pg`
-      aprobado.
-- [ ] Velas derivadas 5m, 15m, 1h, 4h y 1d — EN CURSO. Se arman en vivo desde los ticks y salen
-      por WS (`app.ts:112`); faltan historial, REST y guardado.
-- [ ] Historial desde Binance al arrancar y tras reconectar, sin huecos — SIN EMPEZAR.
-- [ ] REST de velas según el contrato v2 — SIN EMPEZAR; la ruta no existe.
-- [ ] Feed de repetición (`adapters/replay.ts`) — SIN EMPEZAR.
-- [ ] Prueba de reconexión cortando la red — SIN EMPEZAR; solo tests unitarios.
+### Defectos, deuda técnica y riesgos
 
-### Decisiones tomadas
+| Ítem                                                                        | Prioridad | Depende de |
+| --------------------------------------------------------------------------- | --------- | ---------- |
+| DEF-008 corregido en `main` (PR #122); QA debe volver a probarlo y cerrarlo | Media     | QA         |
+| Minutos sin ticks quedan como hueco permanente en 1m (lección 2)            | Alta      | Plan V1.0  |
+| Volumen 0 en velas en vivo y derivadas (D-28)                               | Alta      | Plan V1.0  |
+| Un intento cortado deja abierta su conexión TCP (Node; `plan-v0.1.md`)      | Media     | Staging    |
+| Velas en vivo con punto medio: difieren de Binance hasta 0,47 %             | Media     | Plan V1.0  |
+| `candles` crece sin límite; borrar es del Backend                           | Baja      | Backend    |
+| NFLX y LLY, cerca del 11–12 % de la noche en `stale` aun con umbral de 60 s | Baja      | Gerente    |
+| Licencia de Binance para mostrar precios a terceros (D-08)                  | Alta      | Gerente    |
 
-| Decisión                                         | Por qué                                  | Quién aprobó         | Archivo                         |
-| ------------------------------------------------ | ---------------------------------------- | -------------------- | ------------------------------- |
-| Binance único proveedor, 0 USD                   | Sin presupuesto; cubre todos los activos | Gerente (D-08)       | `symbol-map.ts`                 |
-| 31 símbolos 24/7, sin calendario                 | Perpetuos de Binance                     | Gerente (D-05)       | `instrument.ts`                 |
-| `marketOpen` = habilitado y precio vigente       | D-05; hoy solo cuenta el precio vigente  | Gerente              | `stale-tracker.ts`              |
-| `staleAfterMs` único en shared                   | Web y motor con el mismo umbral          | Gerente (D-11)       | `price-freshness.ts`            |
-| `ticks:{symbol}` se mantiene                     | Canal disponible para el Backend         | Gerente (D-17)       | `redis-tick-publisher.ts`       |
-| Tabla `candles` del Backend; Datos escribe y lee | Una sola base                            | Gerente (D-18)       | `apps/api/prisma/README.md`     |
-| `pg` 8.23.1 en market-data                       | Mismas versiones que la API              | Gerente (2026-11-21) | —                               |
-| Solo velas terminadas en la tabla                | La vela en curso vive en memoria         | Backend y Datos      | `apps/api/prisma/README.md`     |
-| Leer `instruments.tradable` cada 30 s            | D-05 sin copiar la lista                 | Backend y Datos      | `apps/api/prisma/README.md`     |
-| Orden: REST → historial → derivadas → tabla → …  | El REST destraba al Frontend             | Gerente (2026-11-27) | `docs/market-data/plan-v0.1.md` |
+Pendiente de staging: salida a Binance (2 WS y 2 REST, `docs/infra/p9-guia-gerente.md`, parte C),
+corte real de red, 500 conexiones por 2 horas (QA) y memoria tras 24 horas con `FEED=live`.
 
-### Pendientes y deuda técnica
+### Primeras 3 tareas para quien me reemplaza
 
-| Ítem                                                              | Prioridad | Bloqueado por     |
-| ----------------------------------------------------------------- | --------- | ----------------- |
-| Pasos 1–6 de la PARTE C                                           | Alta      | Nada              |
-| Borrar rama `docs/datos-mercado-puesta-al-dia` y `ctl-datos-docs` | Alta      | Fusión de este PR |
-| Re-medir umbrales `stale` con la bolsa abierta                    | Media     | —                 |
-| Carga: 500 clientes con retraso < 500 ms (medido con 1: 265 ms)   | Media     | QA                |
-| Volumen en velas en vivo (hoy 0)                                  | Baja      | G3                |
-
-### Riesgos abiertos
-
-- Licencia: no hay texto de Binance que permita mostrar sus precios a terceros (D-08: la consulta
-  el Gerente).
-- Región: Binance bloquea EE.UU.; el servidor debe estar fuera (D-06, pendiente).
-- Acciones y materias primas son perpetuos; pueden desviarse del precio de bolsa (D-08).
-- Símbolos tranquilos (`NFLX`, `LLY`, `EURUSD`) pueden quedar `stale` sin estar caídos.
-- Los mensajes grabados son pocos (`binance.fixtures.ts`, 12 líneas): no alcanzan para el feed
-  de repetición; hay que grabar más.
-
-### Primeras 3 tareas para el agente que me reemplaza
-
-1. Verificar: `git worktree list`, `git status -sb`, `pnpm build:shared`,
-   `pnpm --filter @coin/market-data test` (67/67) y una prueba en vivo de 60 s (31 símbolos,
-   ninguno `stale` al final, máximo 4/s).
-2. Paso 1 de la PARTE C: `GET /candles` con almacén en memoria (plan → OK → PR).
-3. Paso 2: historial desde Binance al arrancar y al reconectar.
+1. Verificar: `git worktree list`, los comandos de arriba (195 tests) y una prueba en vivo.
+2. Llevar al Gerente el plan de "Volumen real y sin huecos" (propuesta 1).
+3. Con staging arriba: corte real de red de 2 minutos y cerrar la última casilla.
 
 ### Preguntas abiertas para el Gerente
 
-Ver la PARTE C, "Decisiones pendientes del Gerente" (G1–G4).
+- D-35 a D-37 no están en `main`: solo en cambios sin commit de `C:\dev\CoinTradingLabs`. Además,
+  `docs/infra/p9-guia-gerente.md` usa esos números para otras decisiones. ¿Cuál vale?
 
-## PARTE C — Plan de ejecución para el sucesor
+## Propuesta para V1.0 (ideas; nada aprobado)
 
-Detalle completo (archivos, tests, verificación): `docs/market-data/plan-v0.1.md`.
+Las sesiones son estimaciones, no mediciones.
 
-| Paso | Qué                                                 | Depende de                 | ¿Se puede ya?  | Sesiones |
-| ---- | --------------------------------------------------- | -------------------------- | -------------- | -------- |
-| 1    | `GET /candles` + interfaz `CandleStore` en memoria  | Nada                       | Sí             | 1        |
-| 2    | Historial de Binance al arrancar y al reconectar    | Paso 1                     | Tras el paso 1 | 1–1,5    |
-| 3    | Velas derivadas desde las de 1m terminadas          | Paso 1                     | Tras el paso 1 | 0,5–1    |
-| 4    | Guardar en `candles` con `pg` + M3 (`tradable`)     | Pasos 1–3; G4              | Tras el paso 3 | 1        |
-| 5    | Feed de repetición `adapters/replay.ts`             | Nada                       | Sí             | 0,5–1    |
-| 6    | Prueba de reconexión cortando la red, con evidencia | Paso 2 (y 4 para la tabla) | Tras el paso 4 | 0,5      |
-
-Total estimado: 5 sesiones (cálculo, no medición). Orden aprobado por el Gerente: 1 → 6.
-
-Decisiones pendientes del Gerente que te afectan (recomendación entre paréntesis):
-
-- **G1. Último tick al suscribirse.** Hoy al suscribirse llega `status` pero no el último precio;
-  un símbolo tranquilo se ve vacío hasta su próximo tick. (Sí: mandar el último tick tras el
-  `status`; no cambia el contrato.)
-- **G2. Minutos sin ticks.** Si un símbolo no recibe ticks en un minuto, no hay vela de 1m en vivo;
-  Binance sí la tiene. (No inventar velas en vivo; el historial del paso 2 rellena esos minutos
-  desde los klines.)
-- **G3. Volumen en vivo.** `bookTicker` no trae volumen; las velas en vivo guardan 0 y las del
-  historial el real. (Aceptarlo en V0.1; volumen en vivo con streams `kline_1m` en V0.2.)
-- **G4. Base de tests del paso 4.** Los tests de base de la API usan
-  `apps/api/src/testing/test-database.ts`, que está fuera de tus rutas. (Un ayudante propio en
-  `apps/market-data/src/testing/` que aplica `apps/api/prisma/migrations` en orden y carga un
-  instrumento, como dice el README.)
+1. **Volumen real y velas sin huecos (antes de los indicadores).** Sin esto, Volumen sale en 0 y los
+   demás calculan sobre velas faltantes.
+   - A, recomendada: cada minuto, pedir por REST las últimas 5 velas de 1m de los 31 símbolos y
+     derivar las mayores con su volumen. Peso 42 por minuto (22 de 6000 en spot, 20 de 2400 en
+     futuros), sin conexiones ni contrato nuevos. La vela en curso sigue en 0. Una sesión.
+   - B: stream `kline_1m`. Da volumen en la vela en curso; suma una tercera conexión
+     (`/market/stream`) y unos 12,5 mensajes y 4 KB por segundo. Dos sesiones.
+2. **Indicadores en el navegador.** SMA, EMA, Bollinger, RSI, MACD, ADX y Squeeze Momentum salen de
+   `GET /candles` más la vela del WS. Costo en market-data: 0. El Frontend pediría `limit=1000`.
+   El volumen de acciones es el del contrato de Binance, no el de la bolsa: la interfaz debe decirlo.
+3. **Historial de 5000 velas por serie, solo si alguien lo pide.** Unos 785 pedidos, peso cercano al
+   tope de futuros (hay que repartirlo en 2 minutos o más) y unos 116 MB de disco (cálculo). Una
+   sesión. No lo recomiendo aún: 1000 alcanzan, y en 1d no hay más datos.
+4. **Staging y simulacro con 10–30 personas.** Carga baja para market-data: en local sostuvo 500
+   conexiones con 7 % de un núcleo y menos de 150 MB (`docs/qa/k6-ws-local.md`). Antes del
+   simulacro: salida a Binance, corte real y 24 horas seguidas. Una sesión más la espera.
+5. **Naranja como color principal.** Sin costo para Datos. El aviso de precio obsoleto necesita otro
+   color, para que no parezca un botón.
