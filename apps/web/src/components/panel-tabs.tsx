@@ -8,6 +8,11 @@ const MOBILE_TABS: readonly PanelTab[] = ['trade', 'positions', 'history'];
 /** En escritorio el ticket siempre está a la vista: no hace falta la pestaña de operar. */
 const DESKTOP_TABS: readonly PanelTab[] = ['positions', 'history', 'ranking'];
 
+/** `id` del botón de una pestaña: a donde va el foco cuando lo que lo tenía se quita (A10). */
+export function panelTabId(tab: PanelTab): string {
+  return `panel-tab-${tab}`;
+}
+
 type PanelTabsProps = {
   isDesktop: boolean;
   /** En celular las pestañas solo se ven en la terminal. */
@@ -41,6 +46,7 @@ export function PanelTabs({ isDesktop, visible = true, trailing }: PanelTabsProp
       {(isDesktop ? DESKTOP_TABS : MOBILE_TABS).map((tab) => (
         <button
           key={tab}
+          id={panelTabId(tab)}
           type="button"
           data-testid={`tab-${tab}`}
           aria-pressed={tab === active}

@@ -1,5 +1,6 @@
-import { getInstrument, MIN_ORDER_USD, type InstrumentSymbol, type Position } from '@coin/shared';
+import { getInstrument, type InstrumentSymbol, type Position } from '@coin/shared';
 import { useEffect, useRef, useState } from 'react';
+import { panelTabId } from '../../components/panel-tabs.js';
 import { t } from '../../i18n/index.js';
 import { api } from '../../lib/api/index.js';
 import { cx } from '../../lib/cx.js';
@@ -12,6 +13,7 @@ import {
   formatQuantity,
   formatTime,
 } from '../../lib/format.js';
+import { focusById, focusFirst } from '../../lib/focus.js';
 import { useAccountStore } from '../../stores/account-store.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
@@ -19,7 +21,7 @@ import { useUiStore } from '../../stores/ui-store.js';
 import { useLiveAccount } from '../account/live-account.js';
 import type { ResultView } from '../order-ticket/result-view.js';
 import { TicketResult } from '../order-ticket/ticket-result.js';
-import { TICKET_STATUS_MESSAGE, ticketStatus } from '../order-ticket/ticket-status.js';
+import { ticketStatus, ticketStatusMessage } from '../order-ticket/ticket-status.js';
 import { symbolStateIn, type SymbolState } from '../symbols/symbol-state.js';
 import { CloseConfirm } from './close-confirm.js';
 import { closeResultView } from './close-result.js';
@@ -70,7 +72,7 @@ function useBlockedReason(
   });
   if (status === 'ready') return null;
   if (status === 'sending') return t('positions.closingStatus');
-  return t(TICKET_STATUS_MESSAGE[status], { symbol, min: formatMoney(MIN_ORDER_USD) });
+  return ticketStatusMessage(status, symbol);
 }
 
 function SymbolChip({ state }: { state: SymbolState }) {
@@ -249,7 +251,11 @@ export function PositionsView({ isDesktop }: { isDesktop: boolean }) {
 
   useEffect(() => {
     if (result?.view.state !== 'success') return;
-    const timer = setTimeout(() => setResult(null), SUCCESS_VISIBLE_MS);
+    const timer = setTimeout(() => {
+      // Si el foco sigue en el resultado, pasa a la pestaña: con el resultado se perdería (A10).
+      if (resultRef.current?.contains(document.activeElement)) focusById(panelTabId('positions'));
+      setResult(null);
+    }, SUCCESS_VISIBLE_MS);
     return () => clearTimeout(timer);
   }, [result]);
 
@@ -258,7 +264,8 @@ export function PositionsView({ isDesktop }: { isDesktop: boolean }) {
     if (closeNow.confirmId !== null || closeNow.sendingId !== null || target === null) return;
     returnFocus.current = null;
     if (target.kind === 'result') resultRef.current?.focus();
-    else buttons.current.get(target.positionId)?.focus();
+    // La fila puede haberse ido (se cerró por otro lado): entonces, al resultado.
+    else focusFirst(buttons.current.get(target.positionId), resultRef.current);
   }, [closeNow.confirmId, closeNow.sendingId]);
 
   function open(positionId: string) {
@@ -268,6 +275,8 @@ export function PositionsView({ isDesktop }: { isDesktop: boolean }) {
   }
 
   async function send(intent: CloseIntent) {
+    // También al reintentar: "Reintentar" se quita mientras se envía.
+    returnFocus.current = { kind: 'row', positionId: intent.positionId };
     setResult(null);
     setClose({ confirmId: null, sendingId: intent.positionId });
     const outcome = await sender.send(intent);

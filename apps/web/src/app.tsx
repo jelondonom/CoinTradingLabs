@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { ConnectionBanner, ConnectionPill } from './components/connection-status.js';
 import { PanelTabs } from './components/panel-tabs.js';
 import { PriceMove } from './components/price-move.js';
+import { SkipLink, TICKET_SECTION_ID } from './components/skip-link.js';
 import {
   ACCOUNT_TAB_FIGURES,
   AccountFigures,
@@ -38,8 +39,10 @@ function TopBar({ isDesktop }: { isDesktop: boolean }) {
   const authenticated = useSessionStore((state) => state.status === 'authenticated');
   return (
     <header className="flex h-12 flex-none items-center gap-2 border-b border-line bg-surface px-3">
-      <span className="font-extrabold tracking-wide lg:hidden">{t('app.shortName')}</span>
-      <span className="hidden font-extrabold tracking-wide lg:inline">{t('app.name')}</span>
+      <h1 className="font-extrabold tracking-wide">
+        <span className="lg:hidden">{t('app.shortName')}</span>
+        <span className="hidden lg:inline">{t('app.name')}</span>
+      </h1>
       <ConnectionPill />
       <span className="flex-1" />
       {authenticated ? (
@@ -61,7 +64,7 @@ function TopBar({ isDesktop }: { isDesktop: boolean }) {
           type="button"
           data-testid="logout"
           onClick={() => void session.logout()}
-          className="min-h-11 px-1 text-sm font-semibold underline underline-offset-4"
+          className="min-h-11 min-w-11 px-1 text-sm font-semibold underline underline-offset-4"
         >
           {t('session.logout')}
         </button>
@@ -169,6 +172,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
 
   return (
     <div className="flex h-dvh flex-col bg-bg text-text">
+      {isDesktop && <SkipLink />}
       <TopBar isDesktop={isDesktop} />
       <ConnectionBanner />
       <SessionBanner />
@@ -179,6 +183,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
             'min-h-0 flex-1 flex-col border-line lg:flex lg:border-r',
           )}
         >
+          <h2 className="sr-only">{t('nav.markets')}</h2>
           <SymbolList />
         </aside>
 
@@ -189,6 +194,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
             'min-h-0 flex-none flex-col bg-surface lg:flex lg:h-auto',
           )}
         >
+          <h2 className="sr-only">{t('chart.title')}</h2>
           <SymbolHeader isDesktop={isDesktop} />
           <ChartToolbar />
           <div className="min-h-0 flex-1">
@@ -199,11 +205,14 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
         {!isDesktop && <PanelTabs isDesktop={false} visible={onTerminal} />}
 
         <section
+          id={TICKET_SECTION_ID}
+          tabIndex={-1}
           className={cx(
             onTerminal && trading ? 'block' : 'hidden',
             'min-h-0 flex-1 overflow-y-auto border-line bg-surface lg:block lg:border-l',
           )}
         >
+          <h2 className="sr-only">{t('ticket.title')}</h2>
           <OrderTicket isDesktop={isDesktop} />
         </section>
 
