@@ -26,6 +26,7 @@ import type { TradingDeps } from '../deps.js';
 import { toOrderDto } from '../dto.js';
 import { OrderSlotTimeoutError } from './order-slots.js';
 import { fitsQuantityColumn } from './quantity-column.js';
+import { writeFilledOrder, writeRejectedOrder, type SavedOrder } from './write-order.js';
 
 export type PlaceOrderResult = {
   order: OrderRow;
@@ -135,7 +136,7 @@ function runOrder(
     // DEF-006: la transacción espera su lugar en la fila de órdenes, no una conexión del pool. El
     // tick, el catálogo y la hora se leen ya con lugar: una orden que esperó se ejecuta con el
     // precio de ese momento, y si el tick envejeció mientras tanto, el motor la rechaza.
-    const transact = async (): Promise<OrderRow> => {
+    const transact = async (): Promise<SavedOrder> => {
       const tick = await deps.ticks.getLastTick(symbol);
       // Del catálogo en memoria (P3): una consulta menos dentro de la transacción.
       const instrument = deps.instruments ? await deps.instruments.get(symbol) : undefined;
@@ -146,9 +147,9 @@ function runOrder(
       );
     };
 
-    let order: OrderRow;
+    let saved: SavedOrder;
     try {
-      order = await (deps.orderSlots ? deps.orderSlots.run(transact) : transact());
+      saved = await (deps.orderSlots ? deps.orderSlots.run(transact) : transact());
     } catch (error) {
       // Otro proceso guardó la misma orden entre la consulta y la escritura.
       if (isUniqueViolation(error)) {
@@ -167,8 +168,8 @@ function runOrder(
     }
     // Después del commit y todavía dentro de la cola de la cuenta: los eventos de dos órdenes
     // seguidas nunca se mezclan. Una repetición por `clientOrderId` no publica nada.
-    await publishOrderEvents(deps, accountId, order, log);
-    return { order, replayed: false };
+    await publishOrderEvents(deps, accountId, saved, log);
+    return { order: saved.order, replayed: false };
   });
 }
 
@@ -183,7 +184,7 @@ function runOrder(
 async function publishOrderEvents(
   deps: OrderDeps,
   accountId: string,
-  order: OrderRow,
+  { order, positionId }: SavedOrder,
   log: OrderEventsLogger | undefined,
 ): Promise<void> {
   const { events } = deps;
@@ -191,23 +192,17 @@ async function publishOrderEvents(
   if (!events?.hasListeners(accountId)) return;
   try {
     const data = toOrderDto(order);
-    if (order.status !== 'filled') {
+    if (!positionId) {
       events.publish(accountId, [{ type: 'order.rejected', data }]);
       return;
     }
-    const [view, fill] = await Promise.all([
-      getAccountView(deps, accountId),
-      deps.db.fill.findUniqueOrThrow({
-        where: { orderId: order.id },
-        select: { positionId: true },
-      }),
-    ]);
-    const position = view.positions.find((item) => item.id === fill.positionId);
+    const view = await getAccountView(deps, accountId);
+    const position = view.positions.find((item) => item.id === positionId);
     events.publish(accountId, [
       { type: 'order.filled', data },
       position
         ? { type: 'position.update', data: position }
-        : { type: 'position.closed', positionId: fill.positionId },
+        : { type: 'position.closed', positionId },
       { type: 'account.update', data: view.account },
     ]);
   } catch (error) {
@@ -258,7 +253,7 @@ async function executeInTransaction(
     tick: EngineTick | null;
     now: number;
   },
-): Promise<OrderRow> {
+): Promise<SavedOrder> {
   const { accountId, intent, symbol, tick, now } = input;
   const at = new Date(now);
 
@@ -339,95 +334,47 @@ async function executeInTransaction(
   const tickAudit = tick && { bid: text(dec(tick.bid)), ask: text(dec(tick.ask)), ts: tick.ts };
 
   if (result.status === 'rejected') {
-    const order = await tx.order.create({
-      data: { ...orderBase, status: 'rejected', rejectReason: result.reason },
-    });
-    await tx.auditLog.create({
-      data: {
-        accountId,
-        actor: account.userId,
-        action: 'order.rejected',
-        entityType: 'order',
-        entityId: order.id,
-        payload: {
-          ...orderBase,
-          ...source,
-          createdAt: now,
-          reason: result.reason,
-          tick: tickAudit,
-        },
-        createdAt: at,
-      },
-    });
-    return order;
-  }
-
-  // Si el motor ejecutó, había tick.
-  if (!tick) throw new Error('Ejecución sin tick.');
-
-  const order = await tx.order.create({
-    data: { ...orderBase, status: 'filled', filledPrice: text(result.price), filledAt: at },
-  });
-
-  const positionData = {
-    quantity: text(result.position.quantity),
-    costBasis: text(result.position.costBasis),
-    avgEntryPrice: text(result.position.avgEntryPrice),
-    realizedPnl: text(result.position.realizedPnl),
-    closedAt: result.position.closed ? at : null,
-  };
-  const savedPosition = position
-    ? await tx.position.update({ where: { id: position.id }, data: positionData })
-    : await tx.position.create({
-        data: { ...positionData, accountId, symbol, side: 'long', openedAt: at },
-      });
-
-  const fill = await tx.fill.create({
-    data: {
-      orderId: order.id,
-      accountId,
-      positionId: savedPosition.id,
-      symbol,
-      side,
-      quantity: text(quantity),
-      price: text(result.price),
-      notional: text(result.notional),
-      realizedPnl: text(result.realizedPnl),
-      tickBid: text(dec(tick.bid)),
-      tickAsk: text(dec(tick.ask)),
-      tickTs: new Date(tick.ts),
-      createdAt: at,
-    },
-  });
-
-  await tx.ledgerEntry.create({
-    data: {
-      accountId,
-      type: side === 'buy' ? 'trade_buy' : 'trade_sell',
-      amount: text(result.ledgerAmount),
-      balanceAfter: text(result.balanceAfter),
-      fillId: fill.id,
-      createdAt: at,
-    },
-  });
-  await tx.account.update({
-    where: { id: accountId },
-    data: { balance: text(result.balanceAfter) },
-  });
-
-  await tx.auditLog.create({
-    data: {
-      accountId,
+    const order = await writeRejectedOrder(tx, orderBase, result.reason, {
       actor: account.userId,
-      action: 'order.filled',
-      entityType: 'order',
-      entityId: order.id,
       payload: {
         ...orderBase,
         ...source,
         createdAt: now,
-        fillId: fill.id,
-        positionId: savedPosition.id,
+        reason: result.reason,
+        tick: tickAudit,
+      },
+    });
+    return { order, positionId: null };
+  }
+
+  // Si el motor ejecutó, había tick.
+  if (!tickAudit) throw new Error('Ejecución sin tick.');
+
+  return writeFilledOrder(
+    tx,
+    orderBase,
+    {
+      price: text(result.price),
+      notional: text(result.notional),
+      realizedPnl: text(result.realizedPnl),
+      tick: tickAudit,
+      position: {
+        id: position?.id ?? null,
+        quantity: text(result.position.quantity),
+        costBasis: text(result.position.costBasis),
+        avgEntryPrice: text(result.position.avgEntryPrice),
+        realizedPnl: text(result.position.realizedPnl),
+        closedAt: result.position.closed ? at : null,
+      },
+      ledgerAmount: text(result.ledgerAmount),
+      balanceAfter: text(result.balanceAfter),
+    },
+    {
+      actor: account.userId,
+      payload: {
+        ...orderBase,
+        ...source,
+        createdAt: now,
         price: text(result.price),
         notional: text(result.notional),
         realizedPnl: text(result.realizedPnl),
@@ -435,9 +382,6 @@ async function executeInTransaction(
         balanceAfter: text(result.balanceAfter),
         tick: tickAudit,
       },
-      createdAt: at,
     },
-  });
-
-  return order;
+  );
 }
