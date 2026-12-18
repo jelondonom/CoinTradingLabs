@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test -c e2e/playwright.config.ts"
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "e2e:q10": "playwright test -c e2e/playwright.q10.config.ts"
   },
   "dependencies": {
     "@coin/shared": "workspace:*"
