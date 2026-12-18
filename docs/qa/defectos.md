@@ -5,15 +5,15 @@
 - QA no corrige: reporta con pasos para reproducir. Un defecto se cierra solo después de volver
   a probarlo.
 
-| ID      | Severidad                       | Módulo | Estado               | Título                                                                                      |
-| ------- | ------------------------------- | ------ | -------------------- | ------------------------------------------------------------------------------------------- |
-| DEF-001 | Alta                            | Motor  | Cerrado (2026-11-18) | El redondeo a centavos por orden crea dinero                                                |
-| DEF-002 | Media                           | Motor  | Cerrado (2026-11-18) | Un tick con fecha futura nunca se considera obsoleto                                        |
-| DEF-003 | Media                           | API    | Cerrado (2026-11-21) | Una cantidad fuera de `DECIMAL(28,8)` responde 500                                          |
-| DEF-004 | Baja                            | API    | Cerrado (2026-11-24) | El login no aplica el esquema del contrato v2                                               |
-| DEF-005 | Alta (por confirmar en staging) | API    | Abierto (2026-12-12) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s                       |
-| DEF-006 | Alta                            | API    | Cerrado (2026-12-12) | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
-| DEF-007 | Baja                            | API    | Cerrado (2026-12-17) | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`            |
+| ID      | Severidad                       | Módulo | Estado                                | Título                                                                                      |
+| ------- | ------------------------------- | ------ | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| DEF-001 | Alta                            | Motor  | Cerrado (2026-11-18)                  | El redondeo a centavos por orden crea dinero                                                |
+| DEF-002 | Media                           | Motor  | Cerrado (2026-11-18)                  | Un tick con fecha futura nunca se considera obsoleto                                        |
+| DEF-003 | Media                           | API    | Cerrado (2026-11-21)                  | Una cantidad fuera de `DECIMAL(28,8)` responde 500                                          |
+| DEF-004 | Baja                            | API    | Cerrado (2026-11-24)                  | El login no aplica el esquema del contrato v2                                               |
+| DEF-005 | Alta (por confirmar en staging) | API    | Por confirmar en staging (2026-12-18) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s                       |
+| DEF-006 | Alta                            | API    | Cerrado (2026-12-12)                  | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
+| DEF-007 | Baja                            | API    | Cerrado (2026-12-17)                  | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`            |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -205,6 +205,12 @@ segundo, y además aparece DEF-006. Compilar no explica el retraso.
 
 **Siguiente paso** (Gerente, 2026-12-12): se confirma en staging (paso 5). Si staging cumple, se
 cierra con esa evidencia.
+
+**Con el arreglo** (PR #116, Backend; QA volvió a probar el 2026-12-18 sobre `main` en `3ec5b4b`): p95
+de 14,4 y 16,9 ms en dos corridas de 450 cuentas, 0 respuestas inesperadas y la base cuadra
+([`k6-rafagas-local.md`](k6-rafagas-local.md)). Las propiedades del motor siguen en verde (29/29).
+En local cumple. Por decisión del Gerente (2026-12-18), queda **por confirmar en staging**: se
+cierra con la ráfaga de staging (paso 5).
 
 ## DEF-006: bajo carga, una parte de las órdenes responde 500 (Prisma no inicia la transacción)
 

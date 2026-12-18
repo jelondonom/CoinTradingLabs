@@ -120,3 +120,33 @@ de 450 cuentas sobre una base nueva. Al terminar: API y tick parados, `cleanup-l
 - El log de la API no tiene ninguna línea de error. `verify-orders.ts`: todo cuadra (9.100 órdenes
   = respuestas 201; 8.939 fills = órdenes ejecutadas).
 - DEF-006 se cierra. El p95 sigue sin cumplir los 200 ms: DEF-005, para staging.
+
+## Con el arreglo de DEF-005 (2026-12-18, 04:48 a 04:53)
+
+Pedido del Gerente del 2026-12-18. `main` en `3ec5b4b`, con el PR #116 (una orden hace 6 consultas en
+vez de 11). Misma ráfaga de 450 cuentas, API compilada (`node dist/index.js`,
+`NODE_ENV=development`, `DATABASE_POOL_MAX` por defecto), en el mismo equipo. Dos corridas, cada una
+sobre una base `coin_qa_load` nueva. Al terminar: API y tick parados, `cleanup-load.ts` corrido y
+`dist` borrado.
+
+| Métrica                                     | Con PR #83 (2026-12-12) | Corrida 1 | Corrida 2 |
+| ------------------------------------------- | ----------------------- | --------- | --------- |
+| Peticiones por segundo                      | 112,4                   | 156,4     | 157,7     |
+| p95 de `POST /orders`                       | 2.560 ms                | 14,4 ms   | 16,9 ms   |
+| p95 de `steady`                             | —                       | 12,6 ms   | 14,3 ms   |
+| p95 de `over_limit`                         | —                       | 27,4 ms   | 29,5 ms   |
+| Mediana                                     | 1.080 ms                | 10,0 ms   | 10,5 ms   |
+| Máximo                                      | —                       | 56,6 ms   | 61,6 ms   |
+| Respuestas inesperadas                      | 0                       | 0         | 0         |
+| Cuentas sobre el límite con 30 y 10 exactos | 10/10                   | 10/10     | 10/10     |
+| Reintentos con otra orden                   | 0                       | 0 de 856  | 0 de 913  |
+
+- Login en las mismas corridas: 450/450 válidos sin 429; los códigos inventados (72 y 58) con 401;
+  p95 de 8,4 y 9,9 ms.
+- `verify-orders.ts`, en las dos: 9.100 órdenes = respuestas 201; 8.891 fills = órdenes ejecutadas,
+  ninguno sin orden; libro igual al saldo en las 450 cuentas, sin `balance_after` negativo; ninguna
+  posición duplicada ni distinta de sus fills. El log de la API no tiene ninguna línea.
+- Los 200 ms se cumplen con margen: el p95 es unas 12 veces menor. El Backend midió de 23 a 31 ms
+  [SIN VERIFICAR POR QA cómo midió]; aquí sale menos, en el mismo orden.
+- **La casilla local de D-30 se marca.** DEF-005 queda por confirmar en staging (paso 5): la medición
+  local sigue sin ser la de producción (Windows, Docker y k6 en la misma máquina).
