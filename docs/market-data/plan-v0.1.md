@@ -1,8 +1,9 @@
 # Plan del Agente Datos de Mercado — V0.1
 
-Actualizado: 2026-12-12 (`main` en `4890796`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
+Actualizado: 2026-12-17 (`main` en `e0859c8`). Fuentes: `docs/decisiones-gerente.md` (D-28, D-33),
 ADR-0004, ADR-0005, `docs/checklist-v0.md`, `apps/api/prisma/README.md` (tabla `candles`) y las
-órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11 y 2026-12-12. Si este plan choca con
+órdenes del Gerente del 2026-11-27, 2026-12-03, 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11, 2026-12-12, 2026-12-13
+y 2026-12-17. Si este plan choca con
 `decisiones-gerente.md`, manda `decisiones-gerente.md`.
 Se pone al día en el PR de cada tarea que lo cambie.
 
@@ -123,8 +124,8 @@ Se pone al día en el PR de cada tarea que lo cambie.
   - Memoria con el almacén lleno: RSS 148,6 MB, heap usado ~68–70 MB (G3 aceptó ~190 MB).
   - WS de 60 s: 31/31 símbolos con ticks, máximo 4/s.
 - **Reconexión:** probada solo en tests y con el relleno corto que dispara el `connected`
-  inicial (186 pedidos cortos, 11,6 s, peso 720). La prueba con corte real de red es el paso 6;
-  la casilla del checklist se marca ahí (Gerente, 2026-12-05).
+  inicial (186 pedidos cortos, 11,6 s, peso 720). La caída de 2 minutos se probó en el paso 6, y
+  ahí se marcó la casilla del checklist.
 
 ## Paso 3 — Velas derivadas 5m, 15m, 1h, 4h y 1d — HECHO (PR #66)
 
@@ -168,7 +169,7 @@ Se pone al día en el PR de cada tarea que lo cambie.
     Este paso no toca el camino de los ticks ni el umbral de obsoleto; que Binance no mandara
     precios de MSFT ese minuto queda [SIN VERIFICAR]. La grabación del paso 5 (sábado
     2026-12-12) es consistente con eso: el `bookTicker` de MSFT pasa hasta 53 s sin mensajes.
-- **La caída que cruza un período se prueba con corte real de red en el paso 6.**
+- **La caída que cruza un período de 5 minutos se probó en el paso 6, con proxy local.**
 
 ## Paso 4 — Guardar en `candles` y leer `tradable` (M3)
 
@@ -192,7 +193,7 @@ después 4b (velas en Postgres). G4: el Arquitecto agrega `DATABASE_URL` a marke
   `status` `marketOpen: false, stale: false` a los 19,0 s; al habilitarlo, `marketOpen: true` a
   los 29,9 s; BTCUSD sin cambios y 260 ticks en la prueba; 0 errores en el log.
 
-### 4b — Velas en `candles` — HECHO en `feat/market-data-pg-candles`
+### 4b — Velas en `candles` — HECHO (PR #80)
 
 - **Archivos:** `candles/pg-candle-store.ts`, `index.ts` (con `DATABASE_URL` las velas van a
   Postgres; sin ella, en memoria), `gateway/candles-route.ts` (500 `internal` si la base falla) y
@@ -227,7 +228,7 @@ después 4b (velas en Postgres). G4: el Arquitecto agrega `DATABASE_URL` a marke
     en curso con el mismo open que Binance en las nueve series. `/health` con `database: up` y
     0 errores en el log.
 
-## Paso 5 — Feed de repetición — HECHO en `feat/market-data-replay`
+## Paso 5 — Feed de repetición — HECHO (PR #91)
 
 Plan aprobado el 2026-12-12. P1: al terminar la grabación vuelve a empezar y registra cada
 vuelta. P2: la grabación de 10 minutos, comprimida, va en el repo. P3: `FEED=replay` usa la misma
@@ -259,23 +260,20 @@ vuelta. P2: la grabación de 10 minutos, comprimida, va en el repo. P3: `FEED=re
   0 errores. `pnpm --filter @coin/market-data deploy --prod` copia `recordings/`: la grabación
   llega a la imagen sin tocar `files`.
 
-## Paso 6 — Prueba de reconexión cortando la red
+## Paso 6 — Prueba de reconexión — HECHO con proxy local; el corte real de red queda para staging
 
 - **Objetivo:** evidencia de que el feed se recupera solo y sin huecos.
-- **Archivos:** `docs/market-data/evidencia-reconexion.md` (logs y resultados).
-- **Cómo:** con `FEED=live`, cortar la red local (Wi-Fi apagado o regla de firewall) 2 minutos y
-  volver.
-- **Debe verse:**
-  - `status` `stale: true` tras el umbral de cada símbolo;
-  - reintentos con backoff hasta 30 s;
-  - reconexión y `stale: false`;
-  - historial que rellena el hueco (paso 2): `GET /candles` de 1m sin `openTime` faltantes ni
-    repetidos;
-  - con el paso 4, las mismas velas en la tabla.
-- **Al terminar:** marcar la casilla "Historial desde Binance al arrancar y tras reconectar, sin
-  huecos" de `docs/checklist-v0.md` (el arranque ya quedó probado en el paso 2).
-- **Depende de:** paso 2 (y 4 para la tabla).
-- **Estimado:** 0,5 sesión.
+- **Cambio del Gerente (2026-12-17):** en vez de apagar el Wi-Fi, un proxy local entre market-data
+  y Binance corta 2 minutos. El corte real de red se hace en staging, y hasta entonces la casilla
+  "Prueba de reconexión cortando la red" sigue abierta.
+- **Evidencia:** `docs/market-data/evidencia-reconexion.md`. Dos cortes el 2026-12-17 (conexiones
+  cerradas y conexiones mudas): los 31 símbolos volvieron a `stale: false`, y en 1m, 5m y 1h no
+  falta ni se repite ninguna vela, en `GET /candles` y en la tabla `candles`.
+- **Queda pendiente, fuera de este paso:**
+  - Defecto: un intento de conexión sin respuesta puede quedar colgado unos 5 minutos
+    (`adapters/binance.ts`). Plan aparte.
+  - G5: propuesta de subir a 60 s el umbral de 7 símbolos. Deciden el Gerente y el Arquitecto.
+  - Corte real de red en staging.
 
 ## Decisiones del Gerente sobre este plan
 
@@ -287,6 +285,9 @@ G1–G4 quedaron resueltas por D-28 (2026-12-02):
 | G2  | Minutos sin ticks          | Sin vela inventada en vivo; el historial del paso 2 rellena     |
 | G3  | Volumen en vivo            | 0 en V0.1; volumen real en V0.2                                 |
 | G4  | Base de tests del paso 4   | Ayudante propio en `apps/market-data/src/testing/`              |
+
+**G5. Umbral de obsoleto de las acciones quietas** (Gerente, 2026-12-13): opción C, medir con la
+bolsa abierta y proponer. Medido el 2026-12-17; la propuesta está en `evidencia-reconexion.md`.
 
 ## Fuera de V0.1
 

@@ -16,9 +16,20 @@ export function createDb(connectionString: string, poolMax: number = DEFAULT_POO
   return new PrismaClient({ adapter: new PrismaPg({ connectionString, max: poolMax }) });
 }
 
-/** `true` si el error es una violación de índice único (código P2002 de Prisma). */
+/** Código de Postgres para una violación de índice único. */
+const PG_UNIQUE_VIOLATION = '23505';
+
+/**
+ * `true` si el error es una violación de índice único: P2002 en las consultas de Prisma, y P2010
+ * con el código de Postgres adentro en las de SQL directo (`$queryRaw`).
+ */
 export function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code === 'P2002') return true;
+  if (error.code !== 'P2010') return false;
+  const meta = error.meta as
+    { driverAdapterError?: { cause?: { originalCode?: string } } } | undefined;
+  return meta?.driverAdapterError?.cause?.originalCode === PG_UNIQUE_VIOLATION;
 }
 
 /**

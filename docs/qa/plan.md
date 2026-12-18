@@ -38,15 +38,15 @@ del congreso.
 | R4  | Órdenes ejecutadas a un precio obsoleto o que nadie publicó                                                            | P0        | Propiedades; resiliencia del feed     | DEF-002 cerrado; feed pendiente                                                                                                                                                               |
 | R5  | Una cuenta lee o modifica datos de otra                                                                                | P0        | `tests/security/`                     | Cubierto en REST, el WS de cuenta (paso 2) y `GET /leaderboard` (2026-12-13: solo los campos del contrato, sin ids ni códigos, sin cruzar competencias); DEF-007 (Baja) cerrado el 2026-12-17 |
 | R6  | Órdenes duplicadas por reintentos o concurrencia                                                                       | P0        | Integración con Postgres; ráfagas k6  | Pendiente                                                                                                                                                                                     |
-| R7  | Caída o degradación con 500 usuarios                                                                                   | P0        | k6: WebSocket y ráfagas de órdenes    | WS local pasa; falta staging                                                                                                                                                                  |
-| R8  | Multicuentas y cuentas coordinadas                                                                                     | P0        | Señales en `tests/audit/`; reglamento | Reglamento en borrador                                                                                                                                                                        |
+| R7  | Caída o degradación con 500 usuarios                                                                                   | P0        | k6: WebSocket y ráfagas de órdenes    | WS local y ráfagas de órdenes locales pasan (p95 de 14,4 ms, 2026-12-18); falta staging                                                                                                       |
+| R8  | Multicuentas y cuentas coordinadas                                                                                     | P0        | Señales en `tests/audit/`; reglamento | Señales S1–S4 en `tests/audit/`, verificadas en local (2026-12-18) con umbrales provisionales; reglamento en borrador                                                                         |
 | R17 | Bloqueo masivo del login por IP compartida (wifi del evento o proxy mal configurado)                                   | P0        | `tests/security/`; ráfaga en staging  | Cerrado en local (D-23, PR #40): 5 casos en verde como `it`; falta la ráfaga en staging (paso 5)                                                                                              |
 | R9  | Límite de peticiones en login y órdenes que no frena el abuso                                                          | P1        | `tests/security/`; k6                 | Límite en `main` (PR #17); números de D-13 validados (Gerente, 2026-11-25)                                                                                                                    |
 | R10 | Caída del feed: la pantalla y el motor se contradicen                                                                  | P1        | Resiliencia con feed simulado         | Pendiente                                                                                                                                                                                     |
 | R11 | Pérdida de datos al reiniciar la API o restaurar la base                                                               | P1        | Simulacro de restauración             | Sin respaldos todavía                                                                                                                                                                         |
 | R12 | Sesión robada o compartida: token de 7 días sin revocación                                                             | P1        | `tests/security/`                     | Riesgo residual parcial, aceptado para V0.1 (D-24); vencimiento, firma, revocación y logout con el WS abierto probados (paso 2)                                                               |
 | R13 | Explotar el gap al abrir la ventana de la competencia                                                                  | P1        | Propiedades con reloj controlado      | Parcial (R2 de las propiedades)                                                                                                                                                               |
-| R14 | Flujo completo roto en móvil                                                                                           | P1        | Playwright con emulación de móvil     | Sin flujo de órdenes en la web                                                                                                                                                                |
+| R14 | Flujo completo roto en móvil                                                                                           | P1        | Playwright con emulación de móvil     | Los 7 pasos en verde, en el CI y en local (paso 6); falta la caída del feed (Q10)                                                                                                             |
 | R15 | Dependencias vulnerables                                                                                               | P2        | `pnpm audit`                          | 0 críticas, 0 altas, 0 moderadas y 1 baja, solo dev (2026-12-12, con el override de D-30, PR #84)                                                                                             |
 | R16 | Cabeceras, CORS y TLS mal configurados                                                                                 | P2        | OWASP ZAP contra staging              | Sin staging                                                                                                                                                                                   |
 | R18 | El WS de cuenta no limita sockets por cuenta: una cuenta puede abrir muchos y gastar memoria y conexiones del servidor | P2        | Sin prueba en V0.1                    | Riesgo aceptado para V0.1, prioridad baja (Gerente, 2026-12-04)                                                                                                                               |
@@ -369,7 +369,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
   C4, C5). Riesgo bajo aceptado (Gerente, 2026-12-10): el mismo `clientOrderId` con otro cuerpo
   devuelve la orden original sin avisar (C5).
 
-### Paso 4 — k6 de ráfagas en local (corrido; p95 pendiente por DEF-005)
+### Paso 4 — k6 de ráfagas en local (hecho el 2026-12-18)
 
 - **Objetivo:** la casilla "k6 de ráfagas contra `POST /orders`" y la parte local de D-13.
 - **Archivos:**
@@ -400,6 +400,10 @@ checklist se marca solo con su evidencia, en el mismo PR.
   no hay 500. DEF-005 se confirma en staging (paso 5).
 - **DEF-006 cerrado (2026-12-12):** con el PR #83, 0 respuestas 500 en la misma ráfaga; el p95
   sigue en 2,56 s (DEF-005, staging).
+- **Con el arreglo de DEF-005 (2026-12-18, pedido del Gerente):** PR #116 en `main` (`3ec5b4b`). Dos
+  corridas de 450 cuentas: p95 de 14,4 y 16,9 ms, 0 respuestas inesperadas, límite y login como
+  antes, base que cuadra; propiedades 29/29. Casilla local marcada. DEF-005 queda por confirmar en
+  staging (paso 5).
 
 ### Paso 5 — Corridas en staging (espera D-06; 1 a 2 sesiones)
 
@@ -429,7 +433,7 @@ checklist se marca solo con su evidencia, en el mismo PR.
 - **Hecho (2026-12-12, plan aprobado por el Gerente):** `tests/e2e/` con los pasos 1 a 6 del flujo,
   el código inválido, el invitado, el monto mínimo (Q9) y la venta parcial, a 360×740 y 1280×800.
   - Entorno propio: base `coin_qa_e2e`, Redis `/8` y puertos 3100, 3101 y 5273. Se borra al
-    terminar. Sin aviso (P3) y fuera del CI (P2).
+    terminar. Sin aviso (P3).
   - 10 de 10 en verde en dos corridas seguidas.
   - Prueba de romper, con cambios locales en `apps/web` que no se subieron:
     - `position-confirm` con otro nombre: rojo en el paso 5;
@@ -438,6 +442,9 @@ checklist se marca solo con su evidencia, en el mismo PR.
   - Depende de que el proxy de Vite lea los puertos de variables de entorno (P1: lo hace el
     Frontend). Se probó con ese mismo cambio, hecho en local.
   - Falta la caída del feed (Q10).
+- **En el CI (2026-12-17):** el Gerente cambió su P2 del 2026-12-12 ("no en el CI"). El trabajo "E2E
+  (Playwright)" corre en cada PR y en `main` (Arquitecto, PR #113; detalle en P8.1 de
+  `docs/infra/plan-v0.1.md`). Primera corrida en `main`: verde en `7333e4c`, con los 10 casos.
 - **Paso 7 del flujo (2026-12-13, P8 del Frontend en `main`, PR #100):** ranking en vivo (la fila con
   `data-me`, "Tu puesto" y `me` de `GET /leaderboard` coinciden) y los cortes `two_day` y
   `thirty_day` sin foto (404, `ranking-empty` con `not-taken` y sin `ranking-me`, B1).

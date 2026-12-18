@@ -1,4 +1,6 @@
-import type { MessageKey } from '../../i18n/index.js';
+import { MIN_ORDER_USD } from '@coin/shared';
+import { t, type MessageKey } from '../../i18n/index.js';
+import { formatMoney } from '../../lib/format.js';
 import type { SessionStatus } from '../../stores/session-store.js';
 import type { SymbolState } from '../symbols/symbol-state.js';
 
@@ -46,3 +48,21 @@ export const TICKET_STATUS_MESSAGE: Record<Exclude<TicketStatus, 'ready'>, Messa
   unavailable: 'ticket.unavailable',
   'below-minimum': 'errors.belowMinimum',
 };
+
+/** El motivo escrito de un estado que no deja operar. */
+export function ticketStatusMessage(
+  status: Exclude<TicketStatus, 'ready'>,
+  symbol: string,
+): string {
+  return t(TICKET_STATUS_MESSAGE[status], { symbol, min: formatMoney(MIN_ORDER_USD) });
+}
+
+/**
+ * Lo que oye el lector de pantalla (A6). Solo cambia con el estado: `ticket-status` lleva el saldo
+ * o el valor de la posición, que cambia con cada precio. El envío no se anuncia aquí: lo dicen el
+ * botón y después el resultado.
+ */
+export function ticketAnnouncement(input: Omit<TicketStatusInput, 'sending'>, symbol: string) {
+  const status = ticketStatus({ ...input, sending: false });
+  return status === 'ready' ? t('ticket.ready') : ticketStatusMessage(status, symbol);
+}

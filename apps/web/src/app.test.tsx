@@ -2,6 +2,8 @@ import { CANDLE_INTERVALS, SYMBOLS } from '@coin/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AppView } from './app.js';
+import { panelTabId } from './components/panel-tabs.js';
+import { TICKET_SECTION_ID } from './components/skip-link.js';
 import { t } from './i18n/index.js';
 
 /*
@@ -144,4 +146,46 @@ describe('AppView: estados de arranque en data-state y data-value', () => {
       expect(attribute(html, 'chart-interval-1m', 'aria-pressed')).toBe('true');
     });
   }
+});
+
+describe('AppView: accesibilidad', () => {
+  it('"Saltar al ticket" es la primera parada de Tab en escritorio y lleva a la sección (A1)', () => {
+    const html = render(true);
+    const firstStop = /<(?:a|button|input|select)\b[^>]*>/.exec(html)?.[0];
+    expect(firstStop).toContain(`href="#${TICKET_SECTION_ID}"`);
+    expect(html).toMatch(new RegExp(`<section[^>]*id="${TICKET_SECTION_ID}"[^>]*tabindex="-1"`));
+    expect(render(false)).not.toContain(t('ticket.skip'));
+  });
+
+  it('un solo h1 y un h2 por sección (A8)', () => {
+    const headings = (html: string) =>
+      [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((match) => match[1]);
+    const common = [
+      'nav.markets',
+      'chart.title',
+      'ticket.title',
+      'tabs.positions',
+      'tabs.history',
+    ] as const;
+    const expected = [...common, 'ranking.title' as const].map((key) => t(key));
+    for (const { isDesktop } of WIDTHS) {
+      const html = render(isDesktop);
+      expect(count(html, '<h1')).toBe(1);
+      expect(headings(html)).toEqual(expected);
+    }
+  });
+
+  it('existen las pestañas que reciben el foco al quitarse un resultado o "Reintentar" (A10)', () => {
+    for (const { isDesktop } of WIDTHS) {
+      const html = render(isDesktop);
+      expect(count(html, `id="${panelTabId('positions')}"`)).toBe(1);
+      expect(count(html, `id="${panelTabId('history')}"`)).toBe(1);
+    }
+  });
+
+  it('ticket-status no es la región viva: su texto cambia con cada precio (A6)', () => {
+    const html = render(true);
+    expect(attribute(html, 'ticket-status', 'role')).toBeUndefined();
+    expect(html).toContain(`<p role="status" class="sr-only">${t('ticket.offline')}</p>`);
+  });
 });

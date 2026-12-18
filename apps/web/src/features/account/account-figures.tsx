@@ -35,8 +35,8 @@ type FiguresProps = {
 
 /**
  * Saldo, equity y P&L realizado de la cuenta que recibe (`accountView`). Sin dato todavía,
- * una raya y sin `data-value`. Mientras el WS de cuenta reconecta, los valores se atenúan: pueden
- * no estar al día.
+ * una raya y sin `data-value`. Mientras el WS de cuenta reconecta, la etiqueta lleva `◌`, como la
+ * pastilla de conexión: los valores pueden no estar al día. No se atenúan, para no bajar el contraste.
  */
 export function AccountFiguresView({ figures, account, connection, layout }: FiguresProps) {
   const stale = connection === 'reconnecting';
@@ -54,10 +54,10 @@ export function AccountFiguresView({ figures, account, connection, layout }: Fig
               layout === 'bar'
                 ? 'block text-right leading-tight'
                 : 'flex items-baseline justify-between gap-4 border-b border-line py-3',
-              stale && 'opacity-60',
             )}
           >
             <span className={cx('text-muted', layout === 'bar' ? 'block text-[11px]' : 'text-sm')}>
+              {stale && <span aria-hidden="true">◌ </span>}
               {t(label)}
             </span>
             <span

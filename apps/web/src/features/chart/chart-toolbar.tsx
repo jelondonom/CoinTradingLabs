@@ -12,8 +12,8 @@ export function ChartToolbar() {
   const setChartType = useUiStore((state) => state.setChartType);
 
   return (
-    <div className="flex flex-none items-center gap-1 border-b border-line px-2 py-1">
-      <div role="group" aria-label={t('chart.interval')} className="flex gap-1">
+    <div className="flex flex-none items-center gap-1 border-b border-line px-1 py-1 lg:px-2">
+      <div role="group" aria-label={t('chart.interval')} className="flex lg:gap-1">
         {CANDLE_INTERVALS.map((option) => (
           <button
             key={option}
@@ -22,8 +22,8 @@ export function ChartToolbar() {
             aria-pressed={option === interval}
             onClick={() => setInterval(option)}
             className={cx(
-              // 40 px de ancho y 44 de alto: las seis temporalidades y el tipo de gráfica caben en 360 px.
-              'min-h-11 min-w-10 rounded-md px-2 text-sm lg:min-h-8 lg:min-w-9',
+              // 44×44 px en celular, sin espacio entre ellas: las seis y el tipo de gráfica caben en 360 px.
+              'min-h-11 min-w-11 rounded-md px-2 text-sm lg:min-h-8 lg:min-w-9',
               option === interval ? 'bg-text font-semibold text-surface' : 'text-muted',
             )}
           >
@@ -37,7 +37,7 @@ export function ChartToolbar() {
         <select
           value={chartType}
           onChange={(event) => setChartType(event.target.value as ChartType)}
-          className="min-h-11 rounded-md border border-line bg-surface px-2 text-sm lg:min-h-8"
+          className="min-h-11 rounded-md border border-control bg-surface px-2 text-sm lg:min-h-8"
         >
           {CHART_TYPES.map((option) => (
             <option key={option} value={option}>

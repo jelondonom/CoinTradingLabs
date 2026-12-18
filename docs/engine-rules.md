@@ -262,9 +262,9 @@ D-13, con sus llaves y variables, están en "Límites de peticiones" (abajo).
 
 - **`GET /account`** (tarea 6): `account` trae además `realizedPnl` (suma de `realized_pnl` de
   todas las posiciones de la cuenta, abiertas y cerradas) y `unrealizedPnl` (suma de las abiertas,
-  valoradas al `bid`, §7). Saldo, posiciones y P&L realizado se leen en una sola transacción de
-  solo lectura con `RepeatableRead` (Gerente, 2026-12-02), así que se cumple el invariante 4 de §9
-  al centavo aunque una orden se ejecute en medio.
+  valoradas al `bid`, §7). Saldo, posiciones y P&L realizado se leen en una sola consulta (DEF-005,
+  Gerente, 2026-12-17; antes, una transacción `RepeatableRead`): salen de la misma foto de la base,
+  así que se cumple el invariante 4 de §9 al centavo aunque una orden se ejecute en medio.
 - **`GET /orders`** (contrato 2.1, A9): órdenes de la cuenta de la sesión por `createdAt DESC, id
 DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1–100 → 400
   `validation_error`, L2). `nextCursor` es opaco, `base64url("<createdAt en ms>:<id>")`; la página

@@ -102,7 +102,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           data-testid={cancel.testId}
           onClick={props.onCancel}
           className={cx(
-            'rounded-xl border border-line font-semibold',
+            'rounded-xl border border-control font-semibold',
             compact ? 'min-h-10 text-sm' : 'min-h-12 lg:min-h-11',
           )}
         >

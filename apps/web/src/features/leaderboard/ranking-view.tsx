@@ -7,6 +7,7 @@ import {
 import { RetryLine } from '../../components/retry-line.js';
 import { t } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
+import { focusById } from '../../lib/focus.js';
 import { formatMoney } from '../../lib/format.js';
 import { LOGIN_ROUTE, navigate } from '../../lib/router.js';
 import { usePageVisible } from '../../lib/use-page-visible.js';
@@ -36,6 +37,11 @@ function YouBadge() {
   );
 }
 
+/** `id` del botón de un corte: recibe el foco cuando "Ver en vivo" o "Reintentar" se quitan. */
+function cutoffButtonId(cutoff: LeaderboardCutoff): string {
+  return `ranking-cutoff-button-${cutoff}`;
+}
+
 type ControlsViewProps = {
   isDesktop: boolean;
   selected: LeaderboardCutoff;
@@ -50,19 +56,20 @@ export function RankingControlsView({ isDesktop, selected, stamp, onSelect }: Co
       role="group"
       aria-label={t('ranking.cutoffs')}
       className={cx(
-        'flex overflow-hidden rounded-md border border-line',
+        'flex overflow-hidden rounded-md border border-control',
         isDesktop ? 'w-72' : 'mt-2',
       )}
     >
       {LEADERBOARD_CUTOFFS.map((cutoff) => (
         <button
           key={cutoff}
+          id={cutoffButtonId(cutoff)}
           type="button"
           data-testid={`ranking-cutoff-${cutoff}`}
           aria-pressed={cutoff === selected}
           onClick={() => onSelect(cutoff)}
           className={cx(
-            'flex-1 border-r border-line px-2 text-sm last:border-r-0',
+            'flex-1 border-r border-control px-2 text-sm last:border-r-0',
             isDesktop ? 'min-h-8' : 'min-h-11',
             cutoff === selected ? 'bg-raised font-bold' : 'text-muted',
           )}
@@ -147,7 +154,7 @@ function EmptyBox({
             onClick={action.onClick}
             className={cx(
               'mt-3 min-h-11 rounded-md border px-4 text-sm font-semibold lg:min-h-8',
-              action.primary ? 'border-text bg-raised' : 'border-line',
+              action.primary ? 'border-text bg-raised' : 'border-control',
             )}
           >
             {action.label}
@@ -385,8 +392,14 @@ export function RankingView({ isDesktop, visible }: { isDesktop: boolean; visibl
       isDesktop={isDesktop}
       cutoff={selected}
       display={rankingDisplay(status, entry)}
-      onRetry={() => void load(selected, fetchLeaderboard)}
-      onShowLive={() => select('live')}
+      onRetry={() => {
+        focusById(cutoffButtonId(selected));
+        void load(selected, fetchLeaderboard);
+      }}
+      onShowLive={() => {
+        focusById(cutoffButtonId('live'));
+        select('live');
+      }}
       onLogin={() => navigate(LOGIN_ROUTE)}
     />
   );
