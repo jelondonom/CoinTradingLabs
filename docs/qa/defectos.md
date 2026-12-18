@@ -5,15 +5,16 @@
 - QA no corrige: reporta con pasos para reproducir. Un defecto se cierra solo después de volver
   a probarlo.
 
-| ID      | Severidad                       | Módulo | Estado                                | Título                                                                                      |
-| ------- | ------------------------------- | ------ | ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| DEF-001 | Alta                            | Motor  | Cerrado (2026-11-18)                  | El redondeo a centavos por orden crea dinero                                                |
-| DEF-002 | Media                           | Motor  | Cerrado (2026-11-18)                  | Un tick con fecha futura nunca se considera obsoleto                                        |
-| DEF-003 | Media                           | API    | Cerrado (2026-11-21)                  | Una cantidad fuera de `DECIMAL(28,8)` responde 500                                          |
-| DEF-004 | Baja                            | API    | Cerrado (2026-11-24)                  | El login no aplica el esquema del contrato v2                                               |
-| DEF-005 | Alta (por confirmar en staging) | API    | Por confirmar en staging (2026-12-18) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s                       |
-| DEF-006 | Alta                            | API    | Cerrado (2026-12-12)                  | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
-| DEF-007 | Baja                            | API    | Cerrado (2026-12-17)                  | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`            |
+| ID      | Severidad                       | Módulo      | Estado                                | Título                                                                                      |
+| ------- | ------------------------------- | ----------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| DEF-001 | Alta                            | Motor       | Cerrado (2026-11-18)                  | El redondeo a centavos por orden crea dinero                                                |
+| DEF-002 | Media                           | Motor       | Cerrado (2026-11-18)                  | Un tick con fecha futura nunca se considera obsoleto                                        |
+| DEF-003 | Media                           | API         | Cerrado (2026-11-21)                  | Una cantidad fuera de `DECIMAL(28,8)` responde 500                                          |
+| DEF-004 | Baja                            | API         | Cerrado (2026-11-24)                  | El login no aplica el esquema del contrato v2                                               |
+| DEF-005 | Alta (por confirmar en staging) | API         | Por confirmar en staging (2026-12-18) | Con 450 cuentas a la vez, el p95 de `POST /orders` en local es de 2 s                       |
+| DEF-006 | Alta                            | API         | Cerrado (2026-12-12)                  | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
+| DEF-007 | Baja                            | API         | Cerrado (2026-12-17)                  | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`            |
+| DEF-008 | Media                           | Market-data | Abierto (2026-12-18)                  | Si Binance acepta la conexión y no contesta, market-data tarda unos 5 min en reintentar     |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -306,3 +307,40 @@ Quien lo corrija cambia ese `it.fails` a `it` en su PR (D-21).
   - después, en `main` en `e0859c8`: verde con `it`, o sea que las tres rutas la mandan.
 - En local solo se corrió `apps/api/src/app.test.ts`, sin base (12 de 12). El test de integración
   no, por la regla de ventanas del Gerente.
+
+## DEF-008: si Binance acepta la conexión y no contesta, market-data tarda unos 5 min en reintentar
+
+- **Severidad**: Media (Gerente, 2026-12-18). No se opera con precios viejos: los símbolos de ese
+  mercado salen `stale: true` y el motor rechaza sus órdenes con `stale_price`. Pero el mercado queda
+  cerrado unos 5 minutos más de lo necesario, también después de que la red o Binance vuelven.
+- **Lo halló**: Agente Datos de Mercado, en la prueba de reconexión del 2026-12-17
+  ([`docs/market-data/evidencia-reconexion.md`](../market-data/evidencia-reconexion.md), "Defecto
+  encontrado"). Lo registra QA por pedido del Gerente.
+- **Responsable de corregir**: Agente Datos de Mercado, en la rama `fix/market-data-connect-timeout`.
+- **Dónde**: `apps/market-data/src/adapters/binance.ts`, con `main` en `388d876`. `connect()` abre
+  `new WebSocket(url)` sin límite de tiempo, y `checkSilence()` salta las conexiones que todavía no
+  abrieron (`if (!socket || !connection.open) continue;`). Un intento que nunca abre ni falla no lo
+  corta nadie hasta que Node se rinde.
+
+**Pasos**
+
+1. Un servidor TCP local que acepta la conexión y nunca contesta (ni el saludo de WebSocket).
+2. Apuntar market-data a ese servidor, o a un proxy que se comporte así, con `FEED=live`.
+3. Medir cuánto tarda en registrar `binance: mercado caído, se reintenta` después del primer intento.
+
+**Resultado esperado**: el intento se corta en pocos segundos y market-data reintenta con su espera
+normal (de 1 a 30 s).
+
+**Resultado real**: el intento queda colgado hasta que `new WebSocket` falla solo. Datos midió 306 s
+con Node 24.22.1. Durante ese tiempo no hay reintento.
+
+**Evidencia**
+
+- La de Datos: un solo reintento en el corte B, y 306 s con un servidor que acepta y no contesta
+  [SIN VERIFICAR POR QA en market-data].
+- QA repitió la parte de Node, sin market-data, el 2026-12-18 con Node 24.22.1: un servidor local
+  que acepta y nunca contesta, y `new WebSocket` hacia él. El primer evento fue `error` a los
+  **304,7 s**; antes no hubo ni `open` ni `close`. Coincide con los 306 s de Datos.
+
+**Cierre**: cuando el PR de Datos esté en `main`, QA vuelve a probar con su test (un intento que no
+abre se corta y se reintenta) y cierra el defecto aquí.
