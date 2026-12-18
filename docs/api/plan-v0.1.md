@@ -69,6 +69,7 @@ PR de cada tarea que lo cambie (G8). El resumen para el sucesor está en la PART
 | DEF-006: órdenes con 500 bajo carga (pool agotado)                   | PR #83                                                |
 | Tarea 9: ranking (D-25), en vivo y fotos de los cortes               | PR #89                                                |
 | Tarea 9: el respaldo de las fotos vence a los 15 min (P1)            | PR de `feat/api-ranking-respaldo`                     |
+| DEF-005, arreglo 1: menos consultas por orden                        | PR de `fix/api-orden-consultas`                       |
 
 Con la tarea 4 están hechos:
 
@@ -89,7 +90,8 @@ con datos inventados, y la 11 va al final. Motivo: el Frontend necesita primero 
 - `realizedPnl`: suma de `positions.realized_pnl` de la cuenta, abiertas y cerradas.
   `unrealizedPnl`: suma de `marketValue(quantity, bid) − costBasis` de las abiertas.
 - Saldo, posiciones y P&L realizado se leen en una transacción de solo lectura con
-  `RepeatableRead` (B1, Gerente, 2026-12-02): el invariante
+  `RepeatableRead` (B1, Gerente, 2026-12-02); desde DEF-005, arreglo 1, en una sola consulta con la
+  misma garantía (P2, Gerente, 2026-12-17): el invariante
   `equity − initialBalance = realizedPnl + unrealizedPnl` se cumple al centavo.
 - Tests "GET /account v2" de `trading.integration.test.ts`: `accountResponseSchema.parse`, el
   invariante en cuenta nueva, compra, venta parcial y cierre, y una posición sin tick valorada a su
@@ -299,6 +301,22 @@ api node dist/scripts/import-accounts.js /private/asistentes.csv /private/asiste
 - **Hecho así:** un hook `onSend` en `app.ts`. Tests: `app.test.ts` (`/health`, 404 de Fastify,
   500 y 503), muestra de rutas con cookie en `trading.integration.test.ts` (200, 201, 401 y el 404
   del ranking) y el caso de QA, que pasa de `it.fails` a `it` (D-21). Los tres fallan sin el hook.
+
+## DEF-005, arreglo 1: menos consultas por orden
+
+Aprobado por el Gerente el 2026-12-17 (P1 A, P2 A). Sin cambios de contrato ni de migración.
+
+- La orden se escribe en una sola sentencia (`write-order.ts`), dentro de la misma transacción:
+  orden, posición, fill, libro, saldo y auditoría. De 11 consultas a 6; con el WS de cuenta abierto,
+  de 19 a 7; un cierre, de 12 a 7; una rechazada, de 7 a 6.
+- La vista de la cuenta (`GET /account`, `GET /positions` y el WS) sale de una sola consulta.
+- La posición se sigue leyendo después de bloquear la cuenta, en su propia consulta: juntas, con dos
+  procesos, podría leer una posición vieja.
+- Tests en `write-order.integration.test.ts`: las mismas órdenes dejan las mismas filas en las seis
+  tablas, y los mismos eventos del WS, que el camino viejo (`testing/write-order-per-table.ts`);
+  tope de consultas por tipo de orden; todo o nada; y dos procesos con el mismo `clientOrderId`.
+- Medido con 450 cuentas en local: p95 de 23 a 31 ms (antes, de 195 a 5.020 ms). Detalle en
+  `docs/api/def-005-diagnostico.md`. QA vuelve a correr propiedades y ráfaga antes de cerrar.
 
 ## Decisiones pendientes del Gerente
 

@@ -8,7 +8,7 @@ export function RetryLine({ message, onRetry }: { message: string; onRetry: () =
       <button
         type="button"
         onClick={onRetry}
-        className="min-h-11 rounded-md border border-line px-3 font-semibold text-text lg:min-h-8"
+        className="min-h-11 rounded-md border border-control px-3 font-semibold text-text lg:min-h-8"
       >
         {t('ticket.retry')}
       </button>

@@ -225,7 +225,8 @@ describe.skipIf(!databaseUrl)('GET /leaderboard (D-25)', () => {
       displayName: `T${LEADERBOARD_TOP_N + 1}`,
       isMe: true,
     });
-  });
+    // 52 cuentas con ingreso: con las demás suites en paralelo puede pasar de 5 s.
+  }, 30_000);
 
   it('two_day: foto a la hora del corte, sin lo ejecutado después; no cambia nunca', async () => {
     now = START + 4 * MINUTE;
@@ -439,7 +440,7 @@ describe.skipIf(!databaseUrl)('GET /leaderboard (D-25)', () => {
     await late.whenIdle();
     await late.stop();
     expect(await db.leaderboardSnapshot.count({ where: { competitionId: inTime } })).toBe(1);
-  });
+  }, 30_000);
 
   it('al detenerse a mitad de la espera no guarda nada: la foto queda para el respaldo', async () => {
     const realNow = Date.now();

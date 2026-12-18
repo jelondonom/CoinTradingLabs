@@ -1,9 +1,11 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { panelTabId } from '../../components/panel-tabs.js';
 import { RetryLine } from '../../components/retry-line.js';
 import { t } from '../../i18n/index.js';
 import { errorMessage } from '../../lib/api/error-message.js';
 import { api } from '../../lib/api/index.js';
 import { cx } from '../../lib/cx.js';
+import { focusById } from '../../lib/focus.js';
 import { useAccountStore } from '../../stores/account-store.js';
 import { useHistoryStore, type FetchOrdersPage } from '../../stores/history-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
@@ -53,6 +55,23 @@ export function HistoryView({ isDesktop, visible }: { isDesktop: boolean; visibl
     if (visible && authenticated) void loadFirst(fetchPage);
   }, [visible, authenticated, loadFirst]);
 
+  // "Reintentar" se quita al pulsarlo: el foco pasa a la pestaña.
+  const retry = () => {
+    focusById(panelTabId('history'));
+    void loadFirst(fetchPage);
+  };
+
+  // Con la última página se quita "Ver más": si el foco seguía ahí, pasa a la pestaña.
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const showMore = async () => {
+    await loadMore(fetchPage);
+    const active = document.activeElement;
+    const onButton = active === null || active === document.body || active === moreRef.current;
+    if (onButton && useHistoryStore.getState().nextCursor === null) {
+      focusById(panelTabId('history'));
+    }
+  };
+
   const orders = useMemo(() => mergeOrders(stored, liveOrders), [stored, liveOrders]);
   const now = Date.now();
   const failureText = failure ? (errorMessage(failure) ?? t('errors.unknown')) : '';
@@ -62,12 +81,7 @@ export function HistoryView({ isDesktop, visible }: { isDesktop: boolean; visibl
       return <p className="p-4 text-sm text-muted">{t('history.loading')}</p>;
     }
     if (authenticated && status === 'error') {
-      return (
-        <RetryLine
-          message={`${t('history.error')} ${failureText}`}
-          onRetry={() => void loadFirst(fetchPage)}
-        />
-      );
+      return <RetryLine message={`${t('history.error')} ${failureText}`} onRetry={retry} />;
     }
     return <p className="p-4 text-sm text-muted">{t('history.empty')}</p>;
   }
@@ -77,10 +91,7 @@ export function HistoryView({ isDesktop, visible }: { isDesktop: boolean; visibl
   return (
     <>
       {status === 'error' && (
-        <RetryLine
-          message={`${t('history.error')} ${failureText}`}
-          onRetry={() => void loadFirst(fetchPage)}
-        />
+        <RetryLine message={`${t('history.error')} ${failureText}`} onRetry={retry} />
       )}
       {isDesktop ? (
         <table className="w-full text-sm">
@@ -143,10 +154,13 @@ export function HistoryView({ isDesktop, visible }: { isDesktop: boolean; visibl
             <p className="mb-2 text-sm text-down">{`${t('history.error')} ${failureText}`}</p>
           )}
           <button
+            ref={moreRef}
             type="button"
-            disabled={moreStatus === 'loading'}
-            onClick={() => void loadMore(fetchPage)}
-            className="min-h-11 rounded-md border border-line px-4 text-sm font-semibold disabled:opacity-60 lg:min-h-8"
+            // `aria-disabled` y no `disabled`: un botón desactivado pierde el foco. `loadMore` ya
+            // ignora un segundo pedido mientras hay uno en camino.
+            aria-disabled={moreStatus === 'loading'}
+            onClick={() => void showMore()}
+            className="min-h-11 rounded-md border border-control px-4 text-sm font-semibold aria-disabled:cursor-not-allowed aria-disabled:opacity-60 lg:min-h-8"
           >
             {t(moreStatus === 'loading' ? 'history.loadingMore' : 'history.more')}
           </button>
