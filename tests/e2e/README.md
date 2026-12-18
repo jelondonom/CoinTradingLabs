@@ -14,7 +14,7 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 |                  | Venta parcial: la posición queda abierta y más pequeña                                                                             |
 |                  | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
 
-La caída del feed (Q10) queda para después.
+La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed").
 
 - **Cómo encuentran las pruebas cada elemento:** con los `data-testid` de
   [`docs/qa/data-testid.md`](../../docs/qa/data-testid.md): reglas, nombres por pantalla y el flujo
@@ -71,5 +71,27 @@ pnpm --filter @coin/api exec tsx ../../tests/e2e/cleanup-e2e.ts
 `/api/health` y `/market/health` a través de la web y comprueba que responden los servidores del
 E2E y no los de `pnpm dev`; si no, se detiene.
 
+## Caída del feed (Q10)
+
+`feed-down.q10.ts`, con su propia configuración (P3 del Gerente, 2026-12-13). No corre en el CI ni
+con `pnpm e2e`: cada prueba detiene y vuelve a levantar market-data.
+
+| Caso | Qué hace                                                                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A    | Para market-data de verdad: `connection-banner`, `reconnecting`, ticket `offline` y el símbolo `stale` al pasar su umbral. Lo vuelve a levantar: todo `live` sin recargar |
+| B    | market-data sigue vivo con `FEED=replay` y `fixtures/q10-hueco.jsonl` (BTCUSDT 3 s y 50 s de silencio): el símbolo y el ticket `stale` sin aviso de conexión, y vuelven   |
+
+```bash
+pnpm --filter @coin/qa e2e:q10
+```
+
+- Usa los mismos puertos, base y Redis que `pnpm e2e`: nunca a la vez.
+- `q10-setup.ts` arranca la API y la web, sin market-data, y se detiene si el proxy llega a otro
+  market-data (el de `pnpm dev`).
+- Al terminar o fallar, cada prueba para market-data y espera a que el 3101 quede libre
+  (`afterEach`). Si el proceso de la prueba muere, el `globalTeardown` lo para con el PID de
+  `coin-qa-e2e-q10-market-data.pid`, en la carpeta temporal.
+- El hueco de 50 s tiene que ser mayor que `staleAfterMs('BTCUSD')` (hoy 30 s).
+
 Las trazas y capturas de una prueba que falla quedan en la carpeta temporal del sistema
-(`coin-qa-e2e-results`), fuera del repo.
+(`coin-qa-e2e-results`, y `coin-qa-e2e-q10-results` para Q10), fuera del repo.
