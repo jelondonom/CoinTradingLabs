@@ -1,15 +1,15 @@
 import { CANDLE_INTERVALS } from '@coin/shared';
 import { t } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
-import { useUiStore, type ChartType } from '../../stores/ui-store.js';
+import { useChartStore, type ChartType } from '../../stores/chart-store.js';
 
 const CHART_TYPES: readonly ChartType[] = ['candles', 'line', 'area'];
 
 export function ChartToolbar() {
-  const interval = useUiStore((state) => state.interval);
-  const chartType = useUiStore((state) => state.chartType);
-  const setInterval = useUiStore((state) => state.setInterval);
-  const setChartType = useUiStore((state) => state.setChartType);
+  const interval = useChartStore((state) => state.interval);
+  const chartType = useChartStore((state) => state.chartType);
+  const setInterval = useChartStore((state) => state.setInterval);
+  const setChartType = useChartStore((state) => state.setChartType);
 
   return (
     <div className="flex flex-none items-center gap-1 border-b border-line px-1 py-1 lg:px-2">

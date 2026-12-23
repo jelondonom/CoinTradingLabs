@@ -1,9 +1,10 @@
 # @coin/web
 
-Aplicación React de COIN Trading Labs. Responsable: **Agente Frontend + Gráficas + UX**.
+Aplicación React de COIN Trading Labs. La comparten tres agentes: **Diseño UI**,
+**Gráficas + Indicadores** y **Frontend Terminal**.
 
-Todo lo que hay bajo `apps/web/` y `docs/web/` pertenece a este agente. Si otro agente necesita un
-cambio aquí, lo pide; no lo edita directamente.
+Qué carpeta es de quién, y qué cambios piden aviso, está en `docs/web/propiedad.md` (D-39). Si un
+agente necesita un cambio en lo de otro, lo pide por el Gerente; no lo edita directamente.
 
 ## Carpetas
 
@@ -20,8 +21,8 @@ cambio aquí, lo pide; no lo edita directamente.
 | `src/lib/indicators/`        | Cálculo de indicadores: funciones puras con tests.                          |
 | `src/lib/api/`               | Cliente REST del contrato v2 (`/api` y `/market`), tipado por los esquemas. |
 | `src/lib/ws/`                | Clientes WebSocket de mercado y de cuenta, con reconexión.                  |
-| `src/stores/`                | Estado global.                                                              |
-| `src/i18n/`                  | Textos de la interfaz; español primero.                                     |
+| `src/stores/`                | Estado global; el de la gráfica, en `chart-store.ts`.                       |
+| `src/i18n/`                  | Textos de la interfaz: un archivo por dueño en `es/`; español primero.      |
 | `docs/web/bocetos/` (raíz)   | Bocetos de pantallas que esperan o tienen aprobación.                       |
 
 ## Comandos

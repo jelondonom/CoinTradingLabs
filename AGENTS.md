@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Guía común para los agentes y desarrolladores que trabajan en este repositorio. Las instrucciones
-propias de cada rol (Arquitecto, Backend, Datos de Mercado, Frontend, QA) viven fuera del repo.
+propias de cada rol (Arquitecto, Backend, Datos de Mercado, Diseño UI, Frontend Terminal, Gráficas +
+Indicadores, QA) viven fuera del repo.
 
 ## Proyecto
 
@@ -33,9 +34,9 @@ Frontend: Lightweight Charts, Zustand y Tailwind CSS (ver `docs/adr/0003-libreri
   - `apps/api/prisma/`: esquema, migraciones y seed.
   - `docs/engine-rules.md`: reglas del motor de trading.
 - `apps/market-data/`: precios, velas y WebSocket de mercado. Agente Datos de Mercado.
-- `apps/web/`: aplicación React. Agente Frontend. El detalle de sus carpetas está en
-  `apps/web/README.md`.
-- `docs/web/`: bocetos y notas de interfaz. Agente Frontend.
+- `apps/web/` y `docs/web/`: aplicación React, bocetos y notas de interfaz. Los comparten los
+  agentes Diseño UI, Gráficas + Indicadores y Frontend Terminal (D-39). Qué es de quién está en
+  `docs/web/propiedad.md`; el detalle de las carpetas, en `apps/web/README.md`.
 - `packages/shared/`: contratos Zod. Agente Arquitecto.
 - `infra/`, `.github/`, `docs/adr/`: Agente Arquitecto.
 - `tests/` (`properties/`, `load/`, `e2e/`, `security/`, `audit/`) y `docs/qa/`: Agente QA +
