@@ -11,6 +11,7 @@ import { t } from '../../i18n/index.js';
 import { api } from '../../lib/api/index.js';
 import { formatPrice } from '../../lib/format.js';
 import { candleBuffer, setChartSubscription } from '../../lib/ws/market-feed.js';
+import { useChartStore } from '../../stores/chart-store.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
 import { toBar, toPoint } from './candle-data.js';
@@ -58,8 +59,8 @@ function layoutOptions(colors: ChartColors) {
 /** Gráfica del símbolo activo. Los precios en vivo entran con `series.update()`, sin React. */
 export function PriceChart() {
   const symbol = useUiStore((state) => state.symbol);
-  const interval = useUiStore((state) => state.interval);
-  const chartType = useUiStore((state) => state.chartType);
+  const interval = useChartStore((state) => state.interval);
+  const chartType = useChartStore((state) => state.chartType);
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const [hasHistory, setHasHistory] = useState(false);

@@ -1,5 +1,5 @@
-/** Textos de la interfaz en español. Ningún componente lleva texto fijo. */
-export const es = {
+/** Textos de la terminal: todo lo que no es de `chart.ts` ni de `ui.ts`. Dueño: Frontend Terminal. */
+export const terminal = {
   'app.name': 'COIN Trading Labs',
   'app.shortName': 'COIN',
   'account.initialBalance': 'Saldo inicial',
@@ -37,14 +37,6 @@ export const es = {
   'symbols.change': 'Cambiar símbolo',
   'symbols.up': 'sube',
   'symbols.down': 'baja',
-  'chart.title': 'Gráfica',
-  'chart.interval': 'Temporalidad',
-  'chart.type': 'Tipo de gráfica',
-  'chart.candles': 'Velas',
-  'chart.line': 'Línea',
-  'chart.area': 'Área',
-  'chart.building': 'La gráfica se forma con los precios en vivo. Todavía no hay historial.',
-  'chart.label': 'Gráfica de precios de {symbol}',
   'ticket.title': 'Ticket',
   'ticket.skip': 'Saltar al ticket',
   'ticket.amountLabel': '¿Cuánto quieres invertir?',
