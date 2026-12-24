@@ -15,6 +15,9 @@
 | DEF-006 | Alta                            | API         | Cerrado (2026-12-12)                  | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
 | DEF-007 | Baja                            | API         | Cerrado (2026-12-17)                  | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`            |
 | DEF-008 | Media                           | Market-data | Cerrado (2026-12-18)                  | Si Binance acepta la conexión y no contesta, market-data tarda unos 5 min en reintentar     |
+| DEF-009 | Baja                            | Web         | Abierto (2026-12-23)                  | Esc no cierra la confirmación si antes se toca su texto                                     |
+| DEF-010 | Baja                            | Web         | Abierto (2026-12-23)                  | En celular, el botón del símbolo en Posiciones mide menos de 44 px de ancho                 |
+| DEF-011 | Baja (propuesta de QA)          | Web         | Abierto (2026-12-23)                  | En el tema claro, el texto de ejemplo de los campos se lee poco                             |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -262,9 +265,9 @@ DEF-006 si no hay ningún 500.
 
 ## Cómo se cierra un defecto
 
-1. El responsable corrige. El caso `it.fails` correspondiente se pone en rojo.
-2. QA vuelve a probar, quita `it.fails` para que el caso quede como test normal y actualiza la
-   tabla de este archivo.
+1. El responsable corrige y el caso `it.fails` se pone en rojo. En ese mismo PR cambia esa línea a
+   `it` (D-21). En los E2E la línea es `test.fail(…)`, y se borra.
+2. QA vuelve a probar y actualiza la tabla de este archivo.
 3. El caso se queda en `tests/` como prueba de regresión.
 
 ## DEF-007: `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`
@@ -358,3 +361,77 @@ con Node 24.22.1. Durante ese tiempo no hay reintento.
 - **Queda fuera de este cierre:** cortar el intento no libera su conexión TCP. Según Datos, mientras
   Binance acepte sin contestar, cada intento cortado deja una conexión abierta
   [SIN VERIFICAR POR QA]. Datos lo reporta al Gerente aparte.
+
+## DEF-009: Esc no cierra la confirmación si antes se toca su texto
+
+- **Severidad**: Baja (Gerente, 2026-12-23). No se envía nada sin querer y "Cancelar" funciona siempre.
+- **Lo halló**: QA, al preparar el plan de V1.0.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/components/confirm-dialog.tsx:80`, con `main` en `37e6a22`. El `onKeyDown`
+  que atiende Esc está en la ventana, así que solo oye las teclas si el foco sigue dentro. Al tocar
+  un texto, el foco se va: a `#ticket-section` en el ticket y a `body` en Posiciones.
+
+**Pasos** (a 360×740 y a 1280×800)
+
+1. Tocar "Comprar" en el ticket, o el botón de cerrar de una posición.
+2. Tocar el título o los datos de la confirmación.
+3. Presionar Esc.
+
+**Resultado esperado**: la confirmación se cierra sin enviar nada y el foco vuelve al botón que la
+abrió, igual que sin tocar el texto. En escritorio, la ventana misma dice "Esc cancela".
+
+**Resultado real**: sigue abierta. En celular, además, Shift+Tab sale de la hoja y llega a lo que
+está detrás.
+
+**Evidencia**: `tests/e2e/screen-rules.spec.ts`, caso `DEF-009` con `test.fail`, en el ticket. El
+cierre de una posición usa la misma ventana y se comportó igual al probarlo a mano.
+
+**Para cerrarlo**: quien lo corrija borra la línea `test.fail(…)` de ese caso en su PR (D-21).
+
+## DEF-010: en celular, el botón del símbolo en Posiciones mide menos de 44 px de ancho
+
+- **Severidad**: Baja (Gerente, 2026-12-23). Es la forma de ir de una posición a su gráfica; se
+  puede tocar, pero cuesta más.
+- **Lo halló**: QA, al preparar el plan de V1.0.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/features/positions/positions-view.tsx:123`, con `main` en `37e6a22`. El
+  botón tiene alto mínimo (`min-h-11`) pero no ancho mínimo: mide lo que mida el nombre.
+
+**Pasos**
+
+1. A 360×740, comprar un símbolo de nombre corto, como `LLY` o `AAPL`.
+2. Abrir "Posiciones" y medir el botón con el nombre del símbolo.
+
+**Resultado esperado**: 44×44 px o más, como los demás controles en celular (A5 de
+[`docs/web/plan-v0.1.md`](../web/plan-v0.1.md)).
+
+**Resultado real**: `LLY` mide 25×44 px y `AAPL`, 41×44 px, con la letra de Windows. El ancho depende
+de la letra de cada equipo, pero `LLY` queda por debajo en todas las que se probaron.
+
+**Evidencia**: `tests/e2e/screen-rules.spec.ts`, caso `DEF-010` con `test.fail` solo en celular.
+
+**Para cerrarlo**: quien lo corrija borra la línea `test.fail(…)` de ese caso en su PR (D-21).
+
+## DEF-011: en el tema claro, el texto de ejemplo de los campos se lee poco
+
+- **Severidad**: Baja. La propone QA y falta que la confirme el Gerente.
+- **Lo halló**: QA, con la regla automática de contraste, el 2026-12-23.
+- **Responsable de corregir**: Agente Frontend Terminal (también propuesta de QA).
+- **Dónde**: el buscador (`apps/web/src/features/symbols/symbol-list.tsx:111`) y el código de ingreso
+  (`apps/web/src/features/auth/login-screen.tsx:83`), con `main` en `37e6a22`. Ninguno le da color al
+  texto de ejemplo, y Tailwind le pone el del texto normal a la mitad.
+
+**Pasos**
+
+1. En el tema claro, abrir `/ingreso` con el campo vacío y mirar "Tu código".
+2. Entrar y mirar "Buscar símbolo o nombre" en la lista de símbolos.
+
+**Resultado esperado**: contraste de 4,5:1 o más. WCAG 2.2 (criterio 1.4.3, nivel AA) también cuenta
+el texto de ejemplo.
+
+**Resultado real**: 3,34:1 en el buscador y 3,41:1 en el código de ingreso. En el tema oscuro los dos
+pasan.
+
+**Evidencia**: `tests/e2e/screen-rules.spec.ts`, caso `DEF-011` con `test.fail`.
+
+**Para cerrarlo**: quien lo corrija borra la línea `test.fail(…)` de ese caso en su PR (D-21).
