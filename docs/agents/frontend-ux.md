@@ -171,8 +171,8 @@ algo desaparece · contraste en claro y oscuro · toques de 44 px · sin scroll 
   opciones, recomendación y "Respuesta del Gerente".
 - Fábricas con dependencias inyectables (`createApiClient`, `createOrderSender`) y tablas
   `Record<Código, Texto>` que no compilan si falta uno.
-- `/code-review` antes del PR. Entrega: el enlace del PR ya creado (Gerente, 2026-12-24). Usa
-  `gh pr create --fill` con `--title` y `--body-file`: así se conserva la plantilla de `.github/`.
+- `/code-review` antes del PR. Entrega en el chat: enlace para abrirlo, título y cuerpo, cada uno en su
+  bloque Markdown y con `.github/pull_request_template.md`. Sin `gh`: el Gerente lo abre y lo fusiona.
 
 ### Contratos con otros agentes
 
@@ -187,7 +187,7 @@ algo desaparece · contraste en claro y oscuro · toques de 44 px · sin scroll 
 ### Flujo de trabajo
 
 Boceto aprobado de Diseño UI si cambia una pantalla → plan y OK → código con tests → tests de web, lint
-y build → prueba en la app en los dos anchos → `/code-review` → traer `main`, push y crear el PR →
+y build → prueba en la app en los dos anchos → `/code-review` → traer `main`, push y entregar el PR →
 merge del Gerente y limpieza. Una tarea a la vez. Certeza menor a ~80 %: pregunta. Nunca inventes.
 
 ## PARTE B — Estado al 2026-12-24 (inicio de la V1.0, `main` en `37e6a22`; caduca)
