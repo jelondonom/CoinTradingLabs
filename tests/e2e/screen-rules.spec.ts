@@ -21,14 +21,15 @@ async function checkScreen(page: Page, testInfo: TestInfo, screen: string): Prom
   const minTarget = isMobile(testInfo) ? MIN_TOUCH : 0;
   for (const colorScheme of SCHEMES) {
     await page.emulateMedia({ colorScheme });
-    const problems = await page.evaluate(
-      async (min) => ({
-        seSaleDelAncho: window.screenRules.overflow(),
-        pocoContraste: await window.screenRules.lowContrast(),
-        pequenoParaTocar: window.screenRules.smallTargets(min),
-      }),
-      minTarget,
-    );
+    const problems = await page.evaluate(async (min) => {
+      const rules = window.screenRules;
+      await rules.settled();
+      return {
+        seSaleDelAncho: rules.overflow(),
+        pocoContraste: await rules.lowContrast(),
+        pequenoParaTocar: rules.smallTargets(min),
+      };
+    }, minTarget);
     expect
       .soft(problems, `${screen}, ${THEMES[colorScheme]}`)
       .toEqual({ seSaleDelAncho: [], pocoContraste: [], pequenoParaTocar: [] });

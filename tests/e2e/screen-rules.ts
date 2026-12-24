@@ -12,6 +12,8 @@ import type { Locator, Page } from '@playwright/test';
 type FocusStop = { name: string; problems: string[] };
 
 type ScreenRules = {
+  /** Espera las animaciones en marcha. Va antes de medir: a mitad de camino nada es definitivo. */
+  settled: () => Promise<void>;
   /** Lo que se sale de los lados de la pantalla. */
   overflow: () => string[];
   /** Texto con menos contraste que el mínimo AA de WCAG: 4,5:1, o 3:1 si es grande. */
@@ -22,8 +24,11 @@ type ScreenRules = {
   smallTargets: (min: number) => string[];
   /** Olvida las paradas de Tab ya vistas. */
   startWalk: () => void;
-  /** La parada de Tab actual: `outside` si el foco salió de la página, `seen` si ya pasó por ahí. */
-  focusStop: () => Promise<FocusStop | 'outside' | 'seen'>;
+  /**
+   * La parada de Tab actual: `outside` si el foco salió de la página, `first` si volvió a la primera
+   * del recorrido y `repeated` si volvió a otra: el foco da vueltas sin salir de una parte.
+   */
+  focusStop: () => Promise<FocusStop | 'outside' | 'first' | 'repeated'>;
 };
 
 declare global {
@@ -39,6 +44,7 @@ function defineRules(): void {
   const WHITE: Rgb = [255, 255, 255];
   const knownColors = new Map<string, Rgba>();
   let visited = new WeakSet<Element>();
+  let firstStop: Element | null = null;
 
   const nameOf = (el: Element): string => {
     const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40);
@@ -56,10 +62,15 @@ function defineRules(): void {
     return true;
   };
 
-  /** Espera las transiciones de CSS en marcha: a mitad de camino los colores no son los finales. */
+  /** Transiciones y `@keyframes`, menos lo que no termina nunca (un indicador de carga) o está en pausa. */
   const settled = async (): Promise<void> => {
-    const transitions = document.getAnimations().filter((item) => item instanceof CSSTransition);
-    await Promise.allSettled(transitions.map((item) => item.finished));
+    const ending = document
+      .getAnimations()
+      .filter(
+        (item) =>
+          item.playState === 'running' && Number.isFinite(item.effect?.getComputedTiming().endTime),
+      );
+    await Promise.allSettled(ending.map((item) => item.finished));
   };
 
   /** Cualquier color de CSS (`#hex`, `oklch`, `color-mix`…), como lo pinta el navegador. */
@@ -130,6 +141,8 @@ function defineRules(): void {
     );
 
   window.screenRules = {
+    settled,
+
     overflow() {
       const { clientWidth, scrollWidth } = document.documentElement;
       const problems: string[] = [];
@@ -188,13 +201,15 @@ function defineRules(): void {
 
     startWalk() {
       visited = new WeakSet();
+      firstStop = null;
     },
 
     async focusStop() {
       const el = document.activeElement;
       if (!el || el === document.body) return 'outside';
-      if (visited.has(el)) return 'seen';
+      if (visited.has(el)) return el === firstStop ? 'first' : 'repeated';
       visited.add(el);
+      firstStop ??= el;
       await settled();
 
       const problems: string[] = [];
@@ -220,11 +235,11 @@ export async function installScreenRules(page: Page): Promise<void> {
   await page.addInitScript(defineRules);
 }
 
-/** Más que las paradas de la pantalla más cargada (unas 60): si se pasa, el foco quedó atrapado. */
+/** Más que las paradas de la pantalla más cargada (unas 60). */
 const MAX_STOPS = 200;
 
 /**
- * Recorre la página con Tab hasta volver a una parada ya vista. El foco se ve si el control tiene un
+ * Recorre la página con Tab hasta volver a la primera parada. El foco se ve si el control tiene un
  * `outline` de 2 px con contraste de 3:1 y nada lo tapa. Un `box-shadow` no cuenta: el modo de alto
  * contraste de Windows lo borra.
  */
@@ -236,7 +251,10 @@ export async function walkFocus(page: Page): Promise<{ stops: string[]; problems
   while (stops.length < MAX_STOPS) {
     await page.keyboard.press('Tab');
     const stop = await page.evaluate(() => window.screenRules.focusStop());
-    if (stop === 'seen') return { stops, problems };
+    if (stop === 'first') return { stops, problems };
+    if (stop === 'repeated') {
+      return { stops, problems: [...problems, `el foco da vueltas después de ${stops.at(-1)}`] };
+    }
     if (stop === 'outside') {
       // Al pasar la última parada, el foco sale y vuelve a entrar por la primera.
       laps += 1;
