@@ -4,8 +4,9 @@ Fecha: 2026-12-23 · Dueño: Agente Arquitecto + DevOps · Fase: interfaz (D-38,
 
 | Paso | Qué                             | Depende de                                     | Estado                |
 | ---- | ------------------------------- | ---------------------------------------------- | --------------------- |
-| V1   | Propiedad de la web y división  | Nada                                           | En PR                 |
+| V1   | Propiedad de la web y división  | Nada                                           | Hecho (#131)          |
 | V2   | Regresión visual con Playwright | Tokens y componentes base de Diseño UI en main | Aprobado, sin activar |
+| V3   | Contrato 2.2 (ADR-0007)         | Nada                                           | Hecho                 |
 
 Staging, simulacro, Telegram y el ruleset de `main` pasan a la versión siguiente (D-38). Su plan
 sigue en `docs/infra/plan-v0.1.md`.
