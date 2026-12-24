@@ -6,13 +6,17 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 
 ## Qué prueba
 
-| Archivo          | Casos                                                                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `flow.spec.ts`   | Los 7 pasos del flujo: entrar, gráfica y precio en vivo, comprar por monto, P&L vivo, cerrar, cuadrar con `GET /account` y ranking |
-|                  | Un código que no existe da `login-error` con `unauthorized`                                                                        |
-| `ticket.spec.ts` | Monto bajo el mínimo: bloqueado en el ticket, rechazado por el servidor (`below_minimum`) y visible en el historial                |
-|                  | Venta parcial: la posición queda abierta y más pequeña                                                                             |
-|                  | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
+| Archivo                | Casos                                                                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `flow.spec.ts`         | Los 7 pasos del flujo: entrar, gráfica y precio en vivo, comprar por monto, P&L vivo, cerrar, cuadrar con `GET /account` y ranking |
+|                        | Un código que no existe da `login-error` con `unauthorized`                                                                        |
+| `ticket.spec.ts`       | Monto bajo el mínimo: bloqueado en el ticket, rechazado por el servidor (`below_minimum`) y visible en el historial                |
+|                        | Venta parcial: la posición queda abierta y más pequeña                                                                             |
+|                        | Cancelar una compra o un cierre no envía nada; los montos rápidos escriben el monto                                                |
+|                        | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
+| `symbols.spec.ts`      | Buscar y elegir otro símbolo: la cabecera, la gráfica, el ticket y la orden pasan a él                                             |
+| `screen-rules.spec.ts` | Ancho, contraste, tamaño para tocar, foco, Esc y logo de TradingView en cada pantalla (ver "Reglas de pantalla")                   |
+|                        | Los defectos abiertos de la pantalla, cada uno con `test.fail` (`docs/qa/defectos.md`)                                             |
 
 La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed").
 
@@ -21,6 +25,24 @@ La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed"
   paso a paso. El alcance está en `docs/qa/plan.md` (riesgo R14 y paso 6).
 - **Tamaños de pantalla:** los dos en Chromium; el celular es táctil. WebKit en celular se suma en la
   fase 2.
+
+## Reglas de pantalla
+
+Lo que ningún cambio de diseño puede romper. `screen-rules.spec.ts` abre cada pantalla en los dos
+tamaños y en los dos temas, y mide dentro de la página, sin capturas (`screen-rules.ts`):
+
+| Regla             | Qué exige                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| Ancho             | Nada se sale de los lados. Una fila `overflow-x-auto` sí puede deslizarse          |
+| Contraste         | 4,5:1 entre el texto y su fondo, o 3:1 si es grande (WCAG 2.2, AA)                 |
+| Tamaño para tocar | 44×44 px en celular, menos el logo de TradingView, que lo mide la librería         |
+| A la vista        | El logo de TradingView de cada gráfica y "Comprar": enteros y sin nada encima      |
+| Foco              | En cada parada de Tab, un `outline` de 2 px con contraste de 3:1 y sin nada encima |
+| Teclado           | Tab llega a los controles principales; Esc cancela y el foco vuelve a su botón     |
+
+- Un fallo dice la pantalla, el tema, el elemento y cuánto midió.
+- No ven el canvas de la gráfica, el texto sobre una imagen o un degradado, ni lo que tapa algo con
+  `pointer-events: none`. Eso queda para las capturas (V2 de `docs/infra/plan-v1.0.md`).
 
 ## En el CI
 
