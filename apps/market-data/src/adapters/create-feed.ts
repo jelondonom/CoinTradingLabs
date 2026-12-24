@@ -26,6 +26,7 @@ export function createFeed(env: FeedEnv, logger?: FeedLogger): FeedAdapter {
       return new BinanceFeedAdapter({
         spotUrl: env.binanceSpotWsUrl,
         futuresUrl: env.binanceFuturesWsUrl,
+        klines: true,
         ...(logger ? { logger } : {}),
       });
     case 'replay':

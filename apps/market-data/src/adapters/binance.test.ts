@@ -1,7 +1,12 @@
 import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { SYMBOLS, type Tick } from '@coin/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FUTURES_MESSAGES, SPOT_MESSAGES } from '../normalizer/binance.fixtures.js';
+import {
+  FUTURES_KLINE,
+  FUTURES_MESSAGES,
+  SPOT_KLINE,
+  SPOT_MESSAGES,
+} from '../normalizer/binance.fixtures.js';
 import { BinanceFeedAdapter, type SocketLike } from './binance.js';
 import type { FeedStatus } from './feed-adapter.js';
 
@@ -22,7 +27,13 @@ class FakeSocket implements SocketLike {
   }
 }
 
-function setup(overrides: { symbols?: readonly Tick['symbol'][]; connectTimeoutMs?: number } = {}) {
+function setup(
+  overrides: {
+    symbols?: readonly Tick['symbol'][];
+    connectTimeoutMs?: number;
+    klines?: boolean;
+  } = {},
+) {
   const sockets: FakeSocket[] = [];
   const ticks: Tick[] = [];
   const statuses: FeedStatus[] = [];
@@ -290,6 +301,100 @@ describe('BinanceFeedAdapter', () => {
     await feed.start(handlers);
     await expect(feed.start(handlers)).rejects.toThrow('ya está iniciado');
     await feed.stop();
+  });
+
+  describe('con klines de 1m', () => {
+    const minute = 60_000;
+
+    function setupKlines(symbols: readonly Tick['symbol'][] = ['BTCUSD', 'XAUUSD']) {
+      const context = setup({ symbols, klines: true });
+      const klines: Array<{ symbol: string; openTime: number; final: boolean }> = [];
+      const gaps: number[] = [];
+      const handlers = {
+        ...context.handlers,
+        onKline: (candle: { symbol: string; openTime: number }, final: boolean) =>
+          klines.push({ symbol: candle.symbol, openTime: candle.openTime, final }),
+        onKlineGap: (since: number) => gaps.push(since),
+      };
+      return { ...context, handlers, klines, gaps };
+    }
+
+    it('spot los suma a su conexión; futuros abre una tercera por /market', async () => {
+      const { feed, handlers, sockets } = setupKlines();
+      await feed.start(handlers);
+      expect(sockets.map((socket) => socket.url)).toEqual([
+        'wss://spot.test/stream?streams=btcusdt@bookTicker/btcusdt@kline_1m',
+        'wss://futures.test/stream?streams=xauusdt@bookTicker',
+        'wss://futures.test/market/stream?streams=xauusdt@kline_1m',
+      ]);
+      await feed.stop();
+    });
+
+    it('entrega los klines aparte de los ticks, y el estado solo mira los precios', async () => {
+      const { feed, handlers, socketAt, klines, ticks, statuses } = setupKlines();
+      await feed.start(handlers);
+      socketAt(0).emit('open');
+      socketAt(1).emit('open');
+      expect(statuses).toEqual(['connected']);
+
+      socketAt(2).emit('open');
+      socketAt(0).emit('message', SPOT_KLINE);
+      socketAt(2).emit('message', FUTURES_KLINE);
+      socketAt(2).emit('close');
+
+      expect(klines).toEqual([
+        { symbol: 'BTCUSD', openTime: 1_798_101_540_000, final: false },
+        { symbol: 'XAUUSD', openTime: 1_798_101_540_000, final: false },
+      ]);
+      expect(ticks).toEqual([]);
+      expect(statuses).toEqual(['connected']);
+      await feed.stop();
+    });
+
+    it('en la conexión de precios, los klines no tapan el silencio', async () => {
+      const { feed, handlers, socketAt, warnings } = setupKlines(['BTCUSD']);
+      await feed.start(handlers);
+      socketAt(0).emit('open');
+      for (let i = 0; i < 8; i += 1) {
+        vi.advanceTimersByTime(5_000);
+        socketAt(0).emit('message', SPOT_KLINE);
+      }
+
+      expect(socketAt(0).closed).toBe(true);
+      expect(warnings[0]?.details).toMatchObject({ market: 'spot', cause: 'sin mensajes' });
+      await feed.stop();
+    });
+
+    it('la conexión de velas aguanta 90 s sin mensajes', async () => {
+      const { feed, handlers, socketAt, warnings } = setupKlines(['XAUUSD']);
+      await feed.start(handlers);
+      socketAt(0).emit('open');
+      socketAt(1).emit('open');
+      for (let i = 0; i < 17; i += 1) {
+        vi.advanceTimersByTime(5_000);
+        socketAt(0).emit('message', FUTURES_MESSAGES[0]);
+      }
+      expect(socketAt(1).closed).toBe(false);
+
+      vi.advanceTimersByTime(10_000);
+      expect(socketAt(1).closed).toBe(true);
+      expect(warnings[0]?.details).toMatchObject({ channel: 'velas', cause: 'sin mensajes' });
+      await feed.stop();
+    });
+
+    it('al volver tras un corte pide desde un minuto antes del último kline', async () => {
+      const { feed, handlers, socketAt, gaps } = setupKlines(['XAUUSD']);
+      await feed.start(handlers);
+      socketAt(1).emit('open');
+      expect(gaps).toEqual([]);
+      socketAt(1).emit('message', FUTURES_KLINE);
+      socketAt(1).emit('close');
+      vi.advanceTimersByTime(1_000);
+      socketAt(2).emit('open');
+
+      expect(gaps).toEqual([1_798_101_540_000 - minute]);
+      await feed.stop();
+    });
   });
 });
 

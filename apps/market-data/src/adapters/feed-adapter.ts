@@ -1,4 +1,4 @@
-import type { Tick } from '@coin/shared';
+import type { Candle, Tick } from '@coin/shared';
 
 /** Estado de la conexión con la fuente de precios. */
 export type FeedStatus = 'connected' | 'disconnected';
@@ -8,6 +8,13 @@ export type FeedHandlers = {
   onTick: (tick: Tick) => void;
   /** Avisa cada vez que la fuente se conecta o se cae. */
   onStatus: (status: FeedStatus) => void;
+  /**
+   * Vela de 1m de la fuente, con su volumen; `final` cuando el minuto ya cerró. Solo la fuente
+   * real: el simulado y la repetición no tienen volumen.
+   */
+  onKline?: (candle: Candle, final: boolean) => void;
+  /** El stream de velas volvió tras un corte: falta lo de `since` (`openTime`) en adelante. */
+  onKlineGap?: (since: number) => void;
 };
 
 /**

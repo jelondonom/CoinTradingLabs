@@ -1,4 +1,5 @@
 import {
+  CANDLE_INTERVAL_MS,
   WS_MARKET_PATH,
   marketClientMessageSchema,
   parseWsMessage,
@@ -15,7 +16,9 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { CandleAggregator } from './candle-aggregator.js';
 import type { CandleStore } from './candles/candle-store.js';
+import { periodStart } from './candles/derive.js';
 import { MemoryCandleStore } from './candles/memory-candle-store.js';
+import { VolumeConfirmer, type FetchCandle } from './candles/volume-confirmer.js';
 import { registerCandlesRoute } from './gateway/candles-route.js';
 import { symbolStatus } from './gateway/stale-tracker.js';
 import type { HistoryTarget } from './history/backfill.js';
@@ -34,10 +37,22 @@ function wantsCandles(subscription: Subscription, symbol: InstrumentSymbol): boo
   return subscription.candleSymbols?.has(symbol) ?? true;
 }
 
+const MINUTE_MS = CANDLE_INTERVAL_MS['1m'];
+/**
+ * Cuánto se retiene como máximo la vela de un período nuevo mientras llega el cierre de la
+ * anterior. Binance lo manda en unos 0,5 s (3 s en el peor caso medido). Los precios no esperan.
+ */
+const HOLD_NEW_CANDLE_MS = 3_000;
+
 export type MarketDataApp = HistoryTarget & {
   server: FastifyInstance;
   /** Envía el tick, y la vela que le corresponde, a los clientes suscritos al símbolo. */
   publishTick: (tick: Tick) => void;
+  /**
+   * Vela de 1m de la fuente: su volumen y, al cerrar el minuto (`final`), las velas terminadas con
+   * el volumen completo, que se guardan y se envían.
+   */
+  publishKline: (kline: Candle, final: boolean) => void;
   /** Guarda el estado del símbolo y lo envía a los clientes suscritos a él. */
   publishStatus: (status: SymbolStatus) => void;
   clientCount: () => number;
@@ -49,6 +64,9 @@ export type MarketDataAppOptions = {
   checks?: Record<string, () => Promise<boolean>>;
   /** Dónde se guardan las velas terminadas. Por defecto, en memoria. */
   candleStore?: CandleStore;
+  /** Pide a la fuente una vela terminada, para completar su volumen (`VolumeConfirmer`). */
+  fetchCandle?: FetchCandle;
+  confirmDelayMs?: number;
 };
 
 export async function buildApp(options: MarketDataAppOptions = {}): Promise<MarketDataApp> {
@@ -66,6 +84,15 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   const candles = new CandleAggregator();
   const candleStore = options.candleStore ?? new MemoryCandleStore();
   let lastTickAt = 0;
+  const confirmer = options.fetchCandle
+    ? new VolumeConfirmer({
+        fetchCandle: options.fetchCandle,
+        store: candleStore,
+        warn: (details, message) => server.log.warn(details, message),
+        ...(options.confirmDelayMs === undefined ? {} : { delayMs: options.confirmDelayMs }),
+      })
+    : undefined;
+  server.addHook('onClose', async () => confirmer?.stop());
 
   await server.register(websocket);
   registerCandlesRoute(server, {
@@ -137,37 +164,81 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     socket.on('error', () => clients.delete(socket));
   });
 
+  const candlePayload = (candle: Candle) =>
+    JSON.stringify({ type: 'candle', data: candle } satisfies MarketServerMessage);
+
+  /**
+   * Se llama en el acto para guardar en orden: una vela cerrada en vivo no debe pisar después al
+   * historial de Binance del mismo minuto. Si el almacén falla (también si lanza sin devolver la
+   * promesa), se registra y el servicio sigue repartiendo precios.
+   */
+  function storeClosed(closed: Candle[]): void {
+    if (closed.length === 0) return;
+    const logFailure = (error: unknown) =>
+      server.log.error({ err: error, candles: closed }, 'no se pudieron guardar velas');
+    try {
+      candleStore.addClosed(closed).catch(logFailure);
+    } catch (error) {
+      logFailure(error);
+    }
+  }
+
   function publishTick(tick: Tick): void {
     lastTickAt = Date.now();
     lastTicks.set(tick.symbol, tick);
     const tickPayload = JSON.stringify({ type: 'tick', data: tick } satisfies MarketServerMessage);
     const candlePayloads = new Map<CandleInterval, string>();
     const { candles: currentCandles, closed: closedCandles } = candles.update(tick);
-    for (const candle of currentCandles) {
-      candlePayloads.set(
-        candle.interval,
-        JSON.stringify({ type: 'candle', data: candle } satisfies MarketServerMessage),
-      );
-    }
-    if (closedCandles.length > 0) {
-      // Se llama en el acto para guardar en orden: una vela cerrada en vivo no debe pisar
-      // después al historial de Binance del mismo minuto. Si el almacén falla (también si lanza
-      // sin devolver la promesa), se registra y el servicio sigue repartiendo precios.
-      const logFailure = (error: unknown) =>
-        server.log.error({ err: error, candles: closedCandles }, 'no se pudieron guardar velas');
-      try {
-        candleStore.addClosed(closedCandles).catch(logFailure);
-      } catch (error) {
-        logFailure(error);
-      }
-    }
+    for (const candle of currentCandles) candlePayloads.set(candle.interval, candlePayload(candle));
+    storeClosed(closedCandles);
+    // La web no corrige velas anteriores a la última que recibió: la de un período nuevo espera el
+    // cierre de la anterior, que trae su volumen completo.
+    const awaiting = candles.awaitingFinal(tick.symbol);
+    const holding =
+      awaiting !== undefined && tick.ts - (awaiting + MINUTE_MS) < HOLD_NEW_CANDLE_MS
+        ? awaiting
+        : undefined;
 
     for (const [socket, subscription] of clients) {
       if (socket.readyState !== socket.OPEN || !subscription.symbols.has(tick.symbol)) continue;
       socket.send(tickPayload);
-      if (!subscription.candleInterval || !wantsCandles(subscription, tick.symbol)) continue;
-      const candlePayload = candlePayloads.get(subscription.candleInterval);
-      if (candlePayload) socket.send(candlePayload);
+      const interval = subscription.candleInterval;
+      if (!interval || !wantsCandles(subscription, tick.symbol)) continue;
+      if (
+        holding !== undefined &&
+        periodStart(interval, holding) !== periodStart(interval, holding + MINUTE_MS)
+      ) {
+        continue;
+      }
+      const payload = candlePayloads.get(interval);
+      if (payload) socket.send(payload);
+    }
+  }
+
+  function publishKline(kline: Candle, final: boolean): void {
+    const { closed, incomplete } = candles.applyKline(kline, final);
+    storeClosed(closed);
+    confirmer?.add(incomplete);
+    if (!final) return;
+
+    // A cada suscrito, la versión final de su vela y, si ya hay una más nueva (retenida), esa.
+    const { symbol, openTime } = kline;
+    const payloads = new Map<CandleInterval, string[]>();
+    for (const [socket, subscription] of clients) {
+      if (socket.readyState !== socket.OPEN || !subscription.symbols.has(symbol)) continue;
+      const interval = subscription.candleInterval;
+      if (!interval || !wantsCandles(subscription, symbol)) continue;
+      let messages = payloads.get(interval);
+      if (!messages) {
+        const done = candles.candleAt(symbol, interval, periodStart(interval, openTime));
+        const current = candles.currentCandle(symbol, interval);
+        messages = done ? [candlePayload(done)] : [];
+        if (done && current && current.openTime > done.openTime) {
+          messages.push(candlePayload(current));
+        }
+        payloads.set(interval, messages);
+      }
+      for (const message of messages) socket.send(message);
     }
   }
 
@@ -204,6 +275,7 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   return {
     server,
     publishTick,
+    publishKline,
     publishStatus,
     clientCount: () => clients.size,
     applyHistory,

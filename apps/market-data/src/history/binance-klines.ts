@@ -55,7 +55,7 @@ export type KlinesRequest = {
 export type KlinesResult = {
   /** Velas terminadas, en orden ascendente. */
   closed: Candle[];
-  /** Vela en curso según Binance, con volumen 0 como las velas en vivo (D-28). */
+  /** Vela en curso según Binance, con el volumen que lleva. */
   current?: Candle;
   /** Filas descartadas por no cumplir el formato o el contrato de vela. */
   rejected: number;
@@ -102,6 +102,16 @@ export class BinanceKlinesClient {
     this.fetchFn = options.fetch ?? fetch;
     this.now = options.now ?? Date.now;
     this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+  }
+
+  /** La vela terminada que empieza en `openTime`, si Binance ya la cerró. */
+  async fetchClosed(
+    symbol: InstrumentSymbol,
+    interval: CandleInterval,
+    openTime: number,
+  ): Promise<Candle | undefined> {
+    const { closed } = await this.fetch({ symbol, interval, startTime: openTime, limit: 1 });
+    return closed.find((candle) => candle.openTime === openTime);
   }
 
   async fetch({ symbol, interval, startTime, limit }: KlinesRequest): Promise<KlinesResult> {
@@ -167,7 +177,7 @@ export function parseKlines(
       high: roundTo(Number(high), pricePrecision),
       low: roundTo(Number(low), pricePrecision),
       close: roundTo(Number(close), pricePrecision),
-      volume: isCurrent ? 0 : Number(volume),
+      volume: Number(volume),
     });
     if (!candle.success) {
       rejected += 1;
