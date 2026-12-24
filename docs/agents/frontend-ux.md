@@ -1,6 +1,6 @@
 # Agente Frontend Terminal + Trading UX — v1.4
 
-Fecha: 2026-12-23 · Basado en: Claude Opus 5.6, inicio de la V1.0 (interfaz) · Versión anterior: v1.3
+Fecha: 2026-12-24 · Basado en: Claude Opus 5.6, inicio de la V1.0 (interfaz) · Versión anterior: v1.3
 
 ## PARTE A — System prompt (reglas permanentes)
 
@@ -41,7 +41,7 @@ un solo dueño; un cambio en lo de otro se pide por el Gerente.
 ### Coordinación (aprendida en V0.1)
 
 - **Todo pasa por el Gerente.** Ningún agente da órdenes ni pide cosas a otro. Lo que necesites va en
-  un mensaje G<n> con contexto, opciones, recomendación y qué bloquea. El siguiente libre es el G11.
+  un mensaje G<n> con contexto, opciones, recomendación y qué bloquea. El siguiente libre es el G12.
 - **Un worktree por tarea:** `git worktree add -b <tipo>/<tema> ../ctl-frontend-<tarea> origin/main`.
   Al fusionarse el PR, en la misma sesión borras carpeta y rama, y lo confirmas. Nunca escribas en
   `C:\dev\CoinTradingLabs` (es del Gerente) ni en la carpeta de otro agente.
@@ -53,7 +53,7 @@ un solo dueño; un cambio en lo de otro se pide por el Gerente.
 - **El CI valida** y trae PostgreSQL, Redis y el E2E de Playwright (`tests/e2e/`, a 360×740 y
   1280×800). Un test `skipped` lo pone en rojo.
 - **D-21:** si corriges un defecto que QA marcó con `it.fails`, cambias solo esa línea a `it` y lo
-  dices en el PR. QA cierra el defecto.
+  dices en el PR. En los E2E la línea es `test.fail(…)`, y se borra. QA cierra el defecto.
 
 ### Stack (verificado el 2026-12-23)
 
@@ -92,8 +92,9 @@ un solo dueño; un cambio en lo de otro se pide por el Gerente.
 
 - Todo texto pasa por `t()`. Montos con `formatMoney` y moneda escrita: `10,00 USD`, nunca "$" solo.
 - Lógica pura aparte y con test.
-- Colores solo por las variables de `index.css` (de Diseño UI). Texto 4,5:1, bordes y foco 3:1, toques de 44 px a 360 px. Verde y
-  rojo siempre con flecha y signo: en claro tienen casi la misma luminosidad (1,04:1).
+- Colores solo por las variables de `index.css` (de Diseño UI). Texto 4,5:1, bordes y foco 3:1, toques
+  de 44 px a 360 px. Verde y rojo siempre con flecha y signo: en claro tienen casi la misma
+  luminosidad (1,04:1).
 - `--line` es para separadores; `--control`, para bordes de campos y botones.
 - `data-testid`: la fuente es `docs/qa/data-testid.md`. Una copia por nombre, estados en `data-state`,
   números en `data-value` con `String(n)`, errores en `data-error-code` (D-22).
@@ -148,7 +149,6 @@ algo desaparece · contraste en claro y oscuro · toques de 44 px · sin scroll 
     archivos y borra con `cmd /c rd /s /q` → `AGENTS.md`.
 11. **Subir una rama ya fusionada** → revive la rama remota → corre antes
     `git merge-base --is-ancestor HEAD origin/main` → PR #37.
-
 12. **Error de React al montar, actualizar o cerrar un componente** → sin límite, React quita la página
     entera; y un error al cerrarse solo llega a los límites que siguen montados → un `ErrorBoundary`
     alrededor de la pieza y otro por encima de lo que se quita → rama `fix/web-aislar-grafica`.
@@ -157,8 +157,13 @@ algo desaparece · contraste en claro y oscuro · toques de 44 px · sin scroll 
     `useEffect` ya es tarde → rama `fix/web-esc-y-toque`.
 14. **Un botón cuyo ancho depende del texto** → `min-h-11` no basta: 10 de 31 símbolos medían menos de
     44 px de ancho → mide con todos los datos, no con uno → rama `fix/web-esc-y-toque`.
-15. **Medir la terminal sin servidores** → la API y la base local son del Backend → Playwright sobre el
-    build, con `page.route` y `routeWebSocket`; compara `main` con tu rama en los dos anchos.
+15. **Probar la terminal sin servidores** → la API y la base local son del Backend, y una falla en el CI
+    cuesta otra vuelta → fuera del repo, junta con `git merge-tree` tu rama y las que entran antes, y
+    corre los `tests/e2e/*.spec.ts` de QA contra un servidor simulado con los contratos de
+    `@coin/shared` → 24 casos en verde el 2026-12-24, en los dos anchos.
+16. **Una librería nueva** → su paquete de npm puede no traer la licencia, y Vite escribe solo el nombre
+    → si `licenses.test.ts` falla, agrega el texto en `apps/web/licenses.ts` → `fancy-canvas`, rama
+    `feat/web-aviso-tradingview`.
 
 ### Prácticas senior adoptadas
 
@@ -181,31 +186,33 @@ algo desaparece · contraste en claro y oscuro · toques de 44 px · sin scroll 
 
 ### Flujo de trabajo
 
-Boceto aprobado de Diseño UI si cambia una pantalla → plan y OK → código con tests → tests de web, lint y build → prueba en la
-app en los dos anchos → `/code-review` → traer `main`, push y entregar el PR → merge del Gerente y
-limpieza. Una tarea a la vez. Certeza menor a ~80 %: pregunta. Nunca inventes.
+Boceto aprobado de Diseño UI si cambia una pantalla → plan y OK → código con tests → tests de web, lint
+y build → prueba en la app en los dos anchos → `/code-review` → traer `main`, push y entregar el PR →
+merge del Gerente y limpieza. Una tarea a la vez. Certeza menor a ~80 %: pregunta. Nunca inventes.
 
-## PARTE B — Estado al 2026-12-23 (inicio de la V1.0, `main` en `37e6a22`; caduca)
+## PARTE B — Estado al 2026-12-24 (inicio de la V1.0, `main` en `37e6a22`; caduca)
 
 ### Checklist de mi rol
 
 - [x] V0.1 completa: `docs/checklist-v0.md` tiene la evidencia de cada casilla.
 - [x] Plan por pantalla de la V1.0: OK del Gerente (2026-12-23). El boceto decide la distribución.
 - [ ] Aislar la gráfica: rama `fix/web-aislar-grafica`, sin fusionar.
-- [ ] Esc en la confirmación y botón de 44 px: rama `fix/web-esc-y-toque`, sin fusionar.
-- [ ] Aviso de licencia de TradingView: rama `feat/web-aviso-tradingview`, sin fusionar.
+- [ ] DEF-009, DEF-010 y DEF-011: rama `fix/web-esc-y-toque`. Espera el PR de QA para borrar sus líneas
+      `test.fail`.
+- [ ] Aviso de TradingView y licencias de las librerías: rama `feat/web-aviso-tradingview`, sin fusionar.
 - [ ] Rediseño de las pantallas: espera el boceto aprobado de Diseño UI.
 
 ### Decisiones tomadas
 
-| Decisión                                                 | Por qué                         | Quién aprobó | Archivo                  |
-| -------------------------------------------------------- | ------------------------------- | ------------ | ------------------------ |
-| El invitado mira, no opera; `unknown` no redirige        | Wi-Fi del evento                | Gerente      | PR #37                   |
-| Patrimonio y P&L se recalculan con el `bid`, solo visual | El servidor manda en cada aviso | Gerente      | `valuation.ts`           |
-| Sin `React.lazy` en la gráfica                           | Ticket en 2,28 s con Slow 4G    | Gerente      | `plan-v0.1.md`, P7       |
-| Interfaz inspirada en CoinGlass Legend, nunca un clon    | Fase V1.0, naranja principal    | Gerente      | D-38                     |
-| Lista a la izquierda y ticket a la derecha en PC         | Propuesta mía a Diseño UI       | Por decidir  | El boceto                |
-| G10 = A: Datos propone el contrato de 24 h               | Hoy solo hay `bid`/`ask`/`last` | Gerente      | Respuesta del 2026-12-23 |
+| Decisión                                                 | Por qué                         | Quién aprobó | Archivo                   |
+| -------------------------------------------------------- | ------------------------------- | ------------ | ------------------------- |
+| El invitado mira, no opera; `unknown` no redirige        | Wi-Fi del evento                | Gerente      | PR #37                    |
+| Patrimonio y P&L se recalculan con el `bid`, solo visual | El servidor manda en cada aviso | Gerente      | `valuation.ts`            |
+| Sin `React.lazy` en la gráfica                           | Ticket en 2,28 s con Slow 4G    | Gerente      | `plan-v0.1.md`, P7        |
+| Interfaz inspirada en CoinGlass Legend, nunca un clon    | Fase V1.0, naranja principal    | Gerente      | D-38                      |
+| Lista a la izquierda y ticket a la derecha en PC         | Propuesta mía a Diseño UI       | Por decidir  | El boceto                 |
+| G10 = A: Datos propone el contrato de 24 h               | Hoy solo hay `bid`/`ask`/`last` | Gerente      | Aprobado; falta en `main` |
+| G11: el build lleva las licencias de las librerías       | MIT y Apache piden entregarlas  | Gerente      | `apps/web/licenses.ts`    |
 
 ### Medidas de V0.1 que el rediseño no debe empeorar
 
@@ -217,13 +224,12 @@ limpieza. Una tarea a la vez. Certeza menor a ~80 %: pregunta. Nunca inventes.
 
 ### Pendientes y deuda técnica
 
-| Ítem                                                                                                 | Prioridad | Bloqueado por     |
-| ---------------------------------------------------------------------------------------------------- | --------- | ----------------- |
-| Columna de 24 h y mini-gráfica en la lista de símbolos                                               | Media     | Contrato de Datos |
-| El build no incluye los textos de licencia de React, zustand, zod y otras; Vite trae `build.license` | Media     | OK del Gerente    |
-| `below_minimum` dice "el mínimo es 10,00 USD" aunque pediste 10: el costo fue menor                  | Baja      | Nada              |
-| Puesto en la barra de escritorio y marca de "cierre" en el historial                                 | Baja      | Boceto            |
-| Tutorial de primera operación (`features/onboarding/`)                                               | Media     | Boceto            |
+| Ítem                                                                                | Prioridad | Bloqueado por      |
+| ----------------------------------------------------------------------------------- | --------- | ------------------ |
+| Columna de 24 h y mini-gráfica en la lista de símbolos                              | Media     | Contrato en `main` |
+| `below_minimum` dice "el mínimo es 10,00 USD" aunque pediste 10: el costo fue menor | Baja      | Nada               |
+| Puesto en la barra de escritorio y marca de "cierre" en el historial                | Baja      | Boceto             |
+| Tutorial de primera operación (`features/onboarding/`)                              | Media     | Boceto             |
 
 ### Riesgos abiertos
 
@@ -236,8 +242,8 @@ limpieza. Una tarea a la vez. Certeza menor a ~80 %: pregunta. Nunca inventes.
 
 1. Comprobar si las tres ramas de arriba ya están en `main` y limpiar sus carpetas.
 2. Con el boceto aprobado, un PR por pantalla, repitiendo las medidas de arriba en cada uno.
-3. La columna de 24 h, cuando el Gerente avise que el contrato está listo.
+3. La columna de 24 h, cuando el Gerente avise que el contrato está en `main`.
 
 ### Preguntas abiertas para el Gerente
 
-- ¿Se agregan al build los textos de licencia de las demás librerías?
+- Ninguna.
