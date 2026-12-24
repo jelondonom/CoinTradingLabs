@@ -372,6 +372,127 @@ describe('HistoryBackfill', () => {
     expect(warnings).toEqual(['binance: el relleno del historial falló']);
   });
 
+  it('tras un corte del stream de velas repone los 6 intervalos desde entonces, las de 1m primero', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    // Lo guardado llega hasta hace un minuto, pero el stream se cortó en el minuto 3.
+    const { target } = memoryTarget({
+      'BTCUSD|1m': start + 9 * minute,
+      'BTCUSD|5m': start + 5 * minute,
+      'BTCUSD|1h': start - hour,
+      'ETHUSD|1m': start + 9 * minute,
+    });
+    const backfill = new HistoryBackfill({
+      client,
+      target,
+      symbols: ['BTCUSD', 'ETHUSD'],
+      intervals: ['1m', '5m', '1h'],
+      concurrency: 1,
+      ...clock,
+    });
+    await backfill.run();
+    client.requests.length = 0;
+
+    backfill.schedule({ since: start + 3 * minute });
+    await backfill.idle();
+
+    expect(client.requests.map((r) => [r.symbol, r.interval, r.startTime])).toEqual([
+      ['BTCUSD', '1m', start + 3 * minute],
+      ['ETHUSD', '1m', start + 3 * minute],
+      // 10:00 es el inicio de la vela de 5m que contiene el minuto 3.
+      ['BTCUSD', '5m', start],
+      ['BTCUSD', '1h', start - hour],
+      ['ETHUSD', '5m', undefined],
+      ['ETHUSD', '1h', undefined],
+    ]);
+    // El siguiente relleno vuelve a ser el de siempre.
+    client.requests.length = 0;
+    backfill.schedule();
+    await backfill.idle();
+    expect(client.requests.map((r) => r.interval)).toEqual(['1m', '1m', '5m', '1h']);
+  });
+
+  it('si Binance falla al reponer un corte, el siguiente relleno vuelve a pedir ese tramo', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const requests: KlinesRequest[] = [];
+    let down = false;
+    const client = {
+      fetch: (request: KlinesRequest): Promise<KlinesResult> => {
+        if (down) return Promise.reject(new BinanceHttpError(400, undefined, 'sin red'));
+        requests.push(request);
+        return Promise.resolve({ closed: [], rejected: 0 });
+      },
+    };
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget({ 'BTCUSD|1m': start + 9 * minute }).target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...clock,
+    });
+
+    down = true;
+    backfill.schedule({ since: start + 2 * minute });
+    await backfill.idle();
+    down = false;
+    backfill.schedule();
+    await backfill.idle();
+    backfill.schedule();
+    await backfill.idle();
+
+    expect(requests.map((r) => r.startTime)).toEqual([start + 2 * minute, start + 9 * minute]);
+  });
+
+  it('el relleno de un corte de velas sale al cerrar el minuto; los del mismo minuto van juntos', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    const waits: number[] = [];
+    let release: () => void = () => undefined;
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget({ 'BTCUSD|1m': start + 9 * minute }).target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      now: clock.now,
+      sleep: (ms) => {
+        waits.push(ms);
+        return new Promise((resolve) => (release = resolve));
+      },
+    });
+
+    const done = backfill.scheduleGap(start + 8 * minute);
+    void backfill.scheduleGap(start + 4 * minute);
+    expect(client.requests).toEqual([]);
+    release();
+    await done;
+
+    // 55 s hasta el cambio de minuto, más el margen con el que REST da la vela por cerrada.
+    expect(waits).toEqual([61_000]);
+    expect(client.requests.map((r) => r.startTime)).toEqual([start + 4 * minute]);
+  });
+
+  it('dos cortes mientras corre: se repone desde el más antiguo', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget({ 'BTCUSD|1m': start + 9 * minute }).target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...clock,
+    });
+
+    backfill.schedule();
+    backfill.schedule({ since: start + 2 * minute });
+    backfill.schedule({ since: start + 6 * minute });
+    await backfill.idle();
+
+    expect(client.requests.map((r) => r.startTime)).toEqual([
+      start + 9 * minute,
+      start + 2 * minute,
+    ]);
+  });
+
   it('schedule junta los pedidos que llegan mientras corre en uno solo más', async () => {
     const client = okClient();
     const backfill = new HistoryBackfill({

@@ -8,7 +8,13 @@ import {
   type InstrumentSymbol,
 } from '@coin/shared';
 import type { FeedLogger } from '../adapters/binance.js';
-import { BinanceHttpError, type KlinesRequest, type KlinesResult } from './binance-klines.js';
+import { periodStart } from '../candles/derive.js';
+import {
+  BinanceHttpError,
+  CLOCK_SKEW_MS,
+  type KlinesRequest,
+  type KlinesResult,
+} from './binance-klines.js';
 
 /** Dónde queda el historial: el almacén de velas y la vela en curso del agregador. */
 export type HistoryTarget = {
@@ -65,8 +71,10 @@ const silentLogger: FeedLogger = { info: () => undefined, warn: () => undefined 
  * la vela en curso. Corre al arrancar y cada vez que el feed vuelve a conectarse. Al arrancar pide
  * los 6 intervalos (1000 velas de 1d no salen de 1m, y tras un reinicio las mayores en curso
  * necesitan su semilla), cada uno desde su última vela guardada; después, solo 1m, y las mayores se derivan
- * (paso 3), salvo tras una caída de más de 1000 minutos. Nunca inventa velas: lo que Binance no
- * entrega, no está.
+ * (paso 3), salvo tras una caída de más de 1000 minutos. Con `since` (volvió el stream de velas
+ * tras un corte) se piden los 6 intervalos desde entonces: lo guardado mientras tanto puede tener
+ * el volumen a medias. Las de 1m van primero, para que las mayores tengan sus minutos. Nunca
+ * inventa velas: lo que Binance no entrega, no está.
  */
 export class HistoryBackfill {
   private readonly client: HistoryBackfillOptions['client'];
@@ -82,6 +90,10 @@ export class HistoryBackfill {
   private readonly sleep: (ms: number) => Promise<void>;
   private running: Promise<void> | undefined;
   private pending = false;
+  /** Desde cuándo hay que reponer por un corte del stream de velas. */
+  private since: number | undefined;
+  /** Cortes a la espera de que cierre el minuto: hora de salida → desde cuándo reponer. */
+  private readonly gaps = new Map<number, number>();
   /** Tras un 429 o 418, ningún pedido sale antes de esta hora. */
   private pausedUntil = 0;
   /**
@@ -109,12 +121,33 @@ export class HistoryBackfill {
   }
 
   /** Pide un relleno. Si ya hay uno en curso, deja uno solo pendiente para cuando termine. */
-  schedule(): void {
+  schedule({ since }: { since?: number } = {}): void {
+    if (since !== undefined) this.since = Math.min(since, this.since ?? since);
     if (this.running) {
       this.pending = true;
       return;
     }
     this.running = this.loop();
+  }
+
+  /**
+   * Relleno tras un corte del stream de velas. Sale cuando ya cerró el minuto en curso: el stream
+   * que acaba de volver puede no entregar ese cierre, y REST solo lo da por terminado pasado
+   * `CLOCK_SKEW_MS`. Los cortes avisados en el mismo minuto van en un solo relleno.
+   */
+  scheduleGap(since: number): Promise<void> {
+    const now = this.now();
+    const minuteMs = CANDLE_INTERVAL_MS['1m'];
+    const at = now - (now % minuteMs) + minuteMs + CLOCK_SKEW_MS + 1_000;
+    const waiting = this.gaps.get(at);
+    this.gaps.set(at, Math.min(since, waiting ?? since));
+    if (waiting !== undefined) return Promise.resolve();
+    return this.sleep(at - now).then(() => {
+      const from = this.gaps.get(at) ?? since;
+      this.gaps.delete(at);
+      this.schedule({ since: from });
+      return this.idle();
+    });
   }
 
   /** Se resuelve cuando no queda relleno en curso ni pendiente. */
@@ -123,7 +156,7 @@ export class HistoryBackfill {
   }
 
   /** Un relleno completo de todas las series. */
-  async run(): Promise<BackfillReport> {
+  async run(since?: number): Promise<BackfillReport> {
     const startedAt = this.now();
     const report: BackfillReport = {
       series: this.series.length,
@@ -134,12 +167,16 @@ export class HistoryBackfill {
       rejected: 0,
       durationMs: 0,
     };
-    const queue = await this.plan(report);
-    const worker = async () => {
-      for (let next = queue.shift(); next; next = queue.shift())
-        await this.syncSeries(next, report);
-    };
-    await Promise.all(Array.from({ length: Math.min(this.concurrency, queue.length) }, worker));
+    const planned = await this.plan(report, since);
+    const oneMinute = planned.filter((item) => item.series.interval === '1m');
+    const larger = planned.filter((item) => item.series.interval !== '1m');
+    for (const queue of [oneMinute, larger]) {
+      const worker = async () => {
+        for (let next = queue.shift(); next; next = queue.shift())
+          await this.syncSeries(next, report);
+      };
+      await Promise.all(Array.from({ length: Math.min(this.concurrency, queue.length) }, worker));
+    }
     report.durationMs = this.now() - startedAt;
     return report;
   }
@@ -148,7 +185,14 @@ export class HistoryBackfill {
     try {
       do {
         this.pending = false;
-        const report = await this.run();
+        const since = this.since;
+        this.since = undefined;
+        const report = await this.run(since);
+        // Si algo falló (la base o un pedido a Binance), el tramo del corte sigue pendiente para el
+        // próximo relleno: si no, lo guardado a medias entonces no se volvería a pedir.
+        if (since !== undefined && report.failed > 0) {
+          this.since = Math.min(since, this.since ?? since);
+        }
         if (report.storeErrors > 0) {
           // Con la base caída no se sabe desde dónde pedir: se repite hasta poder leerla, si no
           // el hueco de esta reconexión quedaría hasta la próxima.
@@ -175,7 +219,7 @@ export class HistoryBackfill {
    * cambie la decisión. La serie de 1m se pide siempre. Una mayor, solo si no tiene velas o si la
    * caída pasó de `CANDLES_MAX_LIMIT` minutos (Gerente, P2 del paso 3); si no, sale de las de 1m.
    */
-  private async plan(report: BackfillReport): Promise<Planned[]> {
+  private async plan(report: BackfillReport, since: number | undefined): Promise<Planned[]> {
     const planned: Planned[] = [];
     const firstRun = this.firstRun;
     this.firstRun = false;
@@ -192,11 +236,20 @@ export class HistoryBackfill {
 
     for (const series of this.series) {
       try {
-        const last = await this.target.lastClosedOpenTime(series.symbol, series.interval);
+        const stored = await this.target.lastClosedOpenTime(series.symbol, series.interval);
+        const last =
+          stored === undefined || since === undefined
+            ? stored
+            : Math.min(stored, periodStart(series.interval, since));
         const request = this.requestFrom(series, last);
         if (series.interval === '1m') {
           longGap.set(series.symbol, request.startTime === undefined);
-        } else if (!firstRun && last !== undefined && !(await isLongGap(series.symbol))) {
+        } else if (
+          !firstRun &&
+          since === undefined &&
+          last !== undefined &&
+          !(await isLongGap(series.symbol))
+        ) {
           report.skipped += 1;
           continue;
         }

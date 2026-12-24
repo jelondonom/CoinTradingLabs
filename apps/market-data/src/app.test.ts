@@ -9,7 +9,7 @@ import {
   type SymbolStatus,
   type Tick,
 } from '@coin/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp, type MarketDataApp } from './app.js';
 import type { CandleStore } from './candles/candle-store.js';
 
@@ -92,7 +92,7 @@ describe('market-data', () => {
       expect(candles.map((c) => [(c.openTime - start) / minute, c.open, c.volume])).toEqual([
         [-1, 90, 3],
         [0, 95, 3],
-        [1, 108, 0],
+        [1, 108, 3],
       ]);
       expect(candles.at(-1)).toMatchObject({ high: 113, low: 103, close: 110 });
     });
@@ -130,7 +130,8 @@ describe('market-data', () => {
           high: 150,
           low: 100,
           close: 140,
-          volume: 0,
+          // La suma de los dos minutos que llegaron de Binance.
+          volume: 8,
         },
         expect.objectContaining({ openTime: start + hour, open: 120, close: 120 }),
       ]);
@@ -465,6 +466,131 @@ describe('market-data', () => {
         { type: 'error', code: 'invalid_message' },
       ]);
       client.close();
+    });
+  });
+
+  describe('volumen de los klines (stream de Binance)', () => {
+    const minute = 60_000;
+    const start = 30_000_000 * minute;
+    const tickAt = (last: number, ts: number) =>
+      ({ symbol: 'BTCUSD', bid: last - 1, ask: last + 1, last, ts }) satisfies Tick;
+    const kline = (openTime: number, volume: number) => ({
+      symbol: 'BTCUSD' as const,
+      interval: '1m' as const,
+      openTime,
+      open: 100,
+      high: 120,
+      low: 90,
+      close: 110,
+      volume,
+    });
+
+    /** Binance venía cerrando los minutos; un cliente suscrito a las velas de `interval`. */
+    async function subscribed(interval: '1m' | '5m') {
+      app = await buildApp();
+      app.publishKline(kline(start - minute, 1), true);
+      const client = await connect(app);
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'], candleInterval: interval });
+      await client.sync();
+      const from = client.messages.length;
+      /** Lo que llegó desde la suscripción: `tick`, o la vela como [minuto, volumen]. */
+      const received = async () => {
+        await client.sync();
+        return client.messages
+          .slice(from)
+          .flatMap((message): Array<'tick' | [number, number]> =>
+            message.type === 'tick'
+              ? ['tick']
+              : message.type === 'candle'
+                ? [[(message.data.openTime - start) / minute, message.data.volume]]
+                : [],
+          );
+      };
+      return { server: app, client, received };
+    }
+
+    it('la vela nueva espera el cierre de la anterior y llega después de ella; el precio no', async () => {
+      const { server, client, received } = await subscribed('1m');
+      server.publishTick(tickAt(100, start + 10_000));
+      server.publishKline(kline(start, 0), false);
+      server.publishTick(tickAt(110, start + minute + 200));
+      expect(await received()).toEqual(['tick', [0, 0], 'tick']);
+
+      server.publishKline(kline(start, 9), true);
+      server.publishTick(tickAt(111, start + minute + 900));
+      expect(await received()).toEqual(['tick', [0, 0], 'tick', [0, 9], [1, 0], 'tick', [1, 0]]);
+
+      const response = await server.server.inject({
+        method: 'GET',
+        url: '/candles?symbol=BTCUSD&interval=1m',
+      });
+      const { candles } = candlesResponseSchema.parse(response.json());
+      expect(candles.map((c) => [(c.openTime - start) / minute, c.close, c.volume])).toEqual([
+        [-1, 110, 1],
+        [0, 100, 9],
+        [1, 111, 0],
+      ]);
+      client.close();
+    });
+
+    it('si el cierre no llega, la vela nueva sale a los 3 s', async () => {
+      const { server, client, received } = await subscribed('1m');
+      server.publishTick(tickAt(100, start + 10_000));
+      server.publishKline(kline(start, 0), false);
+      server.publishTick(tickAt(110, start + minute + 2_999));
+      server.publishTick(tickAt(120, start + minute + 3_000));
+
+      expect(await received()).toEqual(['tick', [0, 0], 'tick', 'tick', [1, 0]]);
+      client.close();
+    });
+
+    it('si el cierre llega después de la vela nueva, la anterior ya no se envía', async () => {
+      const { server, client, received } = await subscribed('1m');
+      server.publishTick(tickAt(100, start + 10_000));
+      server.publishKline(kline(start, 0), false);
+      server.publishTick(tickAt(110, start + minute + 3_000));
+      server.publishKline(kline(start, 9), true);
+
+      expect(await received()).toEqual(['tick', [0, 0], 'tick', [1, 0]]);
+      client.close();
+    });
+
+    it('una vela mayor que sigue en su período no se retiene', async () => {
+      const { server, client, received } = await subscribed('5m');
+      server.publishTick(tickAt(100, start + 10_000));
+      server.publishKline(kline(start, 0), false);
+      server.publishTick(tickAt(110, start + minute + 200));
+
+      expect(await received()).toEqual(['tick', [0, 0], 'tick', [0, 0]]);
+      client.close();
+    });
+
+    it('completa con Binance el volumen de una vela mayor sin todos sus minutos', async () => {
+      const fetchCandle = vi.fn(({ openTime }: { openTime: number }) =>
+        Promise.resolve({ ...kline(openTime, 77), interval: '5m' as const }),
+      );
+      app = await buildApp({ fetchCandle, confirmDelayMs: 1 });
+      // Arrancó en el minuto 3: a la vela de 5m le faltan los tres primeros.
+      app.publishTick(tickAt(100, start + 3 * minute + 1_000));
+      app.publishKline(kline(start + 3 * minute, 1), true);
+      app.publishKline(kline(start + 4 * minute, 1), true);
+      app.publishTick(tickAt(101, start + 5 * minute + 100));
+
+      const stored = async () => {
+        const response = await app!.server.inject({
+          method: 'GET',
+          url: `/candles?symbol=BTCUSD&interval=5m&to=${start}`,
+        });
+        return candlesResponseSchema.parse(response.json()).candles;
+      };
+      await vi.waitFor(async () =>
+        expect(await stored()).toMatchObject([{ open: 100, volume: 77 }]),
+      );
+      expect(fetchCandle).toHaveBeenCalledWith({
+        symbol: 'BTCUSD',
+        interval: '5m',
+        openTime: start,
+      });
     });
   });
 
