@@ -179,6 +179,9 @@ pasar el cursor. Reemplazan los caracteres Unicode de hoy.
 
 Al pasar se aclara, no se oscurece: oscurecido, el botón naranja del tema claro bajaba a 4,12.
 
+**El texto de ejemplo de un campo vacío va en `--muted`.** Si nadie le pone color, Tailwind usa el del
+texto a la mitad, y en claro da 3,37 sobre `--surface`: no llega a 4,5.
+
 **Un error no va en rojo, y un “todo bien” no va en verde.** Verde y rojo son solo para el precio, las
 ganancias, Comprar y Vender. Hoy usan rojo para errores `retry-line.tsx`, `ranking-view.tsx`,
 `order-ticket.tsx`, `ticket-result.tsx` y `history-view.tsx`; y usan verde para decir que todo salió
