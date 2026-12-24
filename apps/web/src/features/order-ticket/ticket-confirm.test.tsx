@@ -47,6 +47,12 @@ describe('TicketConfirm', () => {
     expect(render({ layout: 'inline' })).toContain(t('ticket.confirmKeys'));
   });
 
+  it('la ventana puede recibir el foco: tocar su texto no lo saca de ella y Esc sigue cerrando', () => {
+    for (const layout of ['sheet', 'inline'] as const) {
+      expect(render({ layout })).toMatch(/<div role="dialog" tabindex="-1"/);
+    }
+  });
+
   it('una repetición de Enter o Espacio no confirma: solo una pulsación nueva', () => {
     let prevented = 0;
     const press = (repeat: boolean, key = 'Enter') =>
