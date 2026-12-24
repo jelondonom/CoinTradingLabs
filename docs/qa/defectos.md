@@ -17,7 +17,7 @@
 | DEF-008 | Media                           | Market-data | Cerrado (2026-12-18)                  | Si Binance acepta la conexión y no contesta, market-data tarda unos 5 min en reintentar     |
 | DEF-009 | Baja                            | Web         | Abierto (2026-12-23)                  | Esc no cierra la confirmación si antes se toca su texto                                     |
 | DEF-010 | Baja                            | Web         | Abierto (2026-12-23)                  | En celular, el botón del símbolo en Posiciones mide menos de 44 px de ancho                 |
-| DEF-011 | Baja (propuesta de QA)          | Web         | Abierto (2026-12-23)                  | En el tema claro, el texto de ejemplo de los campos se lee poco                             |
+| DEF-011 | Baja                            | Web         | Abierto (2026-12-23)                  | En el tema claro, el texto de ejemplo de los campos se lee poco                             |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -414,9 +414,9 @@ de la letra de cada equipo, pero `LLY` queda por debajo en todas las que se prob
 
 ## DEF-011: en el tema claro, el texto de ejemplo de los campos se lee poco
 
-- **Severidad**: Baja. La propone QA y falta que la confirme el Gerente.
+- **Severidad**: Baja (Gerente, 2026-12-23). El campo funciona igual; solo cuesta leer su ejemplo.
 - **Lo halló**: QA, con la regla automática de contraste, el 2026-12-23.
-- **Responsable de corregir**: Agente Frontend Terminal (también propuesta de QA).
+- **Responsable de corregir**: Agente Frontend Terminal.
 - **Dónde**: el buscador (`apps/web/src/features/symbols/symbol-list.tsx:111`) y el código de ingreso
   (`apps/web/src/features/auth/login-screen.tsx:83`), con `main` en `37e6a22`. Ninguno le da color al
   texto de ejemplo, y Tailwind le pone el del texto normal a la mitad.
