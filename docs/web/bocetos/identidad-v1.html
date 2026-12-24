@@ -1,0 +1,3117 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Muestra de identidad V1 · COIN Trading Labs</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2310141b'/%3E%3Cg fill='none' stroke='%23ff9020' stroke-width='5.4'%3E%3Cpath d='M19.6 9.1a9.2 9.2 0 1 0 0 13.8'/%3E%3C/g%3E%3Cpath fill='%23e8ebf0' d='M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root,
+      [data-theme='dark'] {
+        --bg: #090c11;
+        --surface: #10141b;
+        --raised: #1b212b;
+        --text: #e8ebf0;
+        --muted: #9aa4b2;
+        --line: #2a313d;
+        --control: #707a8a;
+        --brand: #ff9020;
+        --brand-text: #ff9020;
+        --on-brand: #10141b;
+        --up: #3ddc97;
+        --down: #f65b72;
+        --accent: #93bbfb;
+        --warn-bg: #3a2e0a;
+        --warn-text: #f4dc8c;
+        --chart-1: #0a9dc4;
+        --chart-2: #f5e424;
+        --chart-3: #a243d3;
+        --chart-4: #fa86f8;
+        --chart-5: #1464ff;
+        --chart-6: #e3e7ec;
+        color-scheme: dark;
+      }
+      [data-theme='light'],
+      :root:has(#tema-claro:checked) {
+        --bg: #f4f5f7;
+        --surface: #ffffff;
+        --raised: #eaedf1;
+        --text: #14181f;
+        --muted: #566070;
+        --line: #d5d9e0;
+        --control: #7a8391;
+        --brand: #d86702;
+        --brand-text: #aa4d0a;
+        --on-brand: #10141b;
+        --up: #00644c;
+        --down: #9e0412;
+        --accent: #0844b0;
+        --warn-bg: #fdf0d5;
+        --warn-text: #7a4b00;
+        --chart-1: #008fb5;
+        --chart-2: #866200;
+        --chart-3: #7d0ad4;
+        --chart-4: #ec02a4;
+        --chart-5: #4a62ff;
+        --chart-6: #1e242d;
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: var(--bg);
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          400 0.8125rem/1.4 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      fieldset,
+      figure {
+        margin: 0;
+        padding: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      ul {
+        list-style: none;
+      }
+      fieldset {
+        border: 0;
+        min-width: 0;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      label {
+        cursor: pointer;
+      }
+      code {
+        font:
+          400 0.75rem/1.3 ui-monospace,
+          Consolas,
+          monospace;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .tenue {
+        color: var(--muted);
+      }
+      .sube {
+        color: var(--up);
+      }
+      .baja {
+        color: var(--down);
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .oculto {
+        position: absolute;
+        width: 0;
+        height: 0;
+      }
+      :focus-visible,
+      label:has(:focus-visible),
+      .es-foco {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      label > input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        pointer-events: none;
+      }
+
+      /* Logo e íconos */
+      .logo,
+      .simbolo {
+        display: block;
+        flex: none;
+      }
+      .marca-c,
+      .marca-o {
+        fill: none;
+        stroke-width: 4.8;
+      }
+      .marca-c {
+        stroke: var(--brand);
+      }
+      .marca-o {
+        stroke: var(--text);
+      }
+      .marca-l {
+        fill: var(--text);
+      }
+      .simbolo .marca-c {
+        stroke-width: 5.4;
+      }
+      .ico {
+        display: block;
+        width: 1.125rem;
+        height: 1.125rem;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+      }
+      .boton-ico {
+        display: inline-grid;
+        place-items: center;
+        position: relative;
+        width: 1.5rem;
+        height: 1.5rem;
+        padding: 0;
+        border: 0;
+        border-radius: 0.25rem;
+        background: none;
+        color: var(--muted);
+      }
+      .boton-ico:hover {
+        background: var(--raised);
+        color: var(--text);
+      }
+      .boton-ico .ico {
+        width: 1rem;
+        height: 1rem;
+      }
+
+      /* Marca de selección: una sola idea en toda la interfaz */
+      .pestanas {
+        display: flex;
+      }
+      .pestanas label {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 2rem;
+        padding: 0 0.5rem;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .pestanas label:hover {
+        color: var(--text);
+      }
+      .pestanas label:has(:checked),
+      .carril label:has(:checked) {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .pestanas label:has(:checked)::after {
+        content: '';
+        position: absolute;
+        inset: auto 0.5rem 0;
+        height: 0.125rem;
+        background: var(--brand);
+      }
+      .aqui {
+        background: var(--raised);
+        box-shadow: inset 0.1875rem 0 0 var(--brand);
+      }
+
+      /* Cabecera */
+      .cabeza {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        min-height: 3.5rem;
+        padding: 0 1rem;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+      .cabeza .logo {
+        height: 2.125rem;
+      }
+      .cabeza .apellido {
+        font-size: 1rem;
+        font-weight: 600;
+      }
+      .cabeza .pestanas {
+        margin-left: auto;
+      }
+      .cabeza .pestanas label {
+        display: flex;
+        gap: 0.375rem;
+      }
+      .intro {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.125rem 1rem;
+        padding: 0.625rem 1rem;
+      }
+      .intro p {
+        max-width: 46rem;
+        color: var(--muted);
+      }
+
+      /* Terminal de muestra */
+      .terminal {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 20rem 3.25rem;
+        gap: 1px;
+        background: var(--line);
+        border-block: 1px solid var(--line);
+      }
+      .terminal > * {
+        background: var(--surface);
+        min-width: 0;
+      }
+      :root:has(#lado-plegar:checked) .terminal {
+        grid-template-columns: minmax(0, 1fr) 3.25rem;
+      }
+      .grafica {
+        display: grid;
+        align-content: start;
+      }
+      .barra {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+        min-height: 2.75rem;
+        padding: 0 0.75rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .simbolo-actual strong {
+        font-size: 1rem;
+      }
+      .precio-actual {
+        font-size: 1.25rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .precio-actual .cambio {
+        margin-left: 0.25rem;
+        font-size: 0.8125rem;
+      }
+      .barra .pestanas {
+        margin-left: auto;
+      }
+      .panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 4.75rem;
+      }
+      .p-precio {
+        height: 21rem;
+      }
+      .p-rsi {
+        height: 6.5rem;
+      }
+      .p-macd {
+        height: 7rem;
+      }
+      .lienzo {
+        position: relative;
+        overflow: hidden;
+      }
+      .dibujo {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .eje {
+        position: relative;
+        border-left: 1px solid var(--line);
+        font-size: 0.6875rem;
+      }
+      .tic {
+        position: absolute;
+        left: 0.5rem;
+        translate: 0 -50%;
+        color: var(--muted);
+      }
+      .etiqueta {
+        position: absolute;
+        z-index: 1;
+        left: 0;
+        right: 0;
+        translate: 0 -50%;
+        padding: 0.0625rem 0.25rem 0.0625rem 0.375rem;
+        background: var(--raised);
+        color: var(--text);
+        font-weight: 600;
+        box-shadow: inset 0.1875rem 0 0 var(--c, transparent);
+      }
+      .et-sube {
+        background: var(--up);
+        color: var(--surface);
+      }
+      .et-baja {
+        background: var(--down);
+        color: var(--surface);
+      }
+      .t {
+        fill: none;
+        vector-effect: non-scaling-stroke;
+        stroke-width: 1px;
+      }
+      .l {
+        stroke-width: 1.75px;
+        stroke-linejoin: round;
+      }
+      .rejilla {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+        opacity: 0.6;
+      }
+      .vela-s {
+        fill: var(--up);
+      }
+      .vela-b {
+        fill: var(--down);
+      }
+      .mecha-s {
+        stroke: var(--up);
+      }
+      .mecha-b {
+        stroke: var(--down);
+      }
+      .l-histo {
+        opacity: 0.75;
+      }
+      .ultimo {
+        stroke: var(--up);
+        stroke-dasharray: 2 3;
+      }
+      .nivel-soporte {
+        stroke: var(--text);
+        stroke-dasharray: 6 4;
+      }
+      .l-ema20 {
+        stroke: var(--chart-1);
+      }
+      .l-ema50 {
+        stroke: var(--chart-2);
+      }
+      .l-sma {
+        stroke: var(--chart-3);
+      }
+      .l-rsi {
+        stroke: var(--chart-4);
+      }
+      .l-macd {
+        stroke: var(--chart-5);
+      }
+      .l-senal {
+        stroke: var(--chart-6);
+      }
+      .divisor {
+        position: relative;
+        height: 0.4375rem;
+        border-block: 1px solid var(--line);
+        background: var(--bg);
+        cursor: row-resize;
+      }
+      .divisor::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        width: 2rem;
+        height: 0.125rem;
+        background: var(--control);
+      }
+      .tiempo {
+        display: flex;
+        justify-content: space-around;
+        padding: 0.25rem 4.75rem 0.25rem 0;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.6875rem;
+      }
+      .extremo {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .extremo.izq {
+        translate: -100% -50%;
+      }
+      .extremo.der {
+        translate: 0 -50%;
+      }
+      .extremo.izq::after,
+      .extremo.der::before {
+        content: '';
+        width: 1.25rem;
+        height: 1px;
+        background: var(--text);
+      }
+      .reservado {
+        position: absolute;
+        left: 0.5rem;
+        bottom: 0.5rem;
+        padding: 0.125rem 0.375rem;
+        border: 1px dashed var(--control);
+        background: var(--surface);
+        color: var(--muted);
+        font-size: 0.6875rem;
+      }
+      /* La librería lo pone siempre en el último panel que se ve */
+      .p-rsi .reservado {
+        display: none;
+      }
+      :root:has(#max-rsi:checked) .p-rsi .reservado {
+        display: block;
+      }
+      .esquina {
+        position: absolute;
+        top: 0.375rem;
+        right: 0.375rem;
+        background: var(--surface);
+      }
+
+      /* Leyenda de indicadores */
+      .leyenda {
+        position: absolute;
+        top: 0.375rem;
+        left: 0.5rem;
+        font-size: 0.75rem;
+      }
+      .leyenda-t {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.125rem 0.375rem;
+        border-radius: 0.25rem;
+        background: var(--surface);
+        color: var(--muted);
+      }
+      .leyenda-t:hover {
+        color: var(--text);
+      }
+      .leyenda-t .ico {
+        width: 0.875rem;
+        height: 0.875rem;
+        rotate: 180deg;
+      }
+      .ind {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        width: max-content;
+        padding-left: 0.375rem;
+        background: color-mix(in srgb, var(--surface) 86%, transparent);
+      }
+      .ind-n {
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .toque {
+        display: none;
+      }
+      .trazo {
+        flex: none;
+        width: 0.875rem;
+        height: 0.1875rem;
+        background: var(--c);
+      }
+      .acciones {
+        display: inline-flex;
+        margin-left: 0.25rem;
+      }
+      .ojo {
+        display: grid;
+      }
+      .ojo .no,
+      .ojo .si-max {
+        display: none;
+      }
+
+      /* Panel lateral */
+      .lado {
+        display: none;
+      }
+      .lado-t {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 2.75rem;
+        padding: 0 0.5rem 0 0.75rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .lado .pestanas {
+        padding: 0 0.25rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .activo {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 4.5rem auto;
+        align-items: center;
+        gap: 0.75rem;
+        min-height: 2.875rem;
+        padding: 0 0.75rem;
+      }
+      .activo:not(.aqui):hover {
+        background: var(--raised);
+      }
+      .quien,
+      .cuanto {
+        display: grid;
+        line-height: 1.3;
+        min-width: 0;
+      }
+      .quien .tenue {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.75rem;
+      }
+      .cuanto {
+        justify-items: end;
+        min-width: 5.25rem;
+        white-space: nowrap;
+      }
+      .cuanto > :last-child {
+        font-size: 0.75rem;
+      }
+      .chispa {
+        width: 4.5rem;
+        height: 1.5rem;
+      }
+      .chispa .t {
+        stroke: currentColor;
+        stroke-width: 1.5px;
+      }
+      .chispa.igual {
+        color: var(--muted);
+      }
+      .activo.dos {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      .activo.puesto {
+        grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+        min-height: 2.25rem;
+      }
+      .total {
+        display: grid;
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .total strong {
+        font-size: 1.75rem;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .arbol {
+        padding: 0.375rem 0;
+      }
+      .grupo {
+        padding: 0.5rem 0.75rem 0.125rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+      .objeto {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2rem;
+        padding: 0 0.5rem 0 1.5rem;
+      }
+      .objeto .ind-n {
+        flex: 1;
+        font-weight: 400;
+      }
+      .objeto > .ico {
+        width: 0.875rem;
+        height: 0.875rem;
+        color: var(--muted);
+      }
+      .carril {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .carril label {
+        position: relative;
+        display: grid;
+        place-items: center;
+        height: 3rem;
+        color: var(--muted);
+      }
+      .carril label:hover {
+        color: var(--text);
+      }
+      .carril .ico {
+        width: 1.375rem;
+        height: 1.375rem;
+      }
+      .carril .nombre {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .carril label:has(:checked)::after {
+        content: '';
+        position: absolute;
+        inset: 0.5rem auto 0.5rem 0;
+        width: 0.1875rem;
+        background: var(--brand);
+      }
+      .carril label:last-child {
+        margin-top: auto;
+      }
+      :root:has(#lado-seguimiento:checked) .l-seguimiento,
+      :root:has(#lado-objetos:checked) .l-objetos,
+      :root:has(#lado-posiciones:checked) .l-posiciones,
+      :root:has(#lado-ranking:checked) .l-ranking {
+        display: block;
+      }
+      :root:has(#c-crypto:checked) .activo[class*='de-']:not(.de-crypto),
+      :root:has(#c-stock:checked) .activo[class*='de-']:not(.de-stock),
+      :root:has(#c-commodity:checked) .activo[class*='de-']:not(.de-commodity),
+      :root:has(#c-forex:checked) .activo[class*='de-']:not(.de-forex) {
+        display: none;
+      }
+
+      /* Ojo y ampliar: la misma casilla mueve la gráfica, la leyenda y el árbol */
+      :root:has(#ver-ema20:not(:checked)) :is(.l-ema20, .ojo-ema20 .si) {
+        display: none;
+      }
+      :root:has(#ver-ema20:not(:checked)) .ojo-ema20 .no {
+        display: block;
+      }
+      :root:has(#ver-ema20:not(:checked)) .ind-ema20 {
+        color: var(--muted);
+      }
+      :root:has(#ver-ema50:not(:checked)) :is(.l-ema50, .ojo-ema50 .si) {
+        display: none;
+      }
+      :root:has(#ver-ema50:not(:checked)) .ojo-ema50 .no {
+        display: block;
+      }
+      :root:has(#ver-ema50:not(:checked)) .ind-ema50 {
+        color: var(--muted);
+      }
+      :root:has(#ver-sma:not(:checked)) :is(.l-sma, .ojo-sma .si) {
+        display: none;
+      }
+      :root:has(#ver-sma:not(:checked)) .ojo-sma .no {
+        display: block;
+      }
+      :root:has(#ver-sma:not(:checked)) .ind-sma {
+        color: var(--muted);
+      }
+      :root:has(#ver-rsi:not(:checked)) :is(.l-rsi, .ojo-rsi .si) {
+        display: none;
+      }
+      :root:has(#ver-rsi:not(:checked)) .ojo-rsi .no {
+        display: block;
+      }
+      :root:has(#ver-rsi:not(:checked)) .ind-rsi {
+        color: var(--muted);
+      }
+      :root:has(#ver-macd:not(:checked)) :is(.l-macd, .l-senal, .l-histo, .ojo-macd .si) {
+        display: none;
+      }
+      :root:has(#ver-macd:not(:checked)) .ojo-macd .no {
+        display: block;
+      }
+      :root:has(#ver-macd:not(:checked)) .ind-macd {
+        color: var(--muted);
+      }
+      :root:has(#ver-soporte:not(:checked)) :is(.nivel-soporte, .ojo-soporte .si) {
+        display: none;
+      }
+      :root:has(#ver-soporte:not(:checked)) .ojo-soporte .no {
+        display: block;
+      }
+      :root:has(#ver-soporte:not(:checked)) .ind-soporte {
+        color: var(--muted);
+      }
+      :root:has(#max-rsi:checked) :is(.p-precio, .p-macd, .divisor),
+      :root:has(#max-macd:checked) :is(.p-precio, .p-rsi, .divisor) {
+        display: none;
+      }
+      :root:has(#max-rsi:checked) .p-rsi,
+      :root:has(#max-macd:checked) .p-macd {
+        height: 35.375rem;
+      }
+      label:has([id^='max-']:checked) .no-max {
+        display: none;
+      }
+      label:has([id^='max-']:checked) .si-max {
+        display: block;
+      }
+
+      /* Hojas */
+      .hoja {
+        display: grid;
+        grid-template-columns: 15rem minmax(0, 1fr);
+        gap: 1.5rem 2.5rem;
+        padding: 2rem 1rem 2.25rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .hoja > header {
+        display: grid;
+        align-content: start;
+        gap: 0.375rem;
+      }
+      .hoja h2 {
+        font-size: 1.25rem;
+      }
+      .hoja > header p {
+        color: var(--muted);
+      }
+      .columnas {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.5rem 2.5rem;
+        align-items: start;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      caption {
+        padding-bottom: 0.375rem;
+        text-align: left;
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+      thead th {
+        padding: 0.25rem 0;
+        color: var(--muted);
+        font-size: 0.75rem;
+        font-weight: 400;
+        text-align: left;
+      }
+      tbody tr {
+        border-top: 1px solid var(--line);
+      }
+      tbody th {
+        padding: 0.3125rem 0.5rem 0.3125rem 0;
+        font-weight: 400;
+        text-align: left;
+      }
+      tbody th code {
+        display: block;
+        font-weight: 600;
+      }
+      tbody th .tenue {
+        font-size: 0.75rem;
+      }
+      td {
+        width: 7.75rem;
+        padding: 0.3125rem 0;
+        vertical-align: middle;
+      }
+      td > span {
+        display: inline-block;
+        vertical-align: middle;
+      }
+      .hoja-tema {
+        padding: 0.25rem;
+        margin-right: 0.5rem;
+        background: var(--surface);
+        outline: 1px solid var(--line);
+      }
+      .hoja-tema i {
+        display: block;
+        width: 1.5rem;
+        height: 1.25rem;
+      }
+      .valor > * {
+        display: block;
+      }
+      .valor .tenue {
+        font-size: 0.75rem;
+      }
+      .marca-hoja {
+        display: grid;
+        align-content: center;
+        justify-items: start;
+        gap: 1.5rem;
+        padding: 2rem;
+        background: var(--bg);
+        color: var(--text);
+        outline: 1px solid var(--line);
+      }
+      .marca-hoja .logo {
+        width: min(100%, 16rem);
+        height: auto;
+      }
+      .tamanos {
+        display: flex;
+        align-items: end;
+        gap: 1.25rem;
+      }
+      .vision {
+        padding: 0.75rem;
+        background: var(--surface);
+        color: var(--text);
+        outline: 1px solid var(--line);
+      }
+      .vision-f {
+        display: grid;
+        grid-template-columns: 8rem minmax(0, 1fr);
+        align-items: center;
+        margin-top: 0.375rem;
+        font-size: 0.75rem;
+      }
+      .vision-n {
+        display: grid;
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+        justify-items: center;
+        color: var(--muted);
+      }
+      .vision-n svg {
+        display: block;
+        width: min(100%, 1.75rem);
+        height: 1.375rem;
+        fill: none;
+      }
+      .vision + .vision {
+        margin-top: 1rem;
+      }
+      .estado-f {
+        display: grid;
+        grid-template-columns: 6.5rem repeat(5, minmax(0, 1fr));
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        width: 100%;
+        min-height: 2.25rem;
+        padding: 0 0.75rem;
+        border: 1px solid transparent;
+        border-radius: 0.25rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .btn-marca {
+        background: var(--brand);
+        color: var(--on-brand);
+      }
+      .btn-marca:hover,
+      .btn-marca.es-pasar {
+        background: color-mix(in srgb, var(--brand) 86%, #fff);
+      }
+      .btn-normal {
+        border-color: var(--control);
+        background: none;
+      }
+      .btn-normal:hover,
+      .btn-normal.es-pasar {
+        background: var(--raised);
+      }
+      .btn-compra,
+      .btn-venta {
+        min-height: 3rem;
+      }
+      .btn-compra:not(.es-carga),
+      .btn-venta:not(.es-carga) {
+        flex-direction: column;
+        gap: 0;
+        line-height: 1.25;
+      }
+      .btn .num {
+        font-size: 0.75rem;
+        font-weight: 400;
+      }
+      .btn-compra {
+        background: var(--up);
+        color: var(--surface);
+      }
+      .btn-compra:hover,
+      .btn-compra.es-pasar {
+        background: color-mix(in srgb, var(--up) 86%, #fff);
+      }
+      .btn-venta {
+        border: 2px solid var(--down);
+        background: none;
+        color: var(--down);
+      }
+      .btn-venta:hover,
+      .btn-venta.es-pasar {
+        background: color-mix(in srgb, var(--down) 14%, var(--surface));
+      }
+      .btn:disabled {
+        border: 1px dashed var(--control);
+        background: var(--raised);
+        color: var(--muted);
+        cursor: not-allowed;
+      }
+      .giro {
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: giro 0.9s linear infinite;
+      }
+      @keyframes giro {
+        to {
+          rotate: 1turn;
+        }
+      }
+      .campos {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+        gap: 1rem;
+        margin-top: 1.5rem;
+      }
+      .campo {
+        display: grid;
+        align-content: start;
+        gap: 0.25rem;
+      }
+      .campo input {
+        width: 100%;
+        min-height: 2.25rem;
+        padding: 0 0.625rem;
+        border: 1px solid var(--control);
+        border-radius: 0.25rem;
+        background: var(--bg);
+        font-size: 1rem;
+      }
+      .campo input:disabled {
+        border-style: dashed;
+        background: var(--raised);
+        color: var(--muted);
+      }
+      .campo.mal input {
+        border: 2px solid var(--warn-text);
+      }
+      .mensaje {
+        display: flex;
+        gap: 0.375rem;
+        color: var(--warn-text);
+        font-size: 0.75rem;
+      }
+      .mensaje .ico {
+        width: 1rem;
+        height: 1rem;
+      }
+      .aviso {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 1.5rem;
+        padding: 0.625rem 0.75rem;
+        background: var(--warn-bg);
+        color: var(--warn-text);
+      }
+      .iconos {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr));
+        gap: 1rem 0.75rem;
+      }
+      .iconos li {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .iconos .ico {
+        width: 1.25rem;
+        height: 1.25rem;
+      }
+
+      @media (max-width: 64em) {
+        .columnas {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .hoja {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .barra {
+          flex-wrap: wrap;
+          gap: 0 1rem;
+          padding-top: 0.375rem;
+        }
+      }
+      /* Celular: todo a una columna y toques de 44 px */
+      @media (max-width: 48em) {
+        body {
+          font-size: 0.875rem;
+        }
+        .cabeza {
+          padding-right: 0.5rem;
+        }
+        .cabeza .logo {
+          height: 1.875rem;
+        }
+        .cabeza .apellido {
+          font-size: 0.8125rem;
+          line-height: 1.1;
+          width: min-content;
+        }
+        .pestanas label,
+        .boton-ico {
+          min-height: 2.75rem;
+        }
+        .terminal,
+        :root:has(#lado-plegar:checked) .terminal {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .barra {
+          padding: 0.375rem 0.5rem 0 0.75rem;
+        }
+        .precio-actual {
+          margin-left: auto;
+        }
+        .barra .pestanas {
+          width: 100%;
+          margin: 0;
+        }
+        .barra .pestanas label {
+          flex: 1;
+          padding: 0;
+        }
+        .panel {
+          grid-template-columns: minmax(0, 1fr) 4.25rem;
+        }
+        .tiempo {
+          padding-right: 4.25rem;
+        }
+        .p-precio {
+          height: 16rem;
+        }
+        .p-rsi,
+        .p-macd {
+          height: 6.75rem;
+        }
+        .divisor {
+          height: 0.6875rem;
+        }
+        .boton-ico {
+          width: 2.75rem;
+        }
+        .boton-ico .ico {
+          width: 1.25rem;
+          height: 1.25rem;
+        }
+        .leyenda {
+          top: 0;
+          left: 0;
+        }
+        .leyenda-t {
+          min-height: 2.75rem;
+          padding: 0 0.75rem;
+        }
+        .leyenda:not(.sola) ul {
+          display: none;
+        }
+        .leyenda-t .ico {
+          rotate: 0deg;
+        }
+        .leyenda {
+          z-index: 2;
+        }
+        .ind {
+          min-height: 2.75rem;
+          background: var(--surface);
+        }
+        .sola .ind {
+          position: relative;
+          padding-right: 0.5rem;
+          background: linear-gradient(var(--surface) 0 0) 0 50% / 100% 1.25rem no-repeat;
+        }
+        .sola .acciones {
+          display: none;
+        }
+        .sola .toque {
+          position: absolute;
+          inset: 0;
+          display: block;
+        }
+        .sola .ind:has(.toque :checked) .toque {
+          inset: 0 auto 0 0;
+          width: 6rem;
+        }
+        .sola .ind:has(.toque :checked) .acciones {
+          display: inline-flex;
+        }
+        .sola .ind:has(.toque :checked) .num {
+          display: none;
+        }
+        .sola .ind:has(.toque :checked) {
+          background: var(--surface);
+        }
+        .esquina {
+          top: 0;
+          right: 0;
+          background: linear-gradient(var(--surface) 0 0) 50% / 1.5rem 1.5rem no-repeat;
+        }
+        .carril {
+          flex-direction: row;
+          order: 1;
+        }
+        .carril label {
+          flex: 1;
+          height: 3.25rem;
+          align-content: center;
+          gap: 0.125rem;
+        }
+        .carril .nombre {
+          position: static;
+          width: auto;
+          height: auto;
+          overflow: visible;
+          clip-path: none;
+          font-size: 0.6875rem;
+        }
+        .carril label:has(:checked)::after {
+          inset: 0 0.5rem auto;
+          width: auto;
+          height: 0.1875rem;
+        }
+        .carril label:last-child {
+          margin: 0;
+        }
+        .lado {
+          order: 2;
+        }
+        .lado .pestanas label {
+          flex: 1;
+          padding: 0 0.25rem;
+        }
+        .activo {
+          min-height: 3.25rem;
+        }
+        .objeto {
+          min-height: 2.75rem;
+        }
+        .btn:not(.btn-compra, .btn-venta),
+        .campo input {
+          min-height: 2.75rem;
+        }
+        .estado-f {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          margin-bottom: 1.5rem;
+        }
+        .estado-f > :first-child {
+          grid-column: 1 / -1;
+        }
+        .estado-f.titulos {
+          display: none;
+        }
+        td {
+          width: 6.25rem;
+        }
+        .hoja-tema {
+          margin-right: 0.25rem;
+          padding: 0.1875rem;
+        }
+        .hoja-tema i {
+          width: 0.875rem;
+        }
+        .marca-hoja {
+          padding: 1.25rem;
+        }
+        .vision-f {
+          grid-template-columns: 6rem minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 48em) {
+        :root:has(#plegar-leyenda:checked) .leyenda:not(.sola) ul {
+          display: block;
+        }
+        :root:has(#plegar-leyenda:checked) .leyenda-t .ico {
+          rotate: 180deg;
+        }
+      }
+      @media (min-width: 48.01em) {
+        :root:has(#plegar-leyenda:checked) .leyenda:not(.sola) ul {
+          display: none;
+        }
+        :root:has(#plegar-leyenda:checked) .leyenda-t .ico {
+          rotate: 0deg;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .giro {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="oculto" aria-hidden="true">
+      <symbol id="i-ojo" viewBox="0 0 20 20">
+        <path
+          d="M1.5 10C3.8 6.2 6.6 4.4 10 4.4S16.2 6.2 18.5 10C16.2 13.8 13.4 15.6 10 15.6S3.8 13.8 1.5 10Z"
+        />
+        <circle cx="10" cy="10" r="2.6" />
+      </symbol>
+      <symbol id="i-ojo-no" viewBox="0 0 20 20">
+        <path
+          d="M1.5 10C3.8 6.2 6.6 4.4 10 4.4S16.2 6.2 18.5 10C16.2 13.8 13.4 15.6 10 15.6S3.8 13.8 1.5 10Z"
+        />
+        <circle cx="10" cy="10" r="2.6" />
+        <path d="M3.6 17.2 16.4 2.8" />
+      </symbol>
+      <symbol id="i-ajustes" viewBox="0 0 20 20">
+        <circle cx="10" cy="10" r="5.4" />
+        <circle cx="10" cy="10" r="1.9" />
+        <path
+          d="M15.40 10.00L18.00 10.00M13.82 13.82L15.66 15.66M10.00 15.40L10.00 18.00M6.18 13.82L4.34 15.66M4.60 10.00L2.00 10.00M6.18 6.18L4.34 4.34M10.00 4.60L10.00 2.00M13.82 6.18L15.66 4.34"
+        />
+      </symbol>
+      <symbol id="i-quitar" viewBox="0 0 20 20">
+        <path d="M4.8 4.8 15.2 15.2M15.2 4.8 4.8 15.2" />
+      </symbol>
+      <symbol id="i-ampliar" viewBox="0 0 20 20">
+        <path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" />
+      </symbol>
+      <symbol id="i-reducir" viewBox="0 0 20 20">
+        <path d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" />
+      </symbol>
+      <symbol id="i-seguimiento" viewBox="0 0 20 20">
+        <path d="M2.5 5H9M2.5 10h4.5M2.5 15H9M10.5 13.2l2.3-4 2 2.4L18 5.4" />
+      </symbol>
+      <symbol id="i-objetos" viewBox="0 0 20 20">
+        <path d="M4 2.5v12.2h5.5M4 7.2h5.5" />
+        <path d="M10.5 4.7h7v5h-7zM10.5 12.2h7v5h-7z" />
+      </symbol>
+      <symbol id="i-posiciones" viewBox="0 0 20 20">
+        <path d="M2.7 6.7h14.6v9.8H2.7zM7 6.7V3.5h6v3.2M2.7 11h14.6" />
+      </symbol>
+      <symbol id="i-ranking" viewBox="0 0 20 20">
+        <path d="M2.7 17v-5.5h4.8M7.5 17V4.2h5V17M12.5 9h4.8v8M1.2 17h17.6" />
+      </symbol>
+      <symbol id="i-plegar" viewBox="0 0 20 20">
+        <path d="M2.5 3.5h15v13h-15zM12.5 3.5v13M6 7.2 8.8 10 6 12.8" />
+      </symbol>
+      <symbol id="i-desplegar" viewBox="0 0 20 20">
+        <path d="M2.5 3.5h15v13h-15zM12.5 3.5v13M8.8 7.2 6 10l2.8 2.8" />
+      </symbol>
+      <symbol id="i-buscar" viewBox="0 0 20 20">
+        <circle cx="8.6" cy="8.6" r="5.4" />
+        <path d="M12.6 12.6 17.6 17.6" />
+      </symbol>
+      <symbol id="i-abrir" viewBox="0 0 20 20"><path d="M4.8 7.4 10 12.6l5.2-5.2" /></symbol>
+      <symbol id="i-sol" viewBox="0 0 20 20">
+        <circle cx="10" cy="10" r="3.4" />
+        <path
+          d="M15.60 10.00L18.20 10.00M13.96 13.96L15.80 15.80M10.00 15.60L10.00 18.20M6.04 13.96L4.20 15.80M4.40 10.00L1.80 10.00M6.04 6.04L4.20 4.20M10.00 4.40L10.00 1.80M13.96 6.04L15.80 4.20"
+        />
+      </symbol>
+      <symbol id="i-luna" viewBox="0 0 20 20">
+        <path d="M16.8 12.3A7.2 7.2 0 1 1 8 3.2a5.8 5.8 0 0 0 8.8 9.1Z" />
+      </symbol>
+      <symbol id="i-vela" viewBox="0 0 20 20">
+        <path d="M6 2v3.5M6 13v4M14 3v4M14 14.5V18M3.7 5.5h4.6V13H3.7zM11.7 7h4.6v7.5h-4.6z" />
+      </symbol>
+      <symbol id="i-linea" viewBox="0 0 20 20">
+        <path d="M4.2 15.8 15.8 4.2" />
+        <circle cx="3.2" cy="16.8" r="1.5" />
+        <circle cx="16.8" cy="3.2" r="1.5" />
+      </symbol>
+      <symbol id="i-nivel" viewBox="0 0 20 20">
+        <path d="M1.5 10h6.3M12.2 10h6.3" />
+        <circle cx="10" cy="10" r="2.2" />
+      </symbol>
+      <symbol id="i-bloquear" viewBox="0 0 20 20">
+        <path d="M4.2 9h11.6v8.2H4.2zM6.8 9V6.2a3.2 3.2 0 0 1 6.4 0V9" />
+      </symbol>
+      <symbol id="i-borrar" viewBox="0 0 20 20">
+        <path d="M2.8 5.4h14.4M7.6 5.4V2.8h4.8v2.6M4.9 5.4l.8 11.8h8.6l.8-11.8" />
+      </symbol>
+      <symbol id="i-aviso" viewBox="0 0 20 20">
+        <path d="M10 2.8 18.2 17H1.8ZM10 7.8v4.6M10 13.8v1.6" />
+      </symbol>
+    </svg>
+    <header class="cabeza">
+      <svg class="logo" viewBox="0 0 79.5 32" role="img" aria-label="COIN">
+        <path class="marca-c" d="M16.96 9.8a8.6 8.6 0 1 0 0 12.4" />
+        <circle class="marca-o" cx="34.4" cy="16" r="8.6" />
+        <path class="marca-l" d="M52.2 1.5H54v5.7h2.4v17.6H54v5.7h-1.8v-5.7h-2.4V7.2h2.4z" />
+        <path class="marca-l" d="M61.6 27V5h5.7l7.2 12.9V5h5v22h-5.7l-7.2-12.9V27z" /></svg
+      ><span class="apellido">Trading Labs</span>
+      <fieldset class="pestanas">
+        <legend class="sr">Tema</legend>
+        <label
+          ><input type="radio" name="tema" id="tema-oscuro" checked /><svg
+            class="ico"
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+          >
+            <use href="#i-luna" /></svg
+          >Oscuro</label
+        ><label
+          ><input type="radio" name="tema" id="tema-claro" /><svg
+            class="ico"
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+          >
+            <use href="#i-sol" /></svg
+          >Claro</label
+        >
+      </fieldset>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Muestra de identidad V1</h1>
+        <p>
+          Sirve para aprobar colores, logo y piezas. El orden final de la pantalla se decide en el
+          boceto de la terminal. Los precios son inventados. Prueba el tema, los ojos, los íconos de
+          la derecha y el botón de ampliar.
+        </p>
+      </div>
+      <div class="terminal">
+        <section class="grafica" aria-label="Gráfica de muestra">
+          <div class="barra">
+            <p class="simbolo-actual"><strong>BTCUSD</strong> <span class="tenue">Bitcoin</span></p>
+            <p class="precio-actual num">
+              101.351,80 <span class="cambio"><span class="sube">▲ +0,85 %</span></span>
+            </p>
+            <fieldset class="pestanas">
+              <legend class="sr">Temporalidad</legend>
+              <label><input type="radio" name="tempo" />1m</label
+              ><label><input type="radio" name="tempo" />5m</label
+              ><label><input type="radio" name="tempo" />15m</label
+              ><label><input type="radio" name="tempo" />1h</label
+              ><label><input type="radio" name="tempo" checked />4h</label
+              ><label><input type="radio" name="tempo" />1d</label>
+            </fieldset>
+          </div>
+          <div class="panel p-precio">
+            <div class="lienzo">
+              <svg
+                class="dibujo"
+                viewBox="0 0 960 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="rejilla"
+                  d="M0 92.25H960M0 76.05H960M0 59.86H960M0 43.66H960M0 27.46H960M0 11.27H960"
+                />
+                <path
+                  class="t mecha-s"
+                  d="M15 36.82V40.64M25 33V37.46M55 34.47V36.06M95 38.39V44.97M155 59.23V63.09M165 55.14V61.89M225 74.62V78.54M235 71.8V76.89M295 83.66V84.98M315 84.04V89.47M325 84.7V89.4M335 82.56V85.84M345 80.25V85.34M365 78.81V83.38M375 78.93V81.61M405 80.2V84.19M415 76.46V81.82M425 69.1V80.06M445 69.09V76.03M485 67.7V72M495 64.69V69.6M505 62.2V66.42M515 60.08V64M525 56.37V64.19M535 55.56V58.42M545 46.1V57.92M565 47.03V53.59M575 45.56V48.14M585 41.74V49.73M595 41.09V44.6M605 37.88V42.51M625 35.69V41.73M645 35.44V41.21M655 35.48V37.46M665 28.26V38.23M685 29.08V38.09M695 22.09V32.32M705 20.32V24.49M745 22.86V29.73M815 38.37V41.98M845 39.3V47.26M855 38.24V41.19M875 37.72V40.89M885 35.85V40M925 37.43V43.61M935 29.35V39.56M955 30.2V35.84"
+                />
+                <path
+                  class="t mecha-b"
+                  d="M5 35.63V39.6M35 32.44V37.04M45 33.35V35.61M65 34.47V40.97M75 38.27V42.84M85 41.94V45.49M105 38.11V46.47M115 42.37V48.87M125 45.66V53.15M135 48.96V60.49M145 58.11V63.39M175 55.43V59.71M185 58.26V64.64M195 63.56V68.02M205 62.64V68.9M215 65.8V80.25M245 72.3V78.57M255 74.69V79.38M265 75.39V80.6M275 79.39V84.19M285 80.84V85.07M305 83.15V86.93M355 80.1V83.84M385 76.25V80.34M395 78.74V84.16M435 71.35V76.65M455 69.14V72.04M465 66.93V71.5M475 69.11V70.75M555 47.8V54.64M615 36.97V44.74M635 36.41V41.76M675 28.1V37.59M715 18.63V20.88M725 20.1V24.97M735 20.8V28.87M755 22.91V26.91M765 25.78V34.06M775 29.18V33.88M785 31.66V43.24M795 37.14V41.71M805 39.17V42.08M825 38.22V40.82M835 35.86V45.82M865 39.18V42.73M895 39.13V42.24M905 39.04V42.04M915 41.8V43.78M945 30.51V33.8"
+                />
+                <path
+                  class="vela-s"
+                  d="M11.8 36.95h6.4V38.62h-6.4zM21.8 33.58h6.4V36.95h-6.4zM51.8 35.38h6.4V35.73h-6.4zM91.8 41.22h6.4V43.5h-6.4zM151.8 60.79h6.4V62.49h-6.4zM161.8 58.19h6.4V60.79h-6.4zM221.8 75.89h6.4V77.26h-6.4zM231.8 74.27h6.4V75.89h-6.4zM291.8 83.79h6.4V84.98h-6.4zM311.8 85.69h6.4V86.86h-6.4zM321.8 85.36h6.4V85.71h-6.4zM331.8 83.63h6.4V85.36h-6.4zM341.8 80.32h6.4V83.63h-6.4zM361.8 81.09h6.4V83.3h-6.4zM371.8 79.55h6.4V81.09h-6.4zM401.8 80.65h6.4V84.1h-6.4zM411.8 78.25h6.4V80.65h-6.4zM421.8 73.16h6.4V78.25h-6.4zM441.8 69.29h6.4V75.24h-6.4zM481.8 68.64h6.4V70.73h-6.4zM491.8 66.06h6.4V68.64h-6.4zM501.8 62.45h6.4V66.06h-6.4zM511.8 61.96h6.4V62.45h-6.4zM521.8 57.6h6.4V61.96h-6.4zM531.8 56.83h6.4V57.6h-6.4zM541.8 49.01h6.4V56.83h-6.4zM561.8 47.64h6.4V51.46h-6.4zM571.8 46.57h6.4V47.64h-6.4zM581.8 43.75h6.4V46.57h-6.4zM591.8 41.82h6.4V43.75h-6.4zM601.8 38.59h6.4V41.82h-6.4zM621.8 37.21h6.4V41.41h-6.4zM641.8 36.99h6.4V39.94h-6.4zM651.8 36.84h6.4V37.19h-6.4zM661.8 30.66h6.4V36.84h-6.4zM681.8 30.89h6.4V36.24h-6.4zM691.8 23.9h6.4V30.89h-6.4zM701.8 20.38h6.4V23.9h-6.4zM741.8 24.68h6.4V28.64h-6.4zM811.8 38.58h6.4V40.29h-6.4zM841.8 40.32h6.4V44.77h-6.4zM851.8 39.71h6.4V40.32h-6.4zM871.8 39.64h6.4V40.37h-6.4zM881.8 39.31h6.4V39.66h-6.4zM921.8 38.61h6.4V43.02h-6.4zM931.8 32.57h6.4V38.61h-6.4zM951.8 32.71h6.4V33.12h-6.4z"
+                />
+                <path
+                  class="vela-b"
+                  d="M1.7999999999999998 35.72h6.4V38.62h-6.4zM31.8 33.58h6.4V34.96h-6.4zM41.8 34.96h6.4V35.53h-6.4zM61.8 35.38h6.4V39.34h-6.4zM71.8 39.34h6.4V42.56h-6.4zM81.8 42.56h6.4V43.5h-6.4zM101.8 41.22h6.4V44.23h-6.4zM111.8 44.23h6.4V47.62h-6.4zM121.8 47.62h6.4V50.95h-6.4zM131.8 50.95h6.4V59.32h-6.4zM141.8 59.32h6.4V62.49h-6.4zM171.8 58.19h6.4V59.35h-6.4zM181.8 59.35h6.4V63.77h-6.4zM191.8 63.77h6.4V64.19h-6.4zM201.8 64.19h6.4V68.3h-6.4zM211.8 68.3h6.4V77.26h-6.4zM241.8 74.27h6.4V75.41h-6.4zM251.8 75.41h6.4V77.27h-6.4zM261.8 77.27h6.4V79.62h-6.4zM271.8 79.62h6.4V82.2h-6.4zM281.8 82.2h6.4V84.98h-6.4zM301.8 83.79h6.4V86.86h-6.4zM351.8 80.32h6.4V83.3h-6.4zM381.8 79.55h6.4V79.93h-6.4zM391.8 79.93h6.4V84.1h-6.4zM431.8 73.16h6.4V75.24h-6.4zM451.8 69.29h6.4V69.85h-6.4zM461.8 69.85h6.4V70.54h-6.4zM471.8 70.54h6.4V70.89h-6.4zM551.8 49.01h6.4V51.46h-6.4zM611.8 38.59h6.4V41.41h-6.4zM631.8 37.21h6.4V39.94h-6.4zM671.8 30.66h6.4V36.24h-6.4zM711.8 20.38h6.4V20.73h-6.4zM721.8 20.7h6.4V22.73h-6.4zM731.8 22.73h6.4V28.64h-6.4zM751.8 24.68h6.4V26.23h-6.4zM761.8 26.23h6.4V31.91h-6.4zM771.8 31.91h6.4V33.07h-6.4zM781.8 33.07h6.4V38.85h-6.4zM791.8 38.85h6.4V39.46h-6.4zM801.8 39.46h6.4V40.29h-6.4zM821.8 38.58h6.4V39.31h-6.4zM831.8 39.31h6.4V44.77h-6.4zM861.8 39.71h6.4V40.37h-6.4zM891.8 39.31h6.4V39.66h-6.4zM901.8 39.62h6.4V41.9h-6.4zM911.8 41.9h6.4V43.02h-6.4zM941.8 32.57h6.4V33.12h-6.4z"
+                />
+                <path class="t nivel-soporte" d="M0 85.26H960" />
+                <path
+                  class="t l l-sma"
+                  d="M5 66.35L15 66.03L25 65.68L35 65.33L45 64.99L55 64.65L65 64.32L75 64.02L85 63.73L95 63.38L105 63.09L115 62.79L125 62.54L135 62.32L145 62.06L155 61.84L165 61.61L175 61.41L185 61.28L195 61.2L205 61.16L215 61.23L225 61.32L235 61.35L245 61.44L255 61.54L265 61.63L275 61.73L285 61.83L295 61.98L305 62.17L315 62.3L325 62.39L335 62.44L345 62.45L355 62.45L365 62.49L375 62.5L385 62.48L395 62.48L405 62.52L415 62.48L425 62.4L435 62.32L445 62.18L455 62.04L465 61.93L475 61.83L485 61.72L495 61.54L505 61.33L515 61.12L525 60.89L535 60.65L545 60.37L555 60.1L565 59.79L575 59.43L585 59.04L595 58.66L605 58.29L615 57.94L625 57.55L635 57.24L645 56.9L655 56.62L665 56.29L675 56.01L685 55.66L695 55.27L705 54.86L715 54.43L725 54.05L735 53.76L745 53.47L755 53.2L765 53.01L775 52.8L785 52.64L795 52.49L805 52.37L815 52.22L825 52.15L835 52.17L845 52.1L855 52.04L865 52.02L875 51.97L885 51.97L895 51.99L905 52.06L915 52.09L925 52.15L935 52.13L945 52.12L955 52.07"
+                />
+                <path
+                  class="t l l-ema50"
+                  d="M5 52.38L15 51.77L25 51.06L35 50.43L45 49.84L55 49.28L65 48.89L75 48.64L85 48.44L95 48.16L105 48L115 47.99L125 48.1L135 48.54L145 49.09L155 49.55L165 49.89L175 50.26L185 50.79L195 51.31L205 51.98L215 52.97L225 53.87L235 54.67L245 55.48L255 56.34L265 57.25L275 58.23L285 59.28L295 60.24L305 61.28L315 62.24L325 63.15L335 63.95L345 64.59L355 65.33L365 65.94L375 66.48L385 67L395 67.68L405 68.18L415 68.58L425 68.76L435 69.01L445 69.02L455 69.06L465 69.11L475 69.18L485 69.16L495 69.03L505 68.78L515 68.51L525 68.08L535 67.64L545 66.91L555 66.3L565 65.57L575 64.83L585 64L595 63.13L605 62.17L615 61.35L625 60.41L635 59.6L645 58.72L655 57.86L665 56.79L675 55.99L685 55L695 53.78L705 52.47L715 51.23L725 50.11L735 49.27L745 48.3L755 47.44L765 46.83L775 46.29L785 46L795 45.74L805 45.53L815 45.26L825 45.02L835 45.01L845 44.83L855 44.63L865 44.46L875 44.27L885 44.08L895 43.9L905 43.82L915 43.79L925 43.59L935 43.16L945 42.76L955 42.37"
+                />
+                <path
+                  class="t l l-ema20"
+                  d="M5 40.78L15 40.41L25 39.76L35 39.3L45 38.94L55 38.61L65 38.67L75 39.05L85 39.47L95 39.64L105 40.07L115 40.79L125 41.76L135 43.43L145 45.25L155 46.73L165 47.82L175 48.92L185 50.33L195 51.65L205 53.24L215 55.53L225 57.46L235 59.06L245 60.62L255 62.21L265 63.87L275 65.61L285 67.46L295 69.01L305 70.71L315 72.14L325 73.4L335 74.37L345 74.94L355 75.73L365 76.24L375 76.56L385 76.88L395 77.57L405 77.86L415 77.9L425 77.45L435 77.24L445 76.48L455 75.85L465 75.34L475 74.9L485 74.31L495 73.52L505 72.47L515 71.47L525 70.15L535 68.88L545 66.99L555 65.51L565 63.81L575 62.16L585 60.41L595 58.64L605 56.73L615 55.27L625 53.55L635 52.26L645 50.8L655 49.47L665 47.68L675 46.59L685 45.1L695 43.08L705 40.92L715 38.99L725 37.44L735 36.6L745 35.47L755 34.59L765 34.33L775 34.21L785 34.65L795 35.11L805 35.61L815 35.89L825 36.21L835 37.03L845 37.34L855 37.57L865 37.84L875 38.01L885 38.13L895 38.27L905 38.62L915 39.04L925 39L935 38.38L945 37.88L955 37.39"
+                />
+                <path class="t ultimo" d="M0 32.71H960" />
+              </svg>
+              <div class="leyenda">
+                <label class="leyenda-t"
+                  ><input type="checkbox" id="plegar-leyenda" /><span
+                    >Indicadores <span class="num">3</span></span
+                  ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-abrir" /></svg
+                ></label>
+                <ul>
+                  <li class="ind ind-ema20">
+                    <span class="trazo" style="--c: var(--chart-1)"></span
+                    ><span class="ind-n">EMA 20</span><span class="num">100.773,99</span
+                    ><span class="acciones"
+                      ><label class="boton-ico" title="Mostrar u ocultar EMA 20"
+                        ><input type="checkbox" id="ver-ema20" checked /><span class="sr"
+                          >Mostrar EMA 20</span
+                        ><span class="ojo ojo-ema20"
+                          ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                            <use href="#i-ojo" /></svg
+                          ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                            <use href="#i-ojo-no" /></svg></span></label
+                      ><button class="boton-ico" type="button" title="Ajustes de EMA 20">
+                        <span class="sr">Ajustes de EMA 20</span
+                        ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-ajustes" />
+                        </svg></button
+                      ><button class="boton-ico" type="button" title="Quitar EMA 20">
+                        <span class="sr">Quitar EMA 20</span
+                        ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-quitar" />
+                        </svg></button
+                    ></span>
+                  </li>
+                  <li class="ind ind-ema50">
+                    <span class="trazo" style="--c: var(--chart-2)"></span
+                    ><span class="ind-n">EMA 50</span><span class="num">100.159,26</span
+                    ><span class="acciones"
+                      ><label class="boton-ico" title="Mostrar u ocultar EMA 50"
+                        ><input type="checkbox" id="ver-ema50" checked /><span class="sr"
+                          >Mostrar EMA 50</span
+                        ><span class="ojo ojo-ema50"
+                          ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                            <use href="#i-ojo" /></svg
+                          ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                            <use href="#i-ojo-no" /></svg></span></label
+                      ><button class="boton-ico" type="button" title="Ajustes de EMA 50">
+                        <span class="sr">Ajustes de EMA 50</span
+                        ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-ajustes" />
+                        </svg></button
+                      ><button class="boton-ico" type="button" title="Quitar EMA 50">
+                        <span class="sr">Quitar EMA 50</span
+                        ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-quitar" />
+                        </svg></button
+                    ></span>
+                  </li>
+                  <li class="ind ind-sma">
+                    <span class="trazo" style="--c: var(--chart-3)"></span
+                    ><span class="ind-n">SMA 100</span><span class="num">98.960,96</span
+                    ><span class="acciones"
+                      ><label class="boton-ico" title="Mostrar u ocultar SMA 100"
+                        ><input type="checkbox" id="ver-sma" checked /><span class="sr"
+                          >Mostrar SMA 100</span
+                        ><span class="ojo ojo-sma"
+                          ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                            <use href="#i-ojo" /></svg
+                          ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                            <use href="#i-ojo-no" /></svg></span></label
+                      ><button class="boton-ico" type="button" title="Ajustes de SMA 100">
+                        <span class="sr">Ajustes de SMA 100</span
+                        ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-ajustes" />
+                        </svg></button
+                      ><button class="boton-ico" type="button" title="Quitar SMA 100">
+                        <span class="sr">Quitar SMA 100</span
+                        ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-quitar" />
+                        </svg></button
+                    ></span>
+                  </li>
+                </ul>
+              </div>
+              <span class="extremo izq" style="left: 74.48%; top: 18.63%">103.091,29</span>
+              <span class="extremo der" style="left: 32.81%; top: 89.47%">94.342,67</span>
+            </div>
+            <div class="eje num">
+              <span class="tic" style="top: 92.25%">94.000</span
+              ><span class="tic" style="top: 76.05%">96.000</span
+              ><span class="tic" style="top: 59.86%">98.000</span
+              ><span class="tic" style="top: 43.66%">100.000</span
+              ><span class="tic" style="top: 27.46%">102.000</span
+              ><span class="tic" style="top: 11.27%">104.000</span
+              ><span class="etiqueta et-sube" style="top: 32.71%">101.351,80</span>
+            </div>
+          </div>
+          <div class="divisor" aria-hidden="true"></div>
+          <div class="panel p-rsi">
+            <div class="lienzo">
+              <svg
+                class="dibujo"
+                viewBox="0 0 960 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path class="rejilla" d="M0 26.19H960M0 73.81H960" />
+                <path
+                  class="t l l-rsi"
+                  d="M5 40.28L15 37.8L25 33.21L35 36.33L45 37.66L55 37.42L65 46.49L75 52.77L85 54.48L95 49.79L105 55.42L115 60.99L125 65.75L135 74.92L145 77.65L155 73.86L165 68.28L175 69.55L185 74.08L195 74.49L205 78.27L215 84.58L225 81.55L235 77.97L245 78.88L255 80.37L265 82.17L275 84.03L285 85.9L295 82.8L305 85.02L315 81.91L325 80.99L335 76.18L345 67.73L355 71.38L365 66.11L375 62.57L385 63.15L395 69.01L405 61.06L415 56.09L425 46.99L435 50.6L445 41.55L455 42.56L465 43.87L475 44.26L485 40.82L495 36.88L505 31.98L515 31.35L525 26.16L535 25.32L545 18.17L555 24.08L565 20.79L575 19.92L585 17.69L595 16.26L605 14.03L615 21.23L625 17.91L635 24.34L645 21.78L655 21.65L665 16.84L675 28.94L685 24.37L695 19.52L705 17.42L715 18.08L725 22.24L735 33.18L745 29.64L755 32.34L765 41.41L775 43.12L785 51.04L795 51.82L805 52.93L815 50.38L825 51.47L835 58.97L845 51.99L855 51.08L865 52.08L875 50.85L885 50.28L895 50.85L905 54.98L915 56.94L925 48.15L935 38.72L945 39.86L955 39.23"
+                />
+              </svg>
+              <ul class="leyenda sola">
+                <li class="ind ind-rsi">
+                  <label class="toque"
+                    ><input type="checkbox" /><span class="sr">Opciones de RSI 14</span></label
+                  ><span class="trazo" style="--c: var(--chart-4)"></span
+                  ><span class="ind-n">RSI 14</span><span class="num">59,04</span
+                  ><span class="acciones"
+                    ><label class="boton-ico" title="Mostrar u ocultar RSI 14"
+                      ><input type="checkbox" id="ver-rsi" checked /><span class="sr"
+                        >Mostrar RSI 14</span
+                      ><span class="ojo ojo-rsi"
+                        ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-ojo" /></svg
+                        ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-ojo-no" /></svg></span></label
+                    ><button class="boton-ico" type="button" title="Ajustes de RSI 14">
+                      <span class="sr">Ajustes de RSI 14</span
+                      ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ajustes" />
+                      </svg></button
+                    ><button class="boton-ico" type="button" title="Quitar RSI 14">
+                      <span class="sr">Quitar RSI 14</span
+                      ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-quitar" />
+                      </svg></button
+                  ></span>
+                </li>
+              </ul>
+              <span class="esquina"
+                ><label class="boton-ico" title="Ampliar o reducir RSI 14"
+                  ><input type="checkbox" id="max-rsi" /><span class="sr">Ampliar RSI 14</span
+                  ><span class="ojo"
+                    ><svg class="ico no-max" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-ampliar" /></svg
+                    ><svg class="ico si-max" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-reducir" /></svg></span></label
+              ></span>
+              <span class="reservado" title="Espacio reservado: el logo de TradingView no se tapa"
+                >TradingView</span
+              >
+            </div>
+            <div class="eje num">
+              <span class="tic" style="top: 26.19%">70</span
+              ><span class="tic" style="top: 73.81%">30</span
+              ><span class="etiqueta" style="top: 39.23%; --c: var(--chart-4)">59,04</span>
+            </div>
+          </div>
+          <div class="divisor" aria-hidden="true"></div>
+          <div class="panel p-macd">
+            <div class="lienzo">
+              <svg
+                class="dibujo"
+                viewBox="0 0 960 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path class="rejilla" d="M0 50H960" />
+                <path
+                  class="vela-s l-histo"
+                  d="M341.8 50h6.4V47.86h-6.4zM351.8 50h6.4V46.46h-6.4zM361.8 50h6.4V44.47h-6.4zM371.8 50h6.4V42.46h-6.4zM381.8 50h6.4V41.3h-6.4zM391.8 50h6.4V42.17h-6.4zM401.8 50h6.4V41.42h-6.4zM411.8 50h6.4V40.11h-6.4zM421.8 50h6.4V37.52h-6.4zM431.8 50h6.4V37h-6.4zM441.8 50h6.4V34.81h-6.4zM451.8 50h6.4V34.16h-6.4zM461.8 50h6.4V34.62h-6.4zM471.8 50h6.4V35.58h-6.4zM481.8 50h6.4V35.98h-6.4zM491.8 50h6.4V35.86h-6.4zM501.8 50h6.4V35.06h-6.4zM511.8 50h6.4V35.08h-6.4zM521.8 50h6.4V34.2h-6.4zM531.8 50h6.4V34.19h-6.4zM541.8 50h6.4V32.1h-6.4zM551.8 50h6.4V32.73h-6.4zM561.8 50h6.4V32.7h-6.4zM571.8 50h6.4V33.35h-6.4zM581.8 50h6.4V33.75h-6.4zM591.8 50h6.4V34.36h-6.4zM601.8 50h6.4V34.61h-6.4zM611.8 50h6.4V36.94h-6.4zM621.8 50h6.4V37.83h-6.4zM631.8 50h6.4V40.41h-6.4zM641.8 50h6.4V41.81h-6.4zM651.8 50h6.4V43.45h-6.4zM661.8 50h6.4V42.91h-6.4zM671.8 50h6.4V45.48h-6.4zM681.8 50h6.4V45.74h-6.4zM691.8 50h6.4V43.95h-6.4zM701.8 50h6.4V42.28h-6.4zM711.8 50h6.4V42.24h-6.4zM721.8 50h6.4V43.89h-6.4zM731.8 50h6.4V47.98h-6.4zM741.8 50h6.4V49.68h-6.4zM941.8 50h6.4V49.67h-6.4zM951.8 50h6.4V48.16h-6.4z"
+                />
+                <path
+                  class="vela-b l-histo"
+                  d="M1.7999999999999998 50h6.4V55.79h-6.4zM11.8 50h6.4V56.41h-6.4zM21.8 50h6.4V55.55h-6.4zM31.8 50h6.4V55.57h-6.4zM41.8 50h6.4V55.84h-6.4zM51.8 50h6.4V55.95h-6.4zM61.8 50h6.4V57.5h-6.4zM71.8 50h6.4V59.57h-6.4zM81.8 50h6.4V60.99h-6.4zM91.8 50h6.4V60.67h-6.4zM101.8 50h6.4V61.25h-6.4zM111.8 50h6.4V62.49h-6.4zM121.8 50h6.4V64.03h-6.4zM131.8 50h6.4V67.53h-6.4zM141.8 50h6.4V70.09h-6.4zM151.8 50h6.4V70.03h-6.4zM161.8 50h6.4V67.96h-6.4zM171.8 50h6.4V66.11h-6.4zM181.8 50h6.4V65.68h-6.4zM191.8 50h6.4V64.63h-6.4zM201.8 50h6.4V64.6h-6.4zM211.8 50h6.4V67.01h-6.4zM221.8 50h6.4V66.88h-6.4zM231.8 50h6.4V65.04h-6.4zM241.8 50h6.4V63.23h-6.4zM251.8 50h6.4V61.77h-6.4zM261.8 50h6.4V60.77h-6.4zM271.8 50h6.4V60.17h-6.4zM281.8 50h6.4V59.9h-6.4zM291.8 50h6.4V58.35h-6.4zM301.8 50h6.4V57.64h-6.4zM311.8 50h6.4V55.89h-6.4zM321.8 50h6.4V53.89h-6.4zM331.8 50h6.4V51.29h-6.4zM751.8 50h6.4V51.86h-6.4zM761.8 50h6.4V55.78h-6.4zM771.8 50h6.4V58.88h-6.4zM781.8 50h6.4V63.01h-6.4zM791.8 50h6.4V65.6h-6.4zM801.8 50h6.4V67.13h-6.4zM811.8 50h6.4V66.93h-6.4zM821.8 50h6.4V66.53h-6.4zM831.8 50h6.4V67.76h-6.4zM841.8 50h6.4V66.19h-6.4zM851.8 50h6.4V64.35h-6.4zM861.8 50h6.4V62.88h-6.4zM871.8 50h6.4V61.17h-6.4zM881.8 50h6.4V59.53h-6.4zM891.8 50h6.4V58.23h-6.4zM901.8 50h6.4V57.94h-6.4zM911.8 50h6.4V57.83h-6.4zM921.8 50h6.4V55.76h-6.4zM931.8 50h6.4V51.92h-6.4z"
+                />
+                <path
+                  class="t l l-macd"
+                  d="M5 25.53L15 27.12L25 27.5L35 28.51L45 29.74L55 30.88L65 33.33L75 36.52L85 39.49L95 41.17L105 43.6L115 46.71L125 50.31L135 55.95L145 61.36L155 64.9L165 66.63L175 68.18L185 70.68L195 72.54L205 75.12L215 79.88L225 82.8L235 84.17L245 85.24L255 86.3L265 87.51L275 88.9L285 90.48L295 90.85L305 91.71L315 91.52L325 90.78L335 89.16L345 86.32L355 84.69L365 82.28L375 79.5L385 77.11L395 76.34L405 74.27L415 71.57L425 67.49L435 64.8L445 60.52L455 57.23L465 54.81L475 52.92L485 50.7L495 48.09L505 44.85L515 42.2L525 38.75L535 35.92L545 31.23L555 28.59L565 25.49L575 22.97L585 20.36L595 18L605 15.43L615 14.76L625 13.23L635 13.36L645 12.89L655 12.89L665 11.24L675 12.27L685 11.7L695 9.34L705 6.77L715 5.36L725 5.44L735 8L745 9.16L755 11.05L765 14.88L775 18.68L785 23.95L795 28.59L805 32.74L815 35.62L825 38.28L835 42.34L845 44.11L855 45.36L865 46.61L875 47.38L885 47.91L895 48.45L905 49.66L915 50.98L925 50.53L935 48.13L945 46.47L955 45.06"
+                />
+                <path
+                  class="t l l-senal"
+                  d="M5 21.4L15 22.54L25 23.53L35 24.53L45 25.57L55 26.63L65 27.97L75 29.68L85 31.64L95 33.55L105 35.56L115 37.79L125 40.29L135 43.42L145 47.01L155 50.59L165 53.8L175 56.67L185 59.47L195 62.09L205 64.69L215 67.73L225 70.74L235 73.43L245 75.79L255 77.89L265 79.82L275 81.63L285 83.4L295 84.89L305 86.26L315 87.31L325 88L335 88.23L345 87.85L355 87.22L365 86.23L375 84.89L385 83.33L395 81.93L405 80.4L415 78.63L425 76.4L435 74.08L445 71.37L455 68.54L465 65.79L475 63.22L485 60.71L495 58.19L505 55.52L515 52.86L525 50.04L535 47.21L545 44.02L555 40.93L565 37.84L575 34.87L585 31.97L595 29.17L605 26.42L615 24.09L625 21.92L635 20.21L645 18.74L655 17.57L665 16.31L675 15.5L685 14.74L695 13.66L705 12.28L715 10.9L725 9.81L735 9.44L745 9.39L755 9.72L765 10.75L775 12.34L785 14.66L795 17.45L805 20.51L815 23.53L825 26.48L835 29.65L845 32.54L855 35.11L865 37.41L875 39.4L885 41.1L895 42.57L905 43.99L915 45.39L925 46.42L935 46.76L945 46.7L955 46.37"
+                />
+              </svg>
+              <ul class="leyenda sola">
+                <li class="ind ind-macd">
+                  <label class="toque"
+                    ><input type="checkbox" /><span class="sr"
+                      >Opciones de MACD 12 26 9</span
+                    ></label
+                  ><span class="trazo" style="--c: var(--chart-5)"></span
+                  ><span class="ind-n">MACD 12 26 9</span><span class="num">144,66</span
+                  ><span class="acciones"
+                    ><label class="boton-ico" title="Mostrar u ocultar MACD 12 26 9"
+                      ><input type="checkbox" id="ver-macd" checked /><span class="sr"
+                        >Mostrar MACD 12 26 9</span
+                      ><span class="ojo ojo-macd"
+                        ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-ojo" /></svg
+                        ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-ojo-no" /></svg></span></label
+                    ><button class="boton-ico" type="button" title="Ajustes de MACD 12 26 9">
+                      <span class="sr">Ajustes de MACD 12 26 9</span
+                      ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ajustes" />
+                      </svg></button
+                    ><button class="boton-ico" type="button" title="Quitar MACD 12 26 9">
+                      <span class="sr">Quitar MACD 12 26 9</span
+                      ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-quitar" />
+                      </svg></button
+                  ></span>
+                </li>
+              </ul>
+              <span class="esquina"
+                ><label class="boton-ico" title="Ampliar o reducir MACD"
+                  ><input type="checkbox" id="max-macd" /><span class="sr">Ampliar MACD</span
+                  ><span class="ojo"
+                    ><svg class="ico no-max" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-ampliar" /></svg
+                    ><svg class="ico si-max" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-reducir" /></svg></span></label
+              ></span>
+              <span class="reservado" title="Espacio reservado: el logo de TradingView no se tapa"
+                >TradingView</span
+              >
+            </div>
+            <div class="eje num">
+              <span class="tic" style="top: 15.85%">1.000</span
+              ><span class="tic" style="top: 84.15%">−1.000</span
+              ><span class="etiqueta" style="top: calc(45.06% - 0.55rem); --c: var(--chart-5)"
+                >144,66</span
+              ><span class="etiqueta" style="top: calc(46.37% + 0.55rem); --c: var(--chart-6)"
+                >106,20</span
+              >
+            </div>
+          </div>
+          <div class="tiempo num">
+            <span>8 dic.</span><span>12 dic.</span><span>16 dic.</span><span>20 dic.</span>
+          </div>
+        </section>
+        <div class="lado l-seguimiento">
+          <div class="lado-t">
+            <h2>Seguimiento</h2>
+            <button class="boton-ico" type="button" title="Buscar símbolo o nombre">
+              <span class="sr">Buscar símbolo o nombre</span
+              ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                <use href="#i-buscar" />
+              </svg>
+            </button>
+          </div>
+          <fieldset class="pestanas">
+            <legend class="sr">Categoría</legend>
+            <label><input type="radio" name="clase" id="c-todos" checked />Todos</label
+            ><label><input type="radio" name="clase" id="c-crypto" />Cripto</label
+            ><label><input type="radio" name="clase" id="c-stock" />Acciones</label
+            ><label><input type="radio" name="clase" id="c-commodity" />Mat. primas</label
+            ><label><input type="radio" name="clase" id="c-forex" />Divisas</label>
+          </fieldset>
+          <ul class="lista">
+            <li class="activo de-crypto aqui">
+              <span class="quien"><strong>BTCUSD</strong><span class="tenue">Bitcoin</span></span
+              ><svg
+                class="chispa sube"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 18.27L2.67 19.52L5.33 15.26L8 15.65L10.67 18.51L13.33 17.44L16 19.59L18.67 20.48L21.33 21L24 18.31L26.67 16.18L29.33 18.17L32 19.61L34.67 14.47L37.33 17.89L40 17.42L42.67 14.18L45.33 16.65L48 15.4L50.67 16.28L53.33 11.02L56 12.51L58.67 8.18L61.33 8.57L64 6.64L66.67 4.16L69.33 3.3L72 3"
+                /></svg
+              ><span class="cuanto num"
+                ><span>101.351,80</span><span class="sube">▲ +0,85 %</span></span
+              >
+            </li>
+            <li class="activo de-crypto">
+              <span class="quien"><strong>ETHUSD</strong><span class="tenue">Ethereum</span></span
+              ><svg
+                class="chispa baja"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 3L2.67 4.36L5.33 4.95L8 6.43L10.67 7.63L13.33 7.72L16 7.69L18.67 8.46L21.33 8.36L24 9.46L26.67 11.26L29.33 11.28L32 12.04L34.67 11.82L37.33 12.08L40 13.02L42.67 15.89L45.33 15.69L48 15.75L50.67 16.99L53.33 18.08L56 17.99L58.67 19.33L61.33 19.59L64 20.33L66.67 20.36L69.33 20.15L72 21"
+                /></svg
+              ><span class="cuanto num"
+                ><span>3.412,55</span><span class="baja">▼ −1,18 %</span></span
+              >
+            </li>
+            <li class="activo de-crypto">
+              <span class="quien"><strong>SOLUSD</strong><span class="tenue">Solana</span></span
+              ><svg
+                class="chispa sube"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 17.96L2.67 21L5.33 19.78L8 18.01L10.67 14.26L13.33 15.24L16 12.26L18.67 10.08L21.33 7.87L24 8.87L26.67 8.29L29.33 8.06L32 10.37L34.67 10.79L37.33 12.56L40 13.69L42.67 14.1L45.33 13.61L48 11.96L50.67 10.86L53.33 13.56L56 11.59L58.67 10.7L61.33 9.38L64 10.02L66.67 7.44L69.33 5.01L72 3"
+                /></svg
+              ><span class="cuanto num"
+                ><span>214,07</span><span class="sube">▲ +3,42 %</span></span
+              >
+            </li>
+            <li class="activo de-stock">
+              <span class="quien"><strong>NVDA</strong><span class="tenue">NVIDIA</span></span
+              ><svg
+                class="chispa sube"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 20.46L2.67 18.27L5.33 18.74L8 21L10.67 18.89L13.33 19.01L16 19.46L18.67 19.95L21.33 19.17L24 18.9L26.67 18.18L29.33 14.75L32 12.64L34.67 14.77L37.33 14.44L40 15L42.67 14.02L45.33 10.78L48 8.59L50.67 7.51L53.33 7.22L56 5.77L58.67 4.9L61.33 5.64L64 5.09L66.67 5.43L69.33 5.29L72 3"
+                /></svg
+              ><span class="cuanto num"
+                ><span>187,32</span><span class="sube">▲ +1,06 %</span></span
+              >
+            </li>
+            <li class="activo de-stock">
+              <span class="quien"><strong>TSLA</strong><span class="tenue">Tesla</span></span
+              ><svg
+                class="chispa baja"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 6.12L2.67 10.29L5.33 3.49L8 3L10.67 7.59L13.33 10.82L16 7.39L18.67 8.02L21.33 12.13L24 16.69L26.67 15.12L29.33 10.68L32 15.8L34.67 14.89L37.33 11.02L40 10.68L42.67 15.52L45.33 13.52L48 4.97L50.67 4.36L53.33 4.93L56 12.04L58.67 13.16L61.33 8.33L64 16.27L66.67 15.66L69.33 21L72 20.85"
+                /></svg
+              ><span class="cuanto num"
+                ><span>402,18</span><span class="baja">▼ −2,37 %</span></span
+              >
+            </li>
+            <li class="activo de-stock">
+              <span class="quien"
+                ><strong>SPY</strong><span class="tenue">ETF S&amp;P 500 (SPY)</span></span
+              ><svg
+                class="chispa sube"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 9.49L2.67 7.92L5.33 8.78L8 10.77L10.67 8.67L13.33 8.52L16 10.33L18.67 11.79L21.33 13.06L24 14.39L26.67 11.79L29.33 16.38L32 18.61L34.67 21L37.33 19.28L40 19.2L42.67 18.9L45.33 18.58L48 15.36L50.67 17.37L53.33 17.89L56 15.96L58.67 13.25L61.33 11.73L64 9.61L66.67 5.47L69.33 4.64L72 3"
+                /></svg
+              ><span class="cuanto num"
+                ><span>684,90</span><span class="sube">▲ +0,21 %</span></span
+              >
+            </li>
+            <li class="activo de-commodity">
+              <span class="quien"><strong>XAUUSD</strong><span class="tenue">Oro</span></span
+              ><svg
+                class="chispa sube"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 20.21L2.67 17.63L5.33 10.15L8 8.52L10.67 8.73L13.33 6.13L16 4.62L18.67 8.84L21.33 8.77L24 7.85L26.67 14.46L29.33 13.14L32 13.43L34.67 13.42L37.33 15.04L40 18.2L42.67 17.7L45.33 14.89L48 21L50.67 15.94L53.33 11.05L56 6.65L58.67 6.53L61.33 6.81L64 4.54L66.67 3L69.33 8.36L72 3.96"
+                /></svg
+              ><span class="cuanto num"
+                ><span>4.118,60</span><span class="sube">▲ +0,64 %</span></span
+              >
+            </li>
+            <li class="activo de-commodity">
+              <span class="quien"
+                ><strong>WTIUSD</strong><span class="tenue">Petróleo WTI</span></span
+              ><svg
+                class="chispa baja"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 4.96L2.67 4.08L5.33 3.86L8 3.01L10.67 3L13.33 4.51L16 5.61L18.67 5.48L21.33 4.67L24 5.22L26.67 6.14L29.33 5.79L32 7.19L34.67 7.69L37.33 8.18L40 10.4L42.67 10.37L45.33 9.41L48 11.05L50.67 13.14L53.33 12.28L56 13.45L58.67 13.96L61.33 15.94L64 19.13L66.67 18.87L69.33 20.05L72 21"
+                /></svg
+              ><span class="cuanto num"><span>63,27</span><span class="baja">▼ −0,88 %</span></span>
+            </li>
+            <li class="activo de-forex">
+              <span class="quien"
+                ><strong>EURUSD</strong><span class="tenue">Euro / Dólar</span></span
+              ><svg
+                class="chispa igual"
+                viewBox="0 0 72 24"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="t"
+                  d="M0 9.95L2.67 6.27L5.33 16.72L8 21L10.67 19.48L13.33 9.1L16 3L18.67 6.76L21.33 10.88L24 11.06L26.67 5.01L29.33 9.99L32 4.08L34.67 12.03L37.33 13.88L40 4.56L42.67 9.94L45.33 10.74L48 11.36L50.67 3.84L53.33 4.64L56 11.77L58.67 12.87L61.33 10.17L64 4.4L66.67 5.68L69.33 3.64L72 9.95"
+                /></svg
+              ><span class="cuanto num"><span>1,1742</span><span class="tenue">0,00 %</span></span>
+            </li>
+          </ul>
+        </div>
+        <div class="lado l-objetos">
+          <div class="lado-t"><h2>Objetos</h2></div>
+          <ul class="arbol">
+            <li>
+              <p class="grupo">Gráfica principal</p>
+              <ul>
+                <li class="objeto">
+                  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-vela" /></svg
+                  ><span class="ind-n">Velas de BTCUSD</span>
+                </li>
+                <li class="objeto ind-ema20">
+                  <span class="trazo" style="--c: var(--chart-1)"></span
+                  ><span class="ind-n">EMA 20</span
+                  ><label class="boton-ico" for="ver-ema20" title="Mostrar u ocultar EMA 20"
+                    ><span class="sr">Mostrar EMA 20</span
+                    ><span class="ojo ojo-ema20"
+                      ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo" /></svg
+                      ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo-no" /></svg></span></label
+                  ><button class="boton-ico" type="button" title="Quitar EMA 20">
+                    <span class="sr">Quitar EMA 20</span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-quitar" />
+                    </svg>
+                  </button>
+                </li>
+                <li class="objeto ind-ema50">
+                  <span class="trazo" style="--c: var(--chart-2)"></span
+                  ><span class="ind-n">EMA 50</span
+                  ><label class="boton-ico" for="ver-ema50" title="Mostrar u ocultar EMA 50"
+                    ><span class="sr">Mostrar EMA 50</span
+                    ><span class="ojo ojo-ema50"
+                      ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo" /></svg
+                      ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo-no" /></svg></span></label
+                  ><button class="boton-ico" type="button" title="Quitar EMA 50">
+                    <span class="sr">Quitar EMA 50</span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-quitar" />
+                    </svg>
+                  </button>
+                </li>
+                <li class="objeto ind-sma">
+                  <span class="trazo" style="--c: var(--chart-3)"></span
+                  ><span class="ind-n">SMA 100</span
+                  ><label class="boton-ico" for="ver-sma" title="Mostrar u ocultar SMA 100"
+                    ><span class="sr">Mostrar SMA 100</span
+                    ><span class="ojo ojo-sma"
+                      ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo" /></svg
+                      ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo-no" /></svg></span></label
+                  ><button class="boton-ico" type="button" title="Quitar SMA 100">
+                    <span class="sr">Quitar SMA 100</span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-quitar" />
+                    </svg>
+                  </button>
+                </li>
+              </ul>
+            </li>
+            <li>
+              <p class="grupo">Dibujos</p>
+              <ul>
+                <li class="objeto ind-soporte">
+                  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-nivel" /></svg
+                  ><span class="ind-n">Soporte</span
+                  ><label class="boton-ico" title="Mostrar u ocultar Soporte"
+                    ><input type="checkbox" id="ver-soporte" /><span class="sr"
+                      >Mostrar Soporte</span
+                    ><span class="ojo ojo-soporte"
+                      ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo" /></svg
+                      ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo-no" /></svg></span></label
+                  ><button class="boton-ico" type="button" title="Quitar Soporte">
+                    <span class="sr">Quitar Soporte</span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-quitar" />
+                    </svg>
+                  </button>
+                </li>
+              </ul>
+            </li>
+            <li>
+              <p class="grupo">Panel 1</p>
+              <ul>
+                <li class="objeto ind-rsi">
+                  <span class="trazo" style="--c: var(--chart-4)"></span
+                  ><span class="ind-n">RSI 14</span
+                  ><label class="boton-ico" for="ver-rsi" title="Mostrar u ocultar RSI 14"
+                    ><span class="sr">Mostrar RSI 14</span
+                    ><span class="ojo ojo-rsi"
+                      ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo" /></svg
+                      ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo-no" /></svg></span></label
+                  ><button class="boton-ico" type="button" title="Quitar RSI 14">
+                    <span class="sr">Quitar RSI 14</span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-quitar" />
+                    </svg>
+                  </button>
+                </li>
+              </ul>
+            </li>
+            <li>
+              <p class="grupo">Panel 2</p>
+              <ul>
+                <li class="objeto ind-macd">
+                  <span class="trazo" style="--c: var(--chart-5)"></span
+                  ><span class="ind-n">MACD 12 26 9</span
+                  ><label class="boton-ico" for="ver-macd" title="Mostrar u ocultar MACD 12 26 9"
+                    ><span class="sr">Mostrar MACD 12 26 9</span
+                    ><span class="ojo ojo-macd"
+                      ><svg class="ico si" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo" /></svg
+                      ><svg class="ico no" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-ojo-no" /></svg></span></label
+                  ><button class="boton-ico" type="button" title="Quitar MACD 12 26 9">
+                    <span class="sr">Quitar MACD 12 26 9</span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-quitar" />
+                    </svg>
+                  </button>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+        <div class="lado l-posiciones">
+          <div class="lado-t"><h2>Posiciones</h2></div>
+          <p class="total">
+            <span class="tenue">Patrimonio</span><strong class="num">100.326,30 USD</strong
+            ><span class="sube">▲ +326,30 USD (+0,33 %)</span>
+          </p>
+          <ul class="lista">
+            <li class="activo dos">
+              <span class="quien"
+                ><strong>BTCUSD</strong><span class="tenue num">5.000,00 USD</span></span
+              ><span class="cuanto num"
+                ><span class="sube">▲ +412,50 USD</span><span class="sube">▲ +8,25 %</span></span
+              >
+            </li>
+            <li class="activo dos">
+              <span class="quien"
+                ><strong>XAUUSD</strong><span class="tenue num">2.000,00 USD</span></span
+              ><span class="cuanto num"
+                ><span class="baja">▼ −86,20 USD</span><span class="baja">▼ −4,31 %</span></span
+              >
+            </li>
+            <li class="activo dos">
+              <span class="quien"
+                ><strong>EURUSD</strong><span class="tenue num">1.000,00 USD</span></span
+              ><span class="cuanto num"
+                ><span>0,00 USD</span><span class="tenue">0,00 %</span></span
+              >
+            </li>
+          </ul>
+        </div>
+        <div class="lado l-ranking">
+          <div class="lado-t"><h2>Ranking</h2></div>
+          <ul class="lista">
+            <li class="activo puesto">
+              <span class="num tenue">1</span><strong>Participante 204</strong
+              ><span class="num"><span class="sube">▲ +18,42 %</span></span>
+            </li>
+            <li class="activo puesto">
+              <span class="num tenue">2</span><strong>Participante 031</strong
+              ><span class="num"><span class="sube">▲ +15,07 %</span></span>
+            </li>
+            <li class="activo puesto">
+              <span class="num tenue">3</span><strong>Participante 377</strong
+              ><span class="num"><span class="sube">▲ +11,90 %</span></span>
+            </li>
+            <li class="activo puesto aqui">
+              <span class="num tenue">47</span><strong>Tú</strong
+              ><span class="num"><span class="sube">▲ +0,33 %</span></span>
+            </li>
+            <li class="activo puesto">
+              <span class="num tenue">48</span><strong>Participante 112</strong
+              ><span class="num"><span class="sube">▲ +0,29 %</span></span>
+            </li>
+            <li class="activo puesto">
+              <span class="num tenue">49</span><strong>Participante 260</strong
+              ><span class="num"><span class="baja">▼ −0,12 %</span></span>
+            </li>
+          </ul>
+        </div>
+        <fieldset class="carril">
+          <legend class="sr">Panel lateral</legend>
+          <label title="Seguimiento"
+            ><input type="radio" name="lado" id="lado-seguimiento" checked /><svg
+              class="ico"
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+            >
+              <use href="#i-seguimiento" /></svg
+            ><span class="nombre">Seguimiento</span></label
+          ><label title="Objetos"
+            ><input type="radio" name="lado" id="lado-objetos" /><svg
+              class="ico"
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+            >
+              <use href="#i-objetos" /></svg
+            ><span class="nombre">Objetos</span></label
+          ><label title="Posiciones"
+            ><input type="radio" name="lado" id="lado-posiciones" /><svg
+              class="ico"
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+            >
+              <use href="#i-posiciones" /></svg
+            ><span class="nombre">Posiciones</span></label
+          ><label title="Ranking"
+            ><input type="radio" name="lado" id="lado-ranking" /><svg
+              class="ico"
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+            >
+              <use href="#i-ranking" /></svg
+            ><span class="nombre">Ranking</span></label
+          ><label title="Ocultar panel"
+            ><input type="radio" name="lado" id="lado-plegar" /><svg
+              class="ico"
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+            >
+              <use href="#i-plegar" /></svg
+            ><span class="nombre">Ocultar</span></label
+          >
+        </fieldset>
+      </div>
+
+      <section class="hoja">
+        <header>
+          <h2>Logo</h2>
+          <p>
+            La C es una moneda abierta y la I es una vela. En espacios pequeños queda el símbolo: la
+            vela cierra la moneda.
+          </p>
+          <p>
+            Alrededor se deja libre el ancho de la vela. Nunca se estira, no lleva sombra y solo la
+            C es naranja.
+          </p>
+        </header>
+        <div class="columnas">
+          <div class="marca-hoja" data-theme="dark">
+            <svg class="logo" viewBox="0 0 79.5 32" role="img" aria-label="COIN">
+              <path class="marca-c" d="M16.96 9.8a8.6 8.6 0 1 0 0 12.4" />
+              <circle class="marca-o" cx="34.4" cy="16" r="8.6" />
+              <path class="marca-l" d="M52.2 1.5H54v5.7h2.4v17.6H54v5.7h-1.8v-5.7h-2.4V7.2h2.4z" />
+              <path class="marca-l" d="M61.6 27V5h5.7l7.2 12.9V5h5v22h-5.7l-7.2-12.9V27z" />
+            </svg>
+            <div class="tamanos">
+              <svg
+                class="simbolo"
+                viewBox="0 0 32 32"
+                style="width: 3rem; height: 3rem"
+                role="img"
+                aria-label="Símbolo a 48 píxeles"
+              >
+                <path class="marca-c" d="M19.6 9.1a9.2 9.2 0 1 0 0 13.8" />
+                <path
+                  class="marca-l"
+                  d="M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z"
+                /></svg
+              ><svg
+                class="simbolo"
+                viewBox="0 0 32 32"
+                style="width: 2rem; height: 2rem"
+                role="img"
+                aria-label="Símbolo a 32 píxeles"
+              >
+                <path class="marca-c" d="M19.6 9.1a9.2 9.2 0 1 0 0 13.8" />
+                <path
+                  class="marca-l"
+                  d="M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z"
+                /></svg
+              ><svg
+                class="simbolo"
+                viewBox="0 0 32 32"
+                style="width: 1.5rem; height: 1.5rem"
+                role="img"
+                aria-label="Símbolo a 24 píxeles"
+              >
+                <path class="marca-c" d="M19.6 9.1a9.2 9.2 0 1 0 0 13.8" />
+                <path
+                  class="marca-l"
+                  d="M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z"
+                /></svg
+              ><svg
+                class="simbolo"
+                viewBox="0 0 32 32"
+                style="width: 1rem; height: 1rem"
+                role="img"
+                aria-label="Símbolo a 16 píxeles"
+              >
+                <path class="marca-c" d="M19.6 9.1a9.2 9.2 0 1 0 0 13.8" />
+                <path class="marca-l" d="M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z" />
+              </svg>
+            </div>
+          </div>
+          <div class="marca-hoja" data-theme="light">
+            <svg class="logo" viewBox="0 0 79.5 32" role="img" aria-label="COIN">
+              <path class="marca-c" d="M16.96 9.8a8.6 8.6 0 1 0 0 12.4" />
+              <circle class="marca-o" cx="34.4" cy="16" r="8.6" />
+              <path class="marca-l" d="M52.2 1.5H54v5.7h2.4v17.6H54v5.7h-1.8v-5.7h-2.4V7.2h2.4z" />
+              <path class="marca-l" d="M61.6 27V5h5.7l7.2 12.9V5h5v22h-5.7l-7.2-12.9V27z" />
+            </svg>
+            <div class="tamanos">
+              <svg
+                class="simbolo"
+                viewBox="0 0 32 32"
+                style="width: 3rem; height: 3rem"
+                role="img"
+                aria-label="Símbolo a 48 píxeles"
+              >
+                <path class="marca-c" d="M19.6 9.1a9.2 9.2 0 1 0 0 13.8" />
+                <path
+                  class="marca-l"
+                  d="M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z"
+                /></svg
+              ><svg
+                class="simbolo"
+                viewBox="0 0 32 32"
+                style="width: 2rem; height: 2rem"
+                role="img"
+                aria-label="Símbolo a 32 píxeles"
+              >
+                <path class="marca-c" d="M19.6 9.1a9.2 9.2 0 1 0 0 13.8" />
+                <path
+                  class="marca-l"
+                  d="M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z"
+                /></svg
+              ><svg
+                class="simbolo"
+                viewBox="0 0 32 32"
+                style="width: 1.5rem; height: 1.5rem"
+                role="img"
+                aria-label="Símbolo a 24 píxeles"
+              >
+                <path class="marca-c" d="M19.6 9.1a9.2 9.2 0 1 0 0 13.8" />
+                <path
+                  class="marca-l"
+                  d="M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z"
+                /></svg
+              ><svg
+                class="simbolo"
+                viewBox="0 0 32 32"
+                style="width: 1rem; height: 1rem"
+                role="img"
+                aria-label="Símbolo a 16 píxeles"
+              >
+                <path class="marca-c" d="M19.6 9.1a9.2 9.2 0 1 0 0 13.8" />
+                <path class="marca-l" d="M25.3 2.5h2v5.2h2.9v16.6h-2.9v5.2h-2v-5.2h-2.9V7.7h2.9z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="hoja">
+        <header>
+          <h2>Botones y campos</h2>
+          <p>
+            El naranja es para el botón principal que no compra ni vende. Comprar va relleno y
+            Vender va con borde: se distinguen también sin ver el color.
+          </p>
+          <p>
+            Un error usa el color de aviso, con ícono y texto. El rojo queda solo para bajar y
+            vender.
+          </p>
+        </header>
+        <div>
+          <div class="estado-f titulos">
+            <span></span><span class="tenue">Normal</span><span class="tenue">Al pasar</span
+            ><span class="tenue">Foco</span><span class="tenue">Deshabilitado</span
+            ><span class="tenue">Cargando</span>
+          </div>
+          <div class="estado-f">
+            <span class="tenue">Principal</span
+            ><span><button type="button" class="btn btn-marca">Entrar</button></span
+            ><span><button type="button" class="btn btn-marca es-pasar">Entrar</button></span
+            ><span><button type="button" class="btn btn-marca es-foco">Entrar</button></span
+            ><span><button type="button" class="btn btn-marca es-no" disabled>Entrar</button></span
+            ><span
+              ><button type="button" class="btn btn-marca es-carga" aria-busy="true">
+                <span class="giro"></span>Entrando
+              </button></span
+            >
+          </div>
+          <div class="estado-f">
+            <span class="tenue">Secundario</span
+            ><span><button type="button" class="btn btn-normal">Cancelar</button></span
+            ><span><button type="button" class="btn btn-normal es-pasar">Cancelar</button></span
+            ><span><button type="button" class="btn btn-normal es-foco">Cancelar</button></span
+            ><span
+              ><button type="button" class="btn btn-normal es-no" disabled>Cancelar</button></span
+            ><span
+              ><button type="button" class="btn btn-normal es-carga" aria-busy="true">
+                <span class="giro"></span>Cancelando
+              </button></span
+            >
+          </div>
+          <div class="estado-f">
+            <span class="tenue">Comprar</span
+            ><span
+              ><button type="button" class="btn btn-compra">
+                Comprar<span class="num">101.352,40</span>
+              </button></span
+            ><span
+              ><button type="button" class="btn btn-compra es-pasar">
+                Comprar<span class="num">101.352,40</span>
+              </button></span
+            ><span
+              ><button type="button" class="btn btn-compra es-foco">
+                Comprar<span class="num">101.352,40</span>
+              </button></span
+            ><span
+              ><button type="button" class="btn btn-compra es-no" disabled>
+                Comprar<span class="num">101.352,40</span>
+              </button></span
+            ><span
+              ><button type="button" class="btn btn-compra es-carga" aria-busy="true">
+                <span class="giro"></span>Enviando
+              </button></span
+            >
+          </div>
+          <div class="estado-f">
+            <span class="tenue">Vender</span
+            ><span
+              ><button type="button" class="btn btn-venta">
+                Vender<span class="num">101.351,20</span>
+              </button></span
+            ><span
+              ><button type="button" class="btn btn-venta es-pasar">
+                Vender<span class="num">101.351,20</span>
+              </button></span
+            ><span
+              ><button type="button" class="btn btn-venta es-foco">
+                Vender<span class="num">101.351,20</span>
+              </button></span
+            ><span
+              ><button type="button" class="btn btn-venta es-no" disabled>
+                Vender<span class="num">101.351,20</span>
+              </button></span
+            ><span
+              ><button type="button" class="btn btn-venta es-carga" aria-busy="true">
+                <span class="giro"></span>Enviando
+              </button></span
+            >
+          </div>
+          <div class="campos">
+            <label class="campo"
+              >Monto en USD<input
+                type="text"
+                inputmode="decimal"
+                value="5.000,00"
+                style="position: static; opacity: 1; pointer-events: auto; height: auto"
+            /></label>
+            <label class="campo"
+              >Con foco<input
+                class="es-foco"
+                type="text"
+                inputmode="decimal"
+                value="5.000,00"
+                style="position: static; opacity: 1; pointer-events: auto; height: auto"
+            /></label>
+            <label class="campo mal"
+              >Con error<input
+                type="text"
+                inputmode="decimal"
+                value="500.000,00"
+                aria-invalid="true"
+                style="position: static; opacity: 1; pointer-events: auto; height: auto"
+              /><span class="mensaje"
+                ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                  <use href="#i-aviso" /></svg
+                >Tu saldo no alcanza para este monto.</span
+              ></label
+            >
+            <label class="campo"
+              >Deshabilitado<input
+                type="text"
+                value="Mercado cerrado"
+                disabled
+                style="position: static; opacity: 1; height: auto"
+            /></label>
+          </div>
+          <p class="aviso">
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-aviso" /></svg>Sin
+            conexión con los precios. Reintentando.
+          </p>
+        </div>
+      </section>
+
+      <section class="hoja">
+        <header>
+          <h2>Colores</h2>
+          <p>
+            El número es el contraste más bajo sobre los tres fondos; en los indicadores, sobre el
+            panel. El texto pide 4,5 y los bordes, líneas e íconos piden 3.
+          </p>
+        </header>
+        <div class="columnas">
+          <table>
+            <caption>
+              Marca, precio y avisos
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Nombre y uso</th>
+                <th scope="col">Oscuro</th>
+                <th scope="col">Claro</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  <code>--brand</code
+                  ><span class="tenue">Logo, botón principal y marca de selección</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--brand)"></i></span
+                  ><span class="valor"
+                    ><code>#ff9020</code><span class="tenue num">7,13</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--brand)"></i></span
+                  ><span class="valor"
+                    ><code>#d86702</code><span class="tenue num">3,05</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>--brand-text</code><span class="tenue">Naranja para texto</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--brand-text)"></i></span
+                  ><span class="valor"
+                    ><code>#ff9020</code><span class="tenue num">7,13</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--brand-text)"></i></span
+                  ><span class="valor"
+                    ><code>#aa4d0a</code><span class="tenue num">4,73</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>--on-brand</code><span class="tenue">Texto encima del naranja</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--on-brand)"></i></span
+                  ><span class="valor"
+                    ><code>#10141b</code><span class="tenue num">8,13</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--on-brand)"></i></span
+                  ><span class="valor"
+                    ><code>#10141b</code><span class="tenue num">5,15</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>--up</code><span class="tenue">Sube, ganancia, Comprar</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--up)"></i></span
+                  ><span class="valor"
+                    ><code>#3ddc97</code><span class="tenue num">9,14</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--up)"></i></span
+                  ><span class="valor"
+                    ><code>#00644c</code><span class="tenue num">6,10</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>--down</code><span class="tenue">Baja, pérdida, Vender</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--down)"></i></span
+                  ><span class="valor"
+                    ><code>#f65b72</code><span class="tenue num">5,12</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--down)"></i></span
+                  ><span class="valor"
+                    ><code>#9e0412</code><span class="tenue num">7,21</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>--accent</code><span class="tenue">Foco del teclado y línea de precio</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--accent)"></i></span
+                  ><span class="valor"
+                    ><code>#93bbfb</code><span class="tenue num">8,26</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--accent)"></i></span
+                  ><span class="valor"
+                    ><code>#0844b0</code><span class="tenue num">7,25</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>--warn-text</code><span class="tenue">Texto de un aviso</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--warn-text)"></i></span
+                  ><span class="valor"
+                    ><code>#f4dc8c</code><span class="tenue num">9,81</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--warn-text)"></i></span
+                  ><span class="valor"
+                    ><code>#7a4b00</code><span class="tenue num">6,56</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>--warn-bg</code><span class="tenue">Fondo de un aviso</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--warn-bg)"></i></span
+                  ><span class="valor"><code>#3a2e0a</code></span>
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--warn-bg)"></i></span
+                  ><span class="valor"><code>#fdf0d5</code></span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div>
+            <table>
+              <caption>
+                Fondos y texto
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Nombre y uso</th>
+                  <th scope="col">Oscuro</th>
+                  <th scope="col">Claro</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <code>--bg</code><span class="tenue">Fondo de la página</span>
+                  </th>
+                  <td>
+                    <span class="hoja-tema" data-theme="dark"
+                      ><i style="background: var(--bg)"></i></span
+                    ><span class="valor"><code>#090c11</code></span>
+                  </td>
+                  <td>
+                    <span class="hoja-tema" data-theme="light"
+                      ><i style="background: var(--bg)"></i></span
+                    ><span class="valor"><code>#f4f5f7</code></span>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>--surface</code><span class="tenue">Paneles y gráfica</span>
+                  </th>
+                  <td>
+                    <span class="hoja-tema" data-theme="dark"
+                      ><i style="background: var(--surface)"></i></span
+                    ><span class="valor"><code>#10141b</code></span>
+                  </td>
+                  <td>
+                    <span class="hoja-tema" data-theme="light"
+                      ><i style="background: var(--surface)"></i></span
+                    ><span class="valor"><code>#ffffff</code></span>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>--raised</code
+                    ><span class="tenue">Fila elegida, menús, campo al pasar</span>
+                  </th>
+                  <td>
+                    <span class="hoja-tema" data-theme="dark"
+                      ><i style="background: var(--raised)"></i></span
+                    ><span class="valor"><code>#1b212b</code></span>
+                  </td>
+                  <td>
+                    <span class="hoja-tema" data-theme="light"
+                      ><i style="background: var(--raised)"></i></span
+                    ><span class="valor"><code>#eaedf1</code></span>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>--text</code><span class="tenue">Texto principal y cifras</span>
+                  </th>
+                  <td>
+                    <span class="hoja-tema" data-theme="dark"
+                      ><i style="background: var(--text)"></i></span
+                    ><span class="valor"
+                      ><code>#e8ebf0</code><span class="tenue num">13,52</span></span
+                    >
+                  </td>
+                  <td>
+                    <span class="hoja-tema" data-theme="light"
+                      ><i style="background: var(--text)"></i></span
+                    ><span class="valor"
+                      ><code>#14181f</code><span class="tenue num">15,15</span></span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>--muted</code><span class="tenue">Texto secundario y ejes</span>
+                  </th>
+                  <td>
+                    <span class="hoja-tema" data-theme="dark"
+                      ><i style="background: var(--muted)"></i></span
+                    ><span class="valor"
+                      ><code>#9aa4b2</code><span class="tenue num">6,41</span></span
+                    >
+                  </td>
+                  <td>
+                    <span class="hoja-tema" data-theme="light"
+                      ><i style="background: var(--muted)"></i></span
+                    ><span class="valor"
+                      ><code>#566070</code><span class="tenue num">5,41</span></span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>--control</code><span class="tenue">Borde de campos y botones</span>
+                  </th>
+                  <td>
+                    <span class="hoja-tema" data-theme="dark"
+                      ><i style="background: var(--control)"></i></span
+                    ><span class="valor"
+                      ><code>#707a8a</code><span class="tenue num">3,72</span></span
+                    >
+                  </td>
+                  <td>
+                    <span class="hoja-tema" data-theme="light"
+                      ><i style="background: var(--control)"></i></span
+                    ><span class="valor"
+                      ><code>#7a8391</code><span class="tenue num">3,26</span></span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>--line</code
+                    ><span class="tenue">Separa paneles; no bordea controles</span>
+                  </th>
+                  <td>
+                    <span class="hoja-tema" data-theme="dark"
+                      ><i style="background: var(--line)"></i></span
+                    ><span class="valor"><code>#2a313d</code></span>
+                  </td>
+                  <td>
+                    <span class="hoja-tema" data-theme="light"
+                      ><i style="background: var(--line)"></i></span
+                    ><span class="valor"><code>#d5d9e0</code></span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="hoja">
+        <header>
+          <h2>Indicadores y daltonismo</h2>
+          <p>
+            A la derecha, los mismos colores como los ve una persona con daltonismo. Las barras son
+            subir, bajar y la marca; las líneas son los seis indicadores.
+          </p>
+          <p>
+            El color nunca va solo: el precio lleva flecha y signo, y cada línea lleva su nombre y
+            su valor.
+          </p>
+        </header>
+        <div class="columnas">
+          <table>
+            <caption>
+              Indicadores
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Nombre y uso</th>
+                <th scope="col">Oscuro</th>
+                <th scope="col">Claro</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><code>--chart-1</code><span class="tenue">Indicador 1</span></th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--chart-1)"></i></span
+                  ><span class="valor"
+                    ><code>#0a9dc4</code><span class="tenue num">5,82</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--chart-1)"></i></span
+                  ><span class="valor"
+                    ><code>#008fb5</code><span class="tenue num">3,75</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>--chart-2</code><span class="tenue">Indicador 2</span></th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--chart-2)"></i></span
+                  ><span class="valor"
+                    ><code>#f5e424</code><span class="tenue num">14,06</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--chart-2)"></i></span
+                  ><span class="valor"
+                    ><code>#866200</code><span class="tenue num">5,58</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>--chart-3</code><span class="tenue">Indicador 3</span></th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--chart-3)"></i></span
+                  ><span class="valor"
+                    ><code>#a243d3</code><span class="tenue num">3,76</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--chart-3)"></i></span
+                  ><span class="valor"
+                    ><code>#7d0ad4</code><span class="tenue num">7,32</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>--chart-4</code><span class="tenue">Indicador 4</span></th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--chart-4)"></i></span
+                  ><span class="valor"
+                    ><code>#fa86f8</code><span class="tenue num">8,63</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--chart-4)"></i></span
+                  ><span class="valor"
+                    ><code>#ec02a4</code><span class="tenue num">4,10</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>--chart-5</code><span class="tenue">Indicador 5</span></th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--chart-5)"></i></span
+                  ><span class="valor"
+                    ><code>#1464ff</code><span class="tenue num">3,77</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--chart-5)"></i></span
+                  ><span class="valor"
+                    ><code>#4a62ff</code><span class="tenue num">4,68</span></span
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>--chart-6</code><span class="tenue">Indicador 6 (neutro)</span>
+                </th>
+                <td>
+                  <span class="hoja-tema" data-theme="dark"
+                    ><i style="background: var(--chart-6)"></i></span
+                  ><span class="valor"
+                    ><code>#e3e7ec</code><span class="tenue num">14,85</span></span
+                  >
+                </td>
+                <td>
+                  <span class="hoja-tema" data-theme="light"
+                    ><i style="background: var(--chart-6)"></i></span
+                  ><span class="valor"
+                    ><code>#1e242d</code><span class="tenue num">15,60</span></span
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div>
+            <div class="vision" data-theme="dark">
+              <h3>Oscuro</h3>
+              <div class="vision-f">
+                <span class="tenue">Sin daltonismo</span
+                ><span class="vision-n" style="background: #10141b"
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #3ddc97" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #f65b72" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ff9020" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #0a9dc4" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #f5e424" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #a243d3" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #fa86f8" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #1464ff" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #e3e7ec" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                ></span>
+              </div>
+              <div class="vision-f">
+                <span class="tenue">No ve bien el rojo</span
+                ><span class="vision-n" style="background: #12141b"
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #d9cb93" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #807d72" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #b29d00" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #8799c6" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #fadc00" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #006cd7" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #7da8fc" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #007cff" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #e5e7ec" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                ></span>
+              </div>
+              <div class="vision-f">
+                <span class="tenue">No ve bien el verde</span
+                ><span class="vision-n" style="background: #11131b"
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #c6bd9b" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #a89d6e" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ccb620" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #718ac4" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ffe438" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #3372d0" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #9eb7f4" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #0067fc" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #e4e6ec" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                ></span>
+              </div>
+              <div class="vision-f">
+                <span class="tenue">No ve bien el azul</span
+                ><span class="vision-n" style="background: #0d1516"
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #00dbca" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ff3f64" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ff777c" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #00a9aa" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ffd3c3" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #9c6186" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ff92b4" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #008da8" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #e1e8e9" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                ></span>
+              </div>
+              <div class="vision-f">
+                <span></span
+                ><span class="vision-n"
+                  ><span>▲</span><span>▼</span><span>C</span><span>1</span><span>2</span
+                  ><span>3</span><span>4</span><span>5</span><span>6</span></span
+                >
+              </div>
+            </div>
+            <div class="vision" data-theme="light">
+              <h3>Claro</h3>
+              <div class="vision-f">
+                <span class="tenue">Sin daltonismo</span
+                ><span class="vision-n" style="background: #ffffff"
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #00644c" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #9e0412" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #d86702" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #008fb5" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #866200" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #7d0ad4" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ec02a4" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #4a62ff" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #1e242d" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                ></span>
+              </div>
+              <div class="vision-f">
+                <span class="tenue">No ve bien el rojo</span
+                ><span class="vision-n" style="background: #ffffff"
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #615c4b" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #413910" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #887700" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #7a8cb7" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #716200" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #0055d9" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #4166a7" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #007cff" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #21242d" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                ></span>
+              </div>
+              <div class="vision-f">
+                <span class="tenue">No ve bien el verde</span
+                ><span class="vision-n" style="background: #ffffff"
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #56544e" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #635806" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #a49100" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #657db5" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #796c08" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #0055d1" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #828aa0" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #006cfc" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #1f232d" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                ></span>
+              </div>
+              <div class="vision-f">
+                <span class="tenue">No ve bien el azul</span
+                ><span class="vision-n" style="background: #ffffff"
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #00655d" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #af000e" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #ee4c58" stroke-width="10" d="M3 9h18" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #009a9c" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #935753" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #68527c" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #fe0060" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #008aa7" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                  ><svg viewBox="0 0 24 18" aria-hidden="true">
+                    <path style="stroke: #1a2627" stroke-width="2.5" d="M2 14l6-9 6 7 8-9" /></svg
+                ></span>
+              </div>
+              <div class="vision-f">
+                <span></span
+                ><span class="vision-n"
+                  ><span>▲</span><span>▼</span><span>C</span><span>1</span><span>2</span
+                  ><span>3</span><span>4</span><span>5</span><span>6</span></span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="hoja">
+        <header>
+          <h2>Íconos</h2>
+          <p>
+            Dibujos propios en una cuadrícula de 20, con trazo de 1,5 y puntas rectas como el corte
+            de la C.
+          </p>
+        </header>
+        <ul class="iconos">
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-ojo" /></svg
+            >Mostrar
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-ojo-no" /></svg
+            >Oculto
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-ajustes" /></svg
+            >Ajustes
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-quitar" /></svg
+            >Quitar
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-ampliar" /></svg
+            >Ampliar
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-reducir" /></svg
+            >Reducir
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+              <use href="#i-seguimiento" /></svg
+            >Seguimiento
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-objetos" /></svg
+            >Objetos
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+              <use href="#i-posiciones" /></svg
+            >Posiciones
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-ranking" /></svg
+            >Ranking
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-plegar" /></svg
+            >Ocultar panel
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-desplegar" /></svg
+            >Mostrar panel
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-buscar" /></svg
+            >Buscar
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-abrir" /></svg
+            >Abrir lista
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-sol" /></svg>Tema
+            claro
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-luna" /></svg>Tema
+            oscuro
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-vela" /></svg
+            >Velas
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-linea" /></svg
+            >Línea
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-nivel" /></svg
+            >Nivel
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-bloquear" /></svg
+            >Bloquear
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-borrar" /></svg
+            >Borrar
+          </li>
+          <li>
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-aviso" /></svg
+            >Aviso
+          </li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
