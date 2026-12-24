@@ -92,7 +92,7 @@ separarlos es bajarlos a ellos. Además se leen mejor a pleno sol.
 | `--chart-2` | `#f5e424` (14,06) | `#866200` (5,58)  | Amarillo |
 | `--chart-3` | `#a243d3` (3,76)  | `#7d0ad4` (7,32)  | Violeta  |
 | `--chart-4` | `#fa86f8` (8,63)  | `#ec02a4` (4,10)  | Rosa     |
-| `--chart-5` | `#1464ff` (3,77)  | `#4a62ff` (4,68)  | Azul     |
+| `--chart-5` | `#1464ff` (3,77)  | `#485ffb` (4,87)  | Azul     |
 | `--chart-6` | `#e3e7ec` (14,85) | `#1e242d` (15,60) | Neutro   |
 
 - Se asignan en orden: el primer indicador usa el 1, el segundo el 2. Si se quita uno, los demás
@@ -114,7 +114,7 @@ nombre y valor al lado.
 | Naranja y rojo                           | 15,5 / 11,8 / 8,9  | 21,0 / 20,1 / 17,3 |
 | Naranja y verde                          | 26,3 / 11,0 / 31,3 | 29,4 / 13,0 / 33,4 |
 | Indicadores contra verde, rojo y naranja | 18,6 / 12,0 / 7,8  | 15,2 / 7,1 / 6,6   |
-| Los seis indicadores entre sí            | 18,5 / 7,0 / 6,6   | 15,6 / 6,7 / 5,6   |
+| Los seis indicadores entre sí            | 18,5 / 7,0 / 6,6   | 15,1 / 6,7 / 6,2   |
 
 Con los colores de hoy, verde y rojo dan 7,9 en oscuro y 6,5 en claro para quien no ve bien el rojo o
 el verde. Los nuevos mejoran a 10,5 y 8,2.
