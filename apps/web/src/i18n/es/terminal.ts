@@ -204,6 +204,7 @@ export const terminal = {
   'errors.timeout': 'El servidor tardó demasiado en responder. Intenta de nuevo.',
   'errors.unexpectedResponse': 'Recibimos una respuesta inesperada. Intenta de nuevo.',
   'errors.unknown': 'Algo salió mal. Intenta de nuevo.',
+  'errors.chartFailed': 'No pudimos mostrar la gráfica. El resto de la terminal sigue funcionando.',
   'time.second': '{n} segundo',
   'time.seconds': '{n} segundos',
   'time.minute': '{n} minuto',
