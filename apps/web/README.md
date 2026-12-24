@@ -23,6 +23,7 @@ agente necesita un cambio en lo de otro, lo pide por el Gerente; no lo edita dir
 | `src/lib/ws/`                | Clientes WebSocket de mercado y de cuenta, con reconexión.                  |
 | `src/stores/`                | Estado global; el de la gráfica, en `chart-store.ts`.                       |
 | `src/i18n/`                  | Textos de la interfaz: un archivo por dueño en `es/`; español primero.      |
+| `src/testing/`               | Ayudas que solo usan los tests.                                             |
 | `docs/web/bocetos/` (raíz)   | Bocetos de pantallas que esperan o tienen aprobación.                       |
 
 ## Comandos

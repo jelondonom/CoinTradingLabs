@@ -1,8 +1,10 @@
 import { INITIAL_BALANCE_USD, getInstrument } from '@coin/shared';
 import { useEffect } from 'react';
 import { ConnectionBanner, ConnectionPill } from './components/connection-status.js';
+import { ErrorBoundary } from './components/error-boundary.js';
 import { PanelTabs } from './components/panel-tabs.js';
 import { PriceMove } from './components/price-move.js';
+import { RetryLine } from './components/retry-line.js';
 import { SkipLink, TICKET_SECTION_ID } from './components/skip-link.js';
 import {
   ACCOUNT_TAB_FIGURES,
@@ -21,12 +23,14 @@ import { SymbolList } from './features/symbols/symbol-list.js';
 import { t } from './i18n/index.js';
 import { cx } from './lib/cx.js';
 import { dataValue } from './lib/data-value.js';
+import { focusById } from './lib/focus.js';
 import { formatMoney, formatPrice } from './lib/format.js';
 import { navigate, useRoute, type Route } from './lib/router.js';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/use-media-query.js';
 import { startAccountFeed } from './lib/ws/account-feed.js';
 import { startMarketFeed } from './lib/ws/market-feed.js';
 import { useAccountStore } from './stores/account-store.js';
+import { useChartStore } from './stores/chart-store.js';
 import { useHistoryStore } from './stores/history-store.js';
 import { useLeaderboardStore } from './stores/leaderboard-store.js';
 import { useMarketStore } from './stores/market-store.js';
@@ -34,6 +38,9 @@ import { useSessionStore } from './stores/session-store.js';
 import { useUiStore, type NavSection } from './stores/ui-store.js';
 
 const NAV: readonly NavSection[] = ['terminal', 'markets', 'ranking', 'account'];
+
+/** `id` de la sección de la gráfica: recibe el foco cuando se quita "Reintentar". */
+const CHART_SECTION_ID = 'chart-section';
 
 function TopBar({ isDesktop }: { isDesktop: boolean }) {
   const authenticated = useSessionStore((state) => state.status === 'authenticated');
@@ -132,6 +139,38 @@ function SymbolHeader({ isDesktop }: { isDesktop: boolean }) {
   );
 }
 
+/**
+ * Los controles y la gráfica, aislados del resto: si fallan, aquí sale un aviso y el ticket sigue. La
+ * gráfica tiene su propio límite para que queden las temporalidades: con otra puede funcionar.
+ * Cambiar de símbolo o tocar un control vuelve a intentar solo.
+ */
+function ChartArea() {
+  const symbol = useUiStore((state) => state.symbol);
+  const controls = useChartStore();
+  const boundary = {
+    retryOn: [symbol, controls],
+    fallback: (retry: () => void) => (
+      <RetryLine
+        message={t('errors.chartFailed')}
+        onRetry={() => {
+          focusById(CHART_SECTION_ID);
+          retry();
+        }}
+      />
+    ),
+  };
+  return (
+    <ErrorBoundary {...boundary}>
+      <ChartToolbar />
+      <div className="min-h-0 flex-1">
+        <ErrorBoundary {...boundary}>
+          <PriceChart />
+        </ErrorBoundary>
+      </div>
+    </ErrorBoundary>
+  );
+}
+
 function BottomNav() {
   const nav = useUiStore((state) => state.nav);
   const setNav = useUiStore((state) => state.setNav);
@@ -188,6 +227,8 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
         </aside>
 
         <section
+          id={CHART_SECTION_ID}
+          tabIndex={-1}
           className={cx(
             onTerminal ? 'flex' : 'hidden',
             trading ? 'h-[44dvh]' : 'h-[28dvh]',
@@ -196,10 +237,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
         >
           <h2 className="sr-only">{t('chart.title')}</h2>
           <SymbolHeader isDesktop={isDesktop} />
-          <ChartToolbar />
-          <div className="min-h-0 flex-1">
-            <PriceChart />
-          </div>
+          <ChartArea />
         </section>
 
         {!isDesktop && <PanelTabs isDesktop={false} visible={onTerminal} />}
@@ -257,6 +295,28 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
 }
 
 /**
+ * La pantalla de cada ruta, sin efectos. Este límite sigue en pie cuando la terminal se quita: así, si
+ * la gráfica falla al cerrarse ("Salir"), el ingreso se ve igual. React no entrega ese error a los
+ * límites que se van con la terminal.
+ */
+export function RouteView({ route, isDesktop }: { route: Route; isDesktop: boolean }) {
+  const onLogin = route === 'login';
+  return (
+    <>
+      <ErrorBoundary
+        retryOn={[route]}
+        fallback={(retry) =>
+          !onLogin && <RetryLine message={t('errors.unknown')} onRetry={retry} />
+        }
+      >
+        {!onLogin && <AppView isDesktop={isDesktop} />}
+      </ErrorBoundary>
+      {onLogin && <LoginScreen isDesktop={isDesktop} />}
+    </>
+  );
+}
+
+/**
  * WS de cuenta solo con sesión: abre al quedar `authenticated` y cierra con Salir o al vencer la
  * sesión (4401). Sin sesión, el store de cuenta queda vacío.
  */
@@ -292,9 +352,5 @@ export function App() {
   useAccountFeed();
   useSessionRedirect(route);
 
-  return route === 'login' ? (
-    <LoginScreen isDesktop={isDesktop} />
-  ) : (
-    <AppView isDesktop={isDesktop} />
-  );
+  return <RouteView route={route} isDesktop={isDesktop} />;
 }
