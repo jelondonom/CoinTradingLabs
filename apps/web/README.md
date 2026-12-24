@@ -49,7 +49,8 @@ las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
 - Se diseña primero para 360 px de ancho y luego se escala.
 - El cliente muestra saldo, P&L y ranking tal como los envía el servidor; no los calcula.
 - Una orden market nunca envía precio.
-- La atribución a TradingView de Lightweight Charts no se quita.
+- La atribución a TradingView de Lightweight Charts no se quita: ni el logo de la gráfica ni el aviso
+  al final del ticket (`app.chartNotice`).
 - Los `data-testid` siguen `docs/qa/data-testid.md`, la lista de QA:
   - cada nombre existe una sola vez en el DOM;
   - los estados van en `data-state`;
