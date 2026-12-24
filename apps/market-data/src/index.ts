@@ -153,7 +153,7 @@ try {
     },
     // Sin pasar por el agrupador de ticks: son pocos mensajes y el cierre de cada minuto importa.
     onKline: (candle, final) => app.publishKline(candle, final),
-    onKlineGap: (since) => backfill?.schedule({ since }),
+    onKlineGap: (since) => void backfill?.scheduleGap(since),
     onStatus: (status) => {
       if (status === 'connected') {
         log.info({ feed: feedName }, 'feed conectado');

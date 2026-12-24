@@ -54,8 +54,6 @@ export class CandleAggregator {
   private readonly volumes = new VolumeLedger();
   /** Últimas velas de 1m terminadas por símbolo. */
   private readonly recent = new Map<InstrumentSymbol, Candle[]>();
-  /** `openTime` del último minuto que Binance dio por cerrado. */
-  private readonly lastFinal = new Map<InstrumentSymbol, number>();
 
   update(tick: Tick): CandleUpdate {
     const openTime = periodStart('1m', tick.ts);
@@ -111,7 +109,6 @@ export class CandleAggregator {
     const { symbol, openTime } = kline;
     this.volumes.record(symbol, openTime, kline.volume, final);
     if (!final) return { closed: [], incomplete: [] };
-    this.lastFinal.set(symbol, Math.max(openTime, this.lastFinal.get(symbol) ?? 0));
 
     const current = this.minutes.get(symbol);
     const closed: Candle[] = [];
@@ -303,14 +300,14 @@ export class CandleAggregator {
   }
 
   /**
-   * `openTime` del minuto anterior al que está en curso, si Binance venía cerrando los minutos y
-   * el de ese todavía no llega.
+   * `openTime` del minuto anterior al que está en curso, si Binance dio volumen de él y su cierre
+   * todavía no llega.
    */
   awaitingFinal(symbol: InstrumentSymbol): number | undefined {
     const current = this.minutes.get(symbol);
     if (!current) return undefined;
     const previous = current.openTime - MINUTE_MS;
-    return this.lastFinal.get(symbol) === previous - MINUTE_MS ? previous : undefined;
+    return this.volumes.awaitingFinal(symbol, previous) ? previous : undefined;
   }
 
   private currentCandles(symbol: InstrumentSymbol): Candle[] {

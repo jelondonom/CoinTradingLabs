@@ -13,7 +13,7 @@ export type FeedHandlers = {
    * real: el simulado y la repetición no tienen volumen.
    */
   onKline?: (candle: Candle, final: boolean) => void;
-  /** El stream de velas volvió tras un corte: falta lo de `since` (`openTime`) en adelante. */
+  /** El stream de velas (re)empezó: puede faltar lo de `since` (`openTime`) en adelante. */
   onKlineGap?: (since: number) => void;
 };
 

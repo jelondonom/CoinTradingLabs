@@ -82,6 +82,8 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   /** Último tick enviado de cada símbolo: llega a quien se suscribe después (D-28). */
   const lastTicks = new Map<InstrumentSymbol, Tick>();
   const candles = new CandleAggregator();
+  /** `openTime` de la vela más nueva enviada de cada símbolo e intervalo: la web ignora las anteriores. */
+  const sentCandles = new Map<string, number>();
   const candleStore = options.candleStore ?? new MemoryCandleStore();
   let lastTickAt = 0;
   const confirmer = options.fetchCandle
@@ -190,7 +192,6 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     const tickPayload = JSON.stringify({ type: 'tick', data: tick } satisfies MarketServerMessage);
     const candlePayloads = new Map<CandleInterval, string>();
     const { candles: currentCandles, closed: closedCandles } = candles.update(tick);
-    for (const candle of currentCandles) candlePayloads.set(candle.interval, candlePayload(candle));
     storeClosed(closedCandles);
     // La web no corrige velas anteriores a la última que recibió: la de un período nuevo espera el
     // cierre de la anterior, que trae su volumen completo.
@@ -199,18 +200,23 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
       awaiting !== undefined && tick.ts - (awaiting + MINUTE_MS) < HOLD_NEW_CANDLE_MS
         ? awaiting
         : undefined;
-
-    for (const [socket, subscription] of clients) {
-      if (socket.readyState !== socket.OPEN || !subscription.symbols.has(tick.symbol)) continue;
-      socket.send(tickPayload);
-      const interval = subscription.candleInterval;
-      if (!interval || !wantsCandles(subscription, tick.symbol)) continue;
+    for (const candle of currentCandles) {
+      const { symbol, interval, openTime } = candle;
       if (
         holding !== undefined &&
         periodStart(interval, holding) !== periodStart(interval, holding + MINUTE_MS)
       ) {
         continue;
       }
+      candlePayloads.set(interval, candlePayload(candle));
+      sentCandles.set(`${symbol}|${interval}`, openTime);
+    }
+
+    for (const [socket, subscription] of clients) {
+      if (socket.readyState !== socket.OPEN || !subscription.symbols.has(tick.symbol)) continue;
+      socket.send(tickPayload);
+      const interval = subscription.candleInterval;
+      if (!interval || !wantsCandles(subscription, tick.symbol)) continue;
       const payload = candlePayloads.get(interval);
       if (payload) socket.send(payload);
     }
@@ -222,7 +228,8 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     confirmer?.add(incomplete);
     if (!final) return;
 
-    // A cada suscrito, la versión final de su vela y, si ya hay una más nueva (retenida), esa.
+    // A cada suscrito, la versión final de su vela y, si ya hay una más nueva (retenida), esa. Si la
+    // más nueva ya salió (el cierre tardó más que la espera), la anterior no se envía.
     const { symbol, openTime } = kline;
     const payloads = new Map<CandleInterval, string[]>();
     for (const [socket, subscription] of clients) {
@@ -233,10 +240,15 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
       if (!messages) {
         const done = candles.candleAt(symbol, interval, periodStart(interval, openTime));
         const current = candles.currentCandle(symbol, interval);
-        messages = done ? [candlePayload(done)] : [];
-        if (done && current && current.openTime > done.openTime) {
-          messages.push(candlePayload(current));
+        const key = `${symbol}|${interval}`;
+        const fresh: Candle[] = [];
+        if (done && done.openTime >= (sentCandles.get(key) ?? 0)) {
+          fresh.push(done);
+          if (current && current.openTime > done.openTime) fresh.push(current);
         }
+        const newest = fresh.at(-1);
+        if (newest) sentCandles.set(key, newest.openTime);
+        messages = fresh.map(candlePayload);
         payloads.set(interval, messages);
       }
       for (const message of messages) socket.send(message);

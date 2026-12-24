@@ -125,6 +125,11 @@ export class VolumeLedger {
     return Math.max(0, roundTo(total, VOLUME_DECIMALS));
   }
 
+  /** ¿Dio Binance volumen de ese minuto sin haber dado todavía su cierre? */
+  awaitingFinal(symbol: InstrumentSymbol, openTime: number): boolean {
+    return this.books.get(symbol)?.minutes.get(openTime)?.final === false;
+  }
+
   /** ¿Ya cerraron aquí todos los minutos del período? */
   complete(symbol: InstrumentSymbol, interval: DerivedInterval, openTime: number): boolean {
     const period = this.books.get(symbol)?.periods.get(periodKey(interval, openTime));

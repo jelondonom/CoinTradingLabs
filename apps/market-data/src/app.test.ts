@@ -512,6 +512,7 @@ describe('market-data', () => {
     it('la vela nueva espera el cierre de la anterior y llega después de ella; el precio no', async () => {
       const { server, client, received } = await subscribed('1m');
       server.publishTick(tickAt(100, start + 10_000));
+      server.publishKline(kline(start, 0), false);
       server.publishTick(tickAt(110, start + minute + 200));
       expect(await received()).toEqual(['tick', [0, 0], 'tick']);
 
@@ -535,6 +536,7 @@ describe('market-data', () => {
     it('si el cierre no llega, la vela nueva sale a los 3 s', async () => {
       const { server, client, received } = await subscribed('1m');
       server.publishTick(tickAt(100, start + 10_000));
+      server.publishKline(kline(start, 0), false);
       server.publishTick(tickAt(110, start + minute + 2_999));
       server.publishTick(tickAt(120, start + minute + 3_000));
 
@@ -542,9 +544,21 @@ describe('market-data', () => {
       client.close();
     });
 
+    it('si el cierre llega después de la vela nueva, la anterior ya no se envía', async () => {
+      const { server, client, received } = await subscribed('1m');
+      server.publishTick(tickAt(100, start + 10_000));
+      server.publishKline(kline(start, 0), false);
+      server.publishTick(tickAt(110, start + minute + 3_000));
+      server.publishKline(kline(start, 9), true);
+
+      expect(await received()).toEqual(['tick', [0, 0], 'tick', [1, 0]]);
+      client.close();
+    });
+
     it('una vela mayor que sigue en su período no se retiene', async () => {
       const { server, client, received } = await subscribed('5m');
       server.publishTick(tickAt(100, start + 10_000));
+      server.publishKline(kline(start, 0), false);
       server.publishTick(tickAt(110, start + minute + 200));
 
       expect(await received()).toEqual(['tick', [0, 0], 'tick', [0, 0]]);

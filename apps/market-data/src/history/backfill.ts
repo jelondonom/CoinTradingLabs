@@ -9,7 +9,12 @@ import {
 } from '@coin/shared';
 import type { FeedLogger } from '../adapters/binance.js';
 import { periodStart } from '../candles/derive.js';
-import { BinanceHttpError, type KlinesRequest, type KlinesResult } from './binance-klines.js';
+import {
+  BinanceHttpError,
+  CLOCK_SKEW_MS,
+  type KlinesRequest,
+  type KlinesResult,
+} from './binance-klines.js';
 
 /** Dónde queda el historial: el almacén de velas y la vela en curso del agregador. */
 export type HistoryTarget = {
@@ -87,6 +92,8 @@ export class HistoryBackfill {
   private pending = false;
   /** Desde cuándo hay que reponer por un corte del stream de velas. */
   private since: number | undefined;
+  /** Cortes a la espera de que cierre el minuto: hora de salida → desde cuándo reponer. */
+  private readonly gaps = new Map<number, number>();
   /** Tras un 429 o 418, ningún pedido sale antes de esta hora. */
   private pausedUntil = 0;
   /**
@@ -121,6 +128,26 @@ export class HistoryBackfill {
       return;
     }
     this.running = this.loop();
+  }
+
+  /**
+   * Relleno tras un corte del stream de velas. Sale cuando ya cerró el minuto en curso: el stream
+   * que acaba de volver puede no entregar ese cierre, y REST solo lo da por terminado pasado
+   * `CLOCK_SKEW_MS`. Los cortes avisados en el mismo minuto van en un solo relleno.
+   */
+  scheduleGap(since: number): Promise<void> {
+    const now = this.now();
+    const minuteMs = CANDLE_INTERVAL_MS['1m'];
+    const at = now - (now % minuteMs) + minuteMs + CLOCK_SKEW_MS + 1_000;
+    const waiting = this.gaps.get(at);
+    this.gaps.set(at, Math.min(since, waiting ?? since));
+    if (waiting !== undefined) return Promise.resolve();
+    return this.sleep(at - now).then(() => {
+      const from = this.gaps.get(at) ?? since;
+      this.gaps.delete(at);
+      this.schedule({ since: from });
+      return this.idle();
+    });
   }
 
   /** Se resuelve cuando no queda relleno en curso ni pendiente. */

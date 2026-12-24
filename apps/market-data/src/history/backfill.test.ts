@@ -443,6 +443,34 @@ describe('HistoryBackfill', () => {
     expect(requests.map((r) => r.startTime)).toEqual([start + 2 * minute, start + 9 * minute]);
   });
 
+  it('el relleno de un corte de velas sale al cerrar el minuto; los del mismo minuto van juntos', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const client = okClient();
+    const waits: number[] = [];
+    let release: () => void = () => undefined;
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget({ 'BTCUSD|1m': start + 9 * minute }).target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      now: clock.now,
+      sleep: (ms) => {
+        waits.push(ms);
+        return new Promise((resolve) => (release = resolve));
+      },
+    });
+
+    const done = backfill.scheduleGap(start + 8 * minute);
+    void backfill.scheduleGap(start + 4 * minute);
+    expect(client.requests).toEqual([]);
+    release();
+    await done;
+
+    // 55 s hasta el cambio de minuto, más el margen con el que REST da la vela por cerrada.
+    expect(waits).toEqual([61_000]);
+    expect(client.requests.map((r) => r.startTime)).toEqual([start + 4 * minute]);
+  });
+
   it('dos cortes mientras corre: se repone desde el más antiguo', async () => {
     const clock = fakeClock(start + 10 * minute + 5_000);
     const client = okClient();

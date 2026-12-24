@@ -382,36 +382,25 @@ describe('BinanceFeedAdapter', () => {
       await feed.stop();
     });
 
-    it('al volver tras un corte pide desde un minuto antes del último kline', async () => {
+    // El reloj falso arranca en el segundo 10 de este minuto.
+    const startMinute = 1_794_847_980_000;
+
+    it('el primer kline pide desde el arranque; tras un corte, desde un minuto antes del último', async () => {
       const { feed, handlers, socketAt, gaps } = setupKlines(['XAUUSD']);
       await feed.start(handlers);
       socketAt(1).emit('open');
       expect(gaps).toEqual([]);
       socketAt(1).emit('message', FUTURES_KLINE);
-      socketAt(1).emit('close');
-      vi.advanceTimersByTime(1_000);
-      socketAt(2).emit('open');
-      expect(gaps).toEqual([]);
-      socketAt(2).emit('message', FUTURES_KLINE);
-      socketAt(2).emit('message', FUTURES_KLINE);
-
-      expect(gaps).toEqual([1_798_101_540_000 - minute]);
-      await feed.stop();
-    });
-
-    // El reloj falso arranca en el segundo 10 de este minuto.
-    const startMinute = 1_794_847_980_000;
-
-    it('si las velas abren después de terminar el minuto del arranque, pide desde ahí', async () => {
-      const { feed, handlers, socketAt, gaps } = setupKlines(['XAUUSD']);
-      await feed.start(handlers);
-      socketAt(1).emit('close');
-      vi.advanceTimersByTime(1_000);
-      vi.setSystemTime(startMinute + minute + 5_000);
-      socketAt(2).emit('open');
-      socketAt(2).emit('message', FUTURES_KLINE);
-
       expect(gaps).toEqual([startMinute - minute]);
+
+      socketAt(1).emit('close');
+      vi.advanceTimersByTime(1_000);
+      socketAt(2).emit('open');
+      expect(gaps).toHaveLength(1);
+      socketAt(2).emit('message', FUTURES_KLINE);
+      socketAt(2).emit('message', FUTURES_KLINE);
+
+      expect(gaps).toEqual([startMinute - minute, 1_798_101_540_000 - minute]);
       await feed.stop();
     });
 
@@ -427,7 +416,7 @@ describe('BinanceFeedAdapter', () => {
       }
 
       expect(sockets).toHaveLength(7);
-      expect(gaps).toEqual([]);
+      expect(gaps).toHaveLength(1);
       await feed.stop();
     });
 

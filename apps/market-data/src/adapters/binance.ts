@@ -261,13 +261,11 @@ export class BinanceFeedAdapter implements FeedAdapter {
 
   /**
    * Pide las velas que se hayan podido perder: desde un minuto antes del último kline recibido (su
-   * cierre pudo no llegar). Si nunca llegó ninguno, desde el arranque, y solo si desde entonces
-   * terminó algún minuto.
+   * cierre pudo no llegar) o, la primera vez, del arranque.
    */
   private requestKlineGap({ lastKline }: Connection): void {
-    const startMinute = periodStart('1m', this.startedAt);
-    if (lastKline === undefined && periodStart('1m', this.now()) === startMinute) return;
-    this.handlers?.onKlineGap?.((lastKline ?? startMinute) - CANDLE_INTERVAL_MS['1m']);
+    const from = lastKline ?? periodStart('1m', this.startedAt);
+    this.handlers?.onKlineGap?.(from - CANDLE_INTERVAL_MS['1m']);
   }
 
   private reject(connection: Connection, reason: RejectReason): void {

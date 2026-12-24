@@ -461,14 +461,14 @@ describe('CandleAggregator', () => {
       ]);
     });
 
-    it('espera el cierre del minuto anterior solo si Binance venía cerrándolos', () => {
+    it('espera el cierre del minuto anterior si Binance dio volumen de él y no lo ha cerrado', () => {
       const aggregator = new CandleAggregator();
       aggregator.update(tick(100, ten + 1_000));
       aggregator.update(tick(101, ten + minute + 1_000));
+      // Sin klines de ese minuto no hay nada que esperar (simulado, o un minuto sin operaciones).
       expect(aggregator.awaitingFinal('BTCUSD')).toBeUndefined();
 
-      aggregator.applyKline(kline(ten, 1), true);
-      expect(aggregator.awaitingFinal('BTCUSD')).toBeUndefined();
+      aggregator.applyKline(kline(ten + minute, 1), false);
       aggregator.update(tick(102, ten + 2 * minute + 100));
       expect(aggregator.awaitingFinal('BTCUSD')).toBe(ten + minute);
       expect(aggregator.candleAt('BTCUSD', '1m', ten + minute)).toMatchObject({ close: 101 });
