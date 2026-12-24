@@ -97,6 +97,11 @@ export class CandleAggregator {
     return { candles: this.currentCandles(tick.symbol), closed: this.withVolumes(closed) };
   }
 
+  /** Volumen que Binance da para una vela mayor terminada: con él sale desde ahora. */
+  confirmVolume({ symbol, interval, openTime }: VolumePeriod, volume: number): void {
+    this.volumes.confirm(symbol, interval, openTime, volume);
+  }
+
   /**
    * Kline de 1m de Binance. Siempre deja su volumen; las velas en curso lo toman al leerse. Al
    * cerrar (`final`), devuelve las velas ya terminadas que lo incluyen para guardarlas otra vez. Si

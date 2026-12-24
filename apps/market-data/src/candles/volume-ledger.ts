@@ -15,8 +15,11 @@ export type VolumePeriod = {
 };
 
 type Minute = { volume: number; final: boolean };
-/** Suma de los minutos de un período y cuántos de ellos ya cerraron. */
-type Period = { sum: number; finals: number };
+/**
+ * Suma de los minutos de un período y cuántos de ellos ya cerraron. `confirmed` es el total que dio
+ * Binance para el período terminado: manda sobre la suma.
+ */
+type Period = { sum: number; finals: number; confirmed?: number };
 /**
  * Volumen que Binance dio para el período entero cuando faltaban minutos aquí: `base` es lo de
  * antes de `fromMinute` y `tail` lo que se ha ido sumando desde ahí.
@@ -96,15 +99,29 @@ export class VolumeLedger {
     book.seeds.set(interval, { openTime, fromMinute, base, tail });
   }
 
+  /** Volumen que Binance da para un período ya terminado al que aquí le faltaban minutos. */
+  confirm(
+    symbol: InstrumentSymbol,
+    interval: DerivedInterval,
+    openTime: number,
+    volume: number,
+  ): void {
+    const { periods } = this.book(symbol);
+    const key = periodKey(interval, openTime);
+    periods.set(key, { ...(periods.get(key) ?? { sum: 0, finals: 0 }), confirmed: volume });
+  }
+
   volume(symbol: InstrumentSymbol, interval: CandleInterval, openTime: number): number {
     const book = this.books.get(symbol);
     if (!book) return 0;
     if (interval === '1m') return book.minutes.get(openTime)?.volume ?? 0;
+    const period = book.periods.get(periodKey(interval, openTime));
+    if (period?.confirmed !== undefined) return period.confirmed;
     const seed = book.seeds.get(interval);
     const total =
       seed?.openTime === openTime && !this.complete(symbol, interval, openTime)
         ? seed.base + seed.tail
-        : (book.periods.get(periodKey(interval, openTime))?.sum ?? 0);
+        : (period?.sum ?? 0);
     return Math.max(0, roundTo(total, VOLUME_DECIMALS));
   }
 

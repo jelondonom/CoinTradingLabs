@@ -1,5 +1,6 @@
 import type { Candle } from '@coin/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BinanceHttpError } from '../history/binance-klines.js';
 import { MemoryCandleStore } from './memory-candle-store.js';
 import { VolumeConfirmer, type FetchCandle } from './volume-confirmer.js';
 import type { VolumePeriod } from './volume-ledger.js';
@@ -17,19 +18,21 @@ const stored: Candle = {
   volume: 5,
 };
 
-async function setup(fetchCandle: FetchCandle) {
+async function setup(fetchCandle: FetchCandle, saved: Candle[] = [stored]) {
   const store = new MemoryCandleStore();
-  await store.addClosed([stored]);
+  await store.addClosed(saved);
   const warnings: object[] = [];
+  const confirmed: number[] = [];
   const confirmer = new VolumeConfirmer({
     fetchCandle,
     store,
+    onVolume: (_period, volume) => confirmed.push(volume),
     warn: (details) => warnings.push(details),
     delayMs: 1_000,
   });
   const volumes = async () =>
     (await store.query({ symbol: 'BTCUSD', interval: '1d', limit: 10 })).map((c) => c);
-  return { confirmer, warnings, volumes };
+  return { confirmer, warnings, volumes, confirmed };
 }
 
 describe('VolumeConfirmer', () => {
@@ -74,6 +77,34 @@ describe('VolumeConfirmer', () => {
     await vi.advanceTimersByTimeAsync(1_000);
 
     expect(warnings).toHaveLength(1);
+    expect(await volumes()).toEqual([{ ...stored, volume: 7 }]);
+  });
+
+  it('si la vela aún no está guardada, entrega el volumen para cuando lo esté', async () => {
+    const { confirmer, volumes, confirmed } = await setup(
+      () => Promise.resolve({ ...stored, volume: 9_000 }),
+      [],
+    );
+    confirmer.add([period]);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(confirmed).toEqual([9_000]);
+    expect(await volumes()).toEqual([]);
+  });
+
+  it('tras un 429 no pide nada más hasta que pase la pausa, y reintenta', async () => {
+    const fetchCandle = vi
+      .fn<FetchCandle>()
+      .mockRejectedValueOnce(new BinanceHttpError(429, 30_000, 'límite'))
+      .mockResolvedValue({ ...stored, volume: 7 });
+    const { confirmer, volumes } = await setup(fetchCandle);
+
+    confirmer.add([period, period]);
+    await vi.advanceTimersByTimeAsync(30_999);
+    expect(fetchCandle).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(fetchCandle).toHaveBeenCalledTimes(3);
     expect(await volumes()).toEqual([{ ...stored, volume: 7 }]);
   });
 

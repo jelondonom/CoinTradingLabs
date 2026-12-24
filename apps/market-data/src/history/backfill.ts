@@ -161,8 +161,12 @@ export class HistoryBackfill {
         const since = this.since;
         this.since = undefined;
         const report = await this.run(since);
+        // Si algo falló (la base o un pedido a Binance), el tramo del corte sigue pendiente para el
+        // próximo relleno: si no, lo guardado a medias entonces no se volvería a pedir.
+        if (since !== undefined && report.failed > 0) {
+          this.since = Math.min(since, this.since ?? since);
+        }
         if (report.storeErrors > 0) {
-          if (since !== undefined) this.since = Math.min(since, this.since ?? since);
           // Con la base caída no se sabe desde dónde pedir: se repite hasta poder leerla, si no
           // el hueco de esta reconexión quedaría hasta la próxima.
           this.logger.warn(

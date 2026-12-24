@@ -79,6 +79,15 @@ describe('VolumeLedger', () => {
     expect(ledger.volume('BTCUSD', '5m', ten)).toBe(10);
   });
 
+  it('el total confirmado de un período manda sobre la suma', () => {
+    const ledger = new VolumeLedger();
+    ledger.record('BTCUSD', ten + 4 * minute, 2, true);
+    ledger.confirm('BTCUSD', '5m', ten, 50);
+    ledger.record('BTCUSD', ten, 3, true);
+    expect(ledger.volume('BTCUSD', '5m', ten)).toBe(50);
+    expect(ledger.volume('BTCUSD', '15m', ten)).toBe(5);
+  });
+
   it('al pasar de día suelta lo anterior a ayer', () => {
     const ledger = new VolumeLedger();
     const day = Date.UTC(2026, 11, 5);

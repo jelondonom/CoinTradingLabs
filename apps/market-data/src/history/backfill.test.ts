@@ -412,6 +412,37 @@ describe('HistoryBackfill', () => {
     expect(client.requests.map((r) => r.interval)).toEqual(['1m', '1m', '5m', '1h']);
   });
 
+  it('si Binance falla al reponer un corte, el siguiente relleno vuelve a pedir ese tramo', async () => {
+    const clock = fakeClock(start + 10 * minute + 5_000);
+    const requests: KlinesRequest[] = [];
+    let down = false;
+    const client = {
+      fetch: (request: KlinesRequest): Promise<KlinesResult> => {
+        if (down) return Promise.reject(new BinanceHttpError(400, undefined, 'sin red'));
+        requests.push(request);
+        return Promise.resolve({ closed: [], rejected: 0 });
+      },
+    };
+    const backfill = new HistoryBackfill({
+      client,
+      target: memoryTarget({ 'BTCUSD|1m': start + 9 * minute }).target,
+      symbols: ['BTCUSD'],
+      intervals: ['1m'],
+      ...clock,
+    });
+
+    down = true;
+    backfill.schedule({ since: start + 2 * minute });
+    await backfill.idle();
+    down = false;
+    backfill.schedule();
+    await backfill.idle();
+    backfill.schedule();
+    await backfill.idle();
+
+    expect(requests.map((r) => r.startTime)).toEqual([start + 2 * minute, start + 9 * minute]);
+  });
+
   it('dos cortes mientras corre: se repone desde el más antiguo', async () => {
     const clock = fakeClock(start + 10 * minute + 5_000);
     const client = okClient();

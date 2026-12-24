@@ -391,8 +391,64 @@ describe('BinanceFeedAdapter', () => {
       socketAt(1).emit('close');
       vi.advanceTimersByTime(1_000);
       socketAt(2).emit('open');
+      expect(gaps).toEqual([]);
+      socketAt(2).emit('message', FUTURES_KLINE);
+      socketAt(2).emit('message', FUTURES_KLINE);
 
       expect(gaps).toEqual([1_798_101_540_000 - minute]);
+      await feed.stop();
+    });
+
+    // El reloj falso arranca en el segundo 10 de este minuto.
+    const startMinute = 1_794_847_980_000;
+
+    it('si las velas abren después de terminar el minuto del arranque, pide desde ahí', async () => {
+      const { feed, handlers, socketAt, gaps } = setupKlines(['XAUUSD']);
+      await feed.start(handlers);
+      socketAt(1).emit('close');
+      vi.advanceTimersByTime(1_000);
+      vi.setSystemTime(startMinute + minute + 5_000);
+      socketAt(2).emit('open');
+      socketAt(2).emit('message', FUTURES_KLINE);
+
+      expect(gaps).toEqual([startMinute - minute]);
+      await feed.stop();
+    });
+
+    it('una conexión de velas que abre y se cierra en bucle no lanza rellenos', async () => {
+      const { feed, handlers, sockets, gaps } = setupKlines(['XAUUSD']);
+      await feed.start(handlers);
+      sockets.at(-1)?.emit('open');
+      sockets.at(-1)?.emit('message', FUTURES_KLINE);
+      for (let i = 0; i < 5; i += 1) {
+        sockets.at(-1)?.emit('close');
+        vi.advanceTimersByTime(1_000);
+        sockets.at(-1)?.emit('open');
+      }
+
+      expect(sockets).toHaveLength(7);
+      expect(gaps).toEqual([]);
+      await feed.stop();
+    });
+
+    it('sin velas en spot avisa sin cortar los precios, y al volver pide el hueco', async () => {
+      const { feed, handlers, socketAt, gaps, warnings } = setupKlines(['BTCUSD']);
+      await feed.start(handlers);
+      socketAt(0).emit('open');
+      for (let i = 0; i < 24; i += 1) {
+        vi.advanceTimersByTime(5_000);
+        socketAt(0).emit('message', SPOT_MESSAGES[0]);
+      }
+
+      expect(socketAt(0).closed).toBe(false);
+      expect(warnings.map((warning) => warning.message)).toEqual([
+        'binance: la conexión de precios no trae velas',
+      ]);
+      expect(gaps).toEqual([]);
+
+      socketAt(0).emit('message', SPOT_KLINE);
+      socketAt(0).emit('message', SPOT_KLINE);
+      expect(gaps).toEqual([startMinute - minute]);
       await feed.stop();
     });
   });

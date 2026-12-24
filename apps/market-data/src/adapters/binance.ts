@@ -1,4 +1,5 @@
 import { CANDLE_INTERVAL_MS, SYMBOLS, type InstrumentSymbol } from '@coin/shared';
+import { periodStart } from '../candles/derive.js';
 import { normalizeBookTicker, normalizeKline, type RejectReason } from '../normalizer/binance.js';
 import {
   BINANCE_MARKETS,
@@ -55,6 +56,8 @@ type Connection = {
   url: string;
   /** Trae precios (`bookTicker`): cuenta para el estado del feed. */
   prices: boolean;
+  /** Trae velas (`kline_1m`). */
+  klines: boolean;
   silenceTimeoutMs: number;
   socket: SocketLike | undefined;
   open: boolean;
@@ -62,6 +65,12 @@ type Connection = {
   lastMessageAt: number;
   /** `openTime` del último kline recibido; sirve para reponer lo perdido en un corte. */
   lastKline: number | undefined;
+  /** Cuándo llegó el último kline, o cuándo abrió la conexión. */
+  lastKlineAt: number;
+  /** El stream de velas reabrió o calló: con el próximo kline se pide lo que falte. */
+  klineGapPending: boolean;
+  /** Sigue viva por los precios, pero hace rato que no trae velas (ya se avisó). */
+  klinesSilent: boolean;
   rejected: number;
   reconnectTimer: NodeJS.Timeout | undefined;
   connectTimer: NodeJS.Timeout | undefined;
@@ -92,12 +101,14 @@ export class BinanceFeedAdapter implements FeedAdapter {
   private readonly createSocket: (url: string) => SocketLike;
   private readonly now: () => number;
   private readonly random: () => number;
+  private readonly klineSilenceMs: number;
   private readonly connectTimeoutMs: number;
   private readonly backoffBaseMs: number;
   private readonly backoffMaxMs: number;
   private handlers: FeedHandlers | undefined;
   private watchdog: NodeJS.Timeout | undefined;
   private connected = false;
+  private startedAt = 0;
 
   constructor(options: BinanceFeedOptions) {
     const symbols = options.symbols ?? SYMBOLS;
@@ -112,16 +123,21 @@ export class BinanceFeedAdapter implements FeedAdapter {
       path: string,
       streams: readonly string[],
       prices: boolean,
+      klines: boolean,
     ): Connection => ({
       market,
       url: `${baseUrls[market].replace(/\/+$/, '')}${path}?streams=${streams.join('/')}`,
       prices,
+      klines,
       silenceTimeoutMs: prices ? priceSilence : klineSilence,
       socket: undefined,
       open: false,
       attempt: 0,
       lastMessageAt: 0,
       lastKline: undefined,
+      lastKlineAt: 0,
+      klineGapPending: false,
+      klinesSilent: false,
       rejected: 0,
       reconnectTimer: undefined,
       connectTimer: undefined,
@@ -131,17 +147,21 @@ export class BinanceFeedAdapter implements FeedAdapter {
       if (ids.length === 0) return [];
       const prices = ids.map(bookTickerStream);
       const klines = options.klines ? ids.map(klineStream) : [];
-      if (market === 'spot') return [connection(market, '/stream', [...prices, ...klines], true)];
+      const withKlines = klines.length > 0;
+      if (market === 'spot') {
+        return [connection(market, '/stream', [...prices, ...klines], true, withKlines)];
+      }
       return [
-        connection(market, '/stream', prices, true),
+        connection(market, '/stream', prices, true, false),
         // Los klines de futuros solo salen por `/market`: por la otra ruta abre y no manda nada.
-        ...(klines.length > 0 ? [connection(market, '/market/stream', klines, false)] : []),
+        ...(withKlines ? [connection(market, '/market/stream', klines, false, true)] : []),
       ];
     });
     this.logger = options.logger ?? silentLogger;
     this.createSocket = options.createSocket ?? ((url) => new WebSocket(url));
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
+    this.klineSilenceMs = klineSilence;
     // El mismo tope que cada pedido del historial (`history/binance-klines.ts`).
     this.connectTimeoutMs = options.connectTimeoutMs ?? 10_000;
     this.backoffBaseMs = options.backoffBaseMs ?? 1_000;
@@ -151,6 +171,7 @@ export class BinanceFeedAdapter implements FeedAdapter {
   start(handlers: FeedHandlers): Promise<void> {
     if (this.handlers) return Promise.reject(new Error('El feed de Binance ya está iniciado.'));
     this.handlers = handlers;
+    this.startedAt = this.now();
     for (const connection of this.connections) this.connect(connection);
     this.watchdog = setInterval(() => this.checkSilence(), WATCHDOG_INTERVAL_MS);
     return Promise.resolve();
@@ -197,12 +218,12 @@ export class BinanceFeedAdapter implements FeedAdapter {
       connection.open = true;
       connection.attempt = 0;
       connection.lastMessageAt = this.now();
+      connection.lastKlineAt = this.now();
+      // Se pide al llegar el primer kline, no al abrir: una conexión que abre y se cierra en bucle
+      // lanzaría un relleno tras otro.
+      connection.klineGapPending = connection.klines;
+      connection.klinesSilent = false;
       this.logger.info(channelOf(connection), 'binance: mercado conectado');
-      // Si ya había recibido velas, hubo un corte: se piden desde la última, antes de anunciar el
-      // estado. Un minuto más atrás: su cierre pudo no llegar.
-      if (connection.lastKline !== undefined) {
-        this.handlers?.onKlineGap?.(connection.lastKline - CANDLE_INTERVAL_MS['1m']);
-      }
       this.updateStatus();
     });
     socket.addEventListener('message', (event) => {
@@ -223,6 +244,12 @@ export class BinanceFeedAdapter implements FeedAdapter {
     } else if (isKline) {
       const result = normalizeKline(connection.market, data);
       if (!result.ok) return this.reject(connection, result.reason);
+      if (connection.klineGapPending) {
+        connection.klineGapPending = false;
+        this.requestKlineGap(connection);
+      }
+      connection.klinesSilent = false;
+      connection.lastKlineAt = receivedAt;
       connection.lastKline = Math.max(connection.lastKline ?? 0, result.candle.openTime);
       this.handlers?.onKline?.(result.candle, result.final);
     } else {
@@ -230,6 +257,17 @@ export class BinanceFeedAdapter implements FeedAdapter {
       if (!result.ok) return this.reject(connection, result.reason);
       this.handlers?.onTick(result.tick);
     }
+  }
+
+  /**
+   * Pide las velas que se hayan podido perder: desde un minuto antes del último kline recibido (su
+   * cierre pudo no llegar). Si nunca llegó ninguno, desde el arranque, y solo si desde entonces
+   * terminó algún minuto.
+   */
+  private requestKlineGap({ lastKline }: Connection): void {
+    const startMinute = periodStart('1m', this.startedAt);
+    if (lastKline === undefined && periodStart('1m', this.now()) === startMinute) return;
+    this.handlers?.onKlineGap?.((lastKline ?? startMinute) - CANDLE_INTERVAL_MS['1m']);
   }
 
   private reject(connection: Connection, reason: RejectReason): void {
@@ -270,6 +308,14 @@ export class BinanceFeedAdapter implements FeedAdapter {
       if (!socket || !connection.open) continue;
       if (now - connection.lastMessageAt > connection.silenceTimeoutMs) {
         this.handleDrop(connection, socket, 'sin mensajes');
+        continue;
+      }
+      // Con precios pero sin velas no se reconecta (cortaría los precios): se avisa.
+      const { prices, klines, klinesSilent, lastKlineAt } = connection;
+      if (prices && klines && !klinesSilent && now - lastKlineAt > this.klineSilenceMs) {
+        connection.klinesSilent = true;
+        connection.klineGapPending = true;
+        this.logger.warn(channelOf(connection), 'binance: la conexión de precios no trae velas');
       }
     }
   }

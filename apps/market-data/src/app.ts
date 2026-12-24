@@ -88,6 +88,7 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     ? new VolumeConfirmer({
         fetchCandle: options.fetchCandle,
         store: candleStore,
+        onVolume: (period, volume) => candles.confirmVolume(period, volume),
         warn: (details, message) => server.log.warn(details, message),
         ...(options.confirmDelayMs === undefined ? {} : { delayMs: options.confirmDelayMs }),
       })
