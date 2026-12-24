@@ -12,6 +12,8 @@ import {
   LEADERBOARD_PATH,
   LEADERBOARD_TOP_N,
   LEVERAGE,
+  MARKET_SUMMARY_MAX_CLOSES,
+  MARKET_SUMMARY_PATH,
   MAX_TICK_FUTURE_MS,
   MIN_ORDER_USD,
   ORDERS_DEFAULT_LIMIT,
@@ -38,6 +40,7 @@ import {
   loginResponseSchema,
   marketClientMessageSchema,
   marketServerMessageSchema,
+  marketSummaryResponseSchema,
   orderSchema,
   ordersQuerySchema,
   ordersResponseSchema,
@@ -662,6 +665,82 @@ describe('contrato 2.1', () => {
           candleSymbols: ['ETHUSD'],
         }),
       ).toBe(false);
+    });
+  });
+});
+
+describe('contrato 2.2', () => {
+  it('solo agrega: CONTRACT_VERSION sigue en 2', () => {
+    expect(CONTRACT_VERSION).toBe(2);
+  });
+
+  describe('resumen de 24 h (GET /market/summary)', () => {
+    const summary = {
+      symbol: 'BTCUSD',
+      open24h: 60_000,
+      high24h: 61_500,
+      low24h: 59_800,
+      volumeUsd24h: 1_250_000.5,
+      closes: [60_100, 59_900, 61_200],
+    };
+    const parse = (...symbols: unknown[]) =>
+      marketSummaryResponseSchema.safeParse({ ts: now, symbols }).success;
+
+    it('ruta interna y tope de cierres: 24 h en velas de 15 min y la vela en curso', () => {
+      expect(MARKET_SUMMARY_PATH).toBe('/summary');
+      expect(MARKET_SUMMARY_MAX_CLOSES).toBe(97);
+      expect(MARKET_SUMMARY_MAX_CLOSES).toBe(
+        CANDLE_INTERVAL_MS['1d'] / CANDLE_INTERVAL_MS['15m'] + 1,
+      );
+    });
+
+    it('acepta los 31 símbolos con todos sus cierres', () => {
+      const closes = Array.from({ length: MARKET_SUMMARY_MAX_CLOSES }, (_, i) => 60_000 + i);
+      const response = {
+        ts: now,
+        symbols: SYMBOLS.map((symbol) => ({ ...summary, symbol, closes })),
+      };
+      expect(marketSummaryResponseSchema.parse(response)).toEqual(response);
+    });
+
+    it('un símbolo sin velas no viene: la lista puede ser parcial o vacía, closes no', () => {
+      expect(parse(summary)).toBe(true);
+      expect(parse()).toBe(true);
+      expect(parse({ ...summary, closes: [] })).toBe(false);
+    });
+
+    it('acepta un solo cierre, un precio que no se movió y volumen 0', () => {
+      const flat = { open24h: 1.1, high24h: 1.1, low24h: 1.1, volumeUsd24h: 0, closes: [1.1] };
+      expect(parse({ symbol: 'EURUSD', ...flat })).toBe(true);
+    });
+
+    it('rechaza más de 97 cierres', () => {
+      const closes = Array.from({ length: MARKET_SUMMARY_MAX_CLOSES + 1 }, () => 60_000);
+      expect(parse({ ...summary, closes })).toBe(false);
+    });
+
+    it('rechaza un símbolo repetido o fuera del catálogo', () => {
+      expect(parse(summary, { ...summary, symbol: 'ETHUSD' })).toBe(true);
+      expect(parse(summary, summary)).toBe(false);
+      expect(parse({ ...summary, symbol: 'JPM' })).toBe(false);
+    });
+
+    it('rechaza una apertura o un cierre fuera del máximo y el mínimo', () => {
+      expect(parse({ ...summary, open24h: 61_500.01 })).toBe(false);
+      expect(parse({ ...summary, open24h: 59_799.99 })).toBe(false);
+      expect(parse({ ...summary, closes: [60_100, 61_500.01] })).toBe(false);
+      expect(parse({ ...summary, closes: [59_799.99, 60_100] })).toBe(false);
+      expect(parse({ ...summary, closes: [61_500, 59_800] })).toBe(true);
+    });
+
+    it('rechaza precio 0, volumen negativo y campos que faltan', () => {
+      expect(parse({ ...summary, low24h: 0 })).toBe(false);
+      expect(parse({ ...summary, volumeUsd24h: -0.01 })).toBe(false);
+      for (const field of Object.keys(summary)) {
+        expect(parse({ ...summary, [field]: undefined }), field).toBe(false);
+      }
+      expect(marketSummaryResponseSchema.safeParse({ symbols: [summary] }).success).toBe(false);
+      expect(marketSummaryResponseSchema.safeParse({ ts: now }).success).toBe(false);
     });
   });
 });
