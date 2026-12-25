@@ -1,0 +1,247 @@
+# Identidad visual — V1.0
+
+Fecha: 2026-12-23 · Decisiones: D-38, D-39 y respuestas del Gerente a la tarea 2 · Dueño: Diseño UI.
+
+Esta guía fija color, logo, letra, espacio y piezas. Se ve funcionando en
+[`docs/web/bocetos/identidad-v1.html`](../bocetos/identidad-v1.html): ábrela en el navegador, sin
+instalar nada. No define el orden de la pantalla: eso es el boceto de la terminal (tarea 3). Tampoco
+cambia la app: los valores entran a `index.css` en la tarea 4.
+
+## La idea
+
+Una terminal oscura y densa, con **un color para cada significado**:
+
+| Color          | Qué dice                                             |
+| -------------- | ---------------------------------------------------- |
+| Naranja        | Esto es COIN, y aquí estás                           |
+| Verde y rojo   | El precio sube o baja. Siempre con flecha y signo    |
+| Azul claro     | Aquí está el teclado (foco)                          |
+| Amarillo       | Atención: un aviso o un error, con ícono y texto     |
+| Los otros seis | Líneas de indicadores, siempre con su nombre y valor |
+
+## Qué tomamos de la referencia y qué no
+
+Las capturas del dueño del proyecto no están en el repo, porque son de un tercero. Esto es lo que
+pidió, con nuestras palabras, y cómo queda en lo nuestro.
+
+| Pedido                                 | Cómo queda aquí                                                                                                                      | Lo construye                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| R1 Todo crece igual con el zoom        | Medidas en `rem`; en `px` solo las líneas de 1 px y el trazo de la gráfica. La gráfica ocupa lo que sobra al abrir o cerrar el panel | Frontend Terminal                                 |
+| R2 Logo grande arriba a la izquierda   | Logo propio de 34 px de alto en escritorio y 30 px en celular                                                                        | Diseño UI (dibujo), Frontend Terminal (lugar)     |
+| R3 Máximo y mínimo visibles escritos   | Número en `--text` unido a la vela por una línea de 20 px. Se pone del lado donde haya espacio                                       | Gráficas                                          |
+| R4 Paneles de cualquier alto           | Divisor con agarradera, más un botón de ampliar que deja el panel solo                                                               | Gráficas                                          |
+| R5 Cada indicador con su eje Y         | Un panel, un eje, a la derecha. Si dos comparten panel, el segundo eje va a la izquierda                                             | Gráficas                                          |
+| R6 Ojo, engranaje y X                  | En cada fila de la leyenda. “Indicadores N” pliega y despliega la lista                                                              | Gráficas                                          |
+| R7 Barra derecha con íconos y pestañas | Carril de 52 px con un ícono por pestaña y panel de 320 px. En celular, el carril es una fila con nombres debajo de la gráfica       | Frontend Terminal                                 |
+| R8 Seguimiento                         | Categorías arriba. Cada fila: símbolo, nombre, mini-gráfica de 24 h, precio y cambio                                                 | Frontend Terminal; los datos, Datos de Mercado    |
+| R9 Árbol de objetos                    | Grupos “Gráfica principal”, “Dibujos” y “Panel N”. Su ojo es el mismo de la leyenda                                                  | Gráficas (contenido), Frontend Terminal (pestaña) |
+
+No tomamos su nombre, logo, textos, íconos, ilustraciones ni colores: ningún valor de esta guía es
+igual a uno suyo. Tampoco sus barras en celular, que se cortan a 360 px. No entran ahora el libro de
+órdenes, las alertas, el editor de scripts ni los mapas de liquidez.
+
+## Color
+
+El número entre paréntesis es el contraste más bajo sobre los tres fondos; en los indicadores, sobre
+`--surface`. El texto pide 4,5 y los bordes, líneas e íconos piden 3. Ninguna variable que ya existe
+cambia de nombre.
+
+### Fondos y texto
+
+| Variable    | Uso                                 | Oscuro            | Claro             | Frente a hoy     |
+| ----------- | ----------------------------------- | ----------------- | ----------------- | ---------------- |
+| `--bg`      | Fondo de la página                  | `#090c11`         | `#f4f5f7`         | cambia en oscuro |
+| `--surface` | Paneles y gráfica                   | `#10141b`         | `#ffffff`         | cambia en oscuro |
+| `--raised`  | Fila elegida, menús, campo al pasar | `#1b212b`         | `#eaedf1`         | cambia en oscuro |
+| `--line`    | Separa paneles; no bordea controles | `#2a313d`         | `#d5d9e0`         | cambia en oscuro |
+| `--control` | Borde de campos y botones           | `#707a8a` (3,72)  | `#7a8391` (3,26)  | igual            |
+| `--text`    | Texto principal y cifras            | `#e8ebf0` (13,52) | `#14181f` (15,15) | igual            |
+| `--muted`   | Texto secundario y ejes             | `#9aa4b2` (6,41)  | `#566070` (5,41)  | igual            |
+
+### Marca, precio y avisos
+
+| Variable       | Uso                                        | Oscuro           | Claro            | Frente a hoy     |
+| -------------- | ------------------------------------------ | ---------------- | ---------------- | ---------------- |
+| `--brand`      | Logo, botón principal y marca de selección | `#ff9020` (7,13) | `#d86702` (3,05) | nueva            |
+| `--brand-text` | Naranja para texto                         | `#ff9020` (7,13) | `#aa4d0a` (4,73) | nueva            |
+| `--on-brand`   | Texto encima del naranja                   | `#10141b` (8,13) | `#10141b` (5,15) | nueva            |
+| `--up`         | Sube, ganancia, Comprar                    | `#3ddc97` (9,14) | `#00644c` (6,10) | cambia           |
+| `--down`       | Baja, pérdida, Vender                      | `#f65b72` (5,12) | `#9e0412` (7,21) | cambia           |
+| `--accent`     | Foco del teclado y línea de precio         | `#93bbfb` (8,26) | `#0844b0` (7,25) | cambia           |
+| `--warn-bg`    | Fondo de un aviso                          | `#3a2e0a`        | `#fdf0d5`        | cambia en oscuro |
+| `--warn-text`  | Texto de un aviso                          | `#f4dc8c` (9,81) | `#7a4b00` (6,56) | cambia en oscuro |
+
+`--on-brand` no estaba en el plan. Hace falta porque el texto blanco sobre el naranja no se lee: da
+2,26 en oscuro y 3,58 en claro.
+
+En claro, el verde y el rojo son más oscuros que hoy. El naranja ocupa el tono medio, y la forma de
+separarlos es bajarlos a ellos. Además se leen mejor a pleno sol.
+
+### Dónde va el naranja
+
+- **Sí:** la C del logo, el botón principal que no compra ni vende (“Entrar”), y la marca de
+  selección: una línea de 2 o 3 px en la pestaña activa, la fila elegida y tu puesto en el ranking.
+- **Nunca:** velas, ganancias y pérdidas, Comprar, Vender, avisos, errores ni líneas de indicadores.
+- En el tema claro, `--brand-text` no se pone junto a cifras: con el rojo solo se separa 11,3.
+
+### Indicadores
+
+| Variable    | Oscuro            | Claro             | Tono     |
+| ----------- | ----------------- | ----------------- | -------- |
+| `--chart-1` | `#0a9dc4` (5,82)  | `#008fb5` (3,75)  | Cian     |
+| `--chart-2` | `#f5e424` (14,06) | `#866200` (5,58)  | Amarillo |
+| `--chart-3` | `#a243d3` (3,76)  | `#7d0ad4` (7,32)  | Violeta  |
+| `--chart-4` | `#fa86f8` (8,63)  | `#ec02a4` (4,10)  | Rosa     |
+| `--chart-5` | `#1464ff` (3,77)  | `#485ffb` (4,87)  | Azul     |
+| `--chart-6` | `#e3e7ec` (14,85) | `#1e242d` (15,60) | Neutro   |
+
+- Se asignan en orden: el primer indicador usa el 1, el segundo el 2. Si se quita uno, los demás
+  conservan su color.
+- Son para líneas de 1,5 a 2 px, no para rellenar áreas ni para texto.
+- El color nunca va solo: cada línea lleva su nombre y su valor en la leyenda, y su etiqueta en el
+  eje.
+- El histograma del MACD usa `--up` y `--down` al 75 %.
+
+### Qué tan distintos son
+
+Distancia entre colores: visión normal / la peor entre no ver bien el rojo o el verde / no ver bien
+el azul. Con 15 se distinguen de un vistazo. Con 8 alcanza para daltonismo, y con 6 también si hay
+nombre y valor al lado.
+
+| Se comparan                              | Oscuro             | Claro              |
+| ---------------------------------------- | ------------------ | ------------------ |
+| Verde y rojo                             | 35,6 / 10,5 / 38,9 | 25,4 / 8,2 / 26,9  |
+| Naranja y rojo                           | 15,5 / 11,8 / 8,9  | 21,0 / 20,1 / 17,3 |
+| Naranja y verde                          | 26,3 / 11,0 / 31,3 | 29,4 / 13,0 / 33,4 |
+| Indicadores contra verde, rojo y naranja | 18,6 / 12,0 / 7,8  | 15,2 / 7,1 / 6,6   |
+| Los seis indicadores entre sí            | 18,5 / 7,0 / 6,6   | 15,1 / 6,7 / 6,2   |
+
+Con los colores de hoy, verde y rojo dan 7,9 en oscuro y 6,5 en claro para quien no ve bien el rojo o
+el verde. Los nuevos mejoran a 10,5 y 8,2.
+
+## Logo
+
+La C es una moneda abierta y la I es una vela. En espacios pequeños queda el símbolo: la vela cierra
+la moneda. Son dibujos propios en SVG y no dependen de ninguna fuente.
+
+- Solo la C es naranja; lo demás va en `--text`.
+- Alrededor queda libre, como mínimo, el ancho de la vela.
+- Alto mínimo: 20 px el logo y 16 px el símbolo.
+- No se estira, no lleva sombra ni degradado, y no va sobre una foto.
+- “Trading Labs” va al lado, en la letra del sistema.
+- No es un logo oficial del congreso ni de EAFIT (D-07).
+
+## Letra
+
+La del sistema, sin descargar nada. Dos pesos: 400 y 600. Toda cifra lleva `tabular-nums`, para que
+no baile al cambiar.
+
+| Tamaño             | Uso                                                           |
+| ------------------ | ------------------------------------------------------------- |
+| 0,6875 rem (11 px) | Ejes, horas y etiquetas de la gráfica                         |
+| 0,75 rem (12 px)   | Texto secundario, leyendas y cambios en %                     |
+| 0,8125 rem (13 px) | Texto base en escritorio                                      |
+| 0,875 rem (14 px)  | Texto base en celular y títulos de panel                      |
+| 1 rem (16 px)      | Campos (con menos, el iPhone hace zoom solo) y símbolo activo |
+| 1,25 rem (20 px)   | Último precio y títulos de pantalla                           |
+| 1,75 rem (28 px)   | Patrimonio                                                    |
+
+## Espacio, esquinas y alturas
+
+- **Espacio:** múltiplos de 4 px. 8 dentro de una fila, 12 en los bordes de un panel, 32 entre
+  secciones.
+- **Esquinas:** 4 px en botones y campos, 8 px en menús y diálogos. Los paneles no se redondean ni
+  flotan: se separan con una línea `--line` de 1 px.
+- **Alturas:** hoy hay siete, de 32 a 56 px. Quedan estas:
+
+| Control                             | Escritorio | Celular |
+| ----------------------------------- | ---------- | ------- |
+| Ícono dentro de una fila            | 24 px      | 44 px   |
+| Pestaña o temporalidad              | 32 px      | 44 px   |
+| Botón y campo                       | 36 px      | 44 px   |
+| Comprar y Vender (llevan el precio) | 48 px      | 48 px   |
+
+## Íconos
+
+Dibujos propios en una cuadrícula de 20, con trazo de 1,5 y puntas rectas, como el corte de la C.
+Usan `currentColor`. Un botón que solo tiene ícono lleva su nombre para el lector de pantalla y al
+pasar el cursor. Reemplazan los caracteres Unicode de hoy.
+
+## Estados
+
+| Estado        | Cómo se ve                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| Al pasar      | El relleno se aclara un 14 % hacia blanco. Sin relleno, el fondo pasa a `--raised`             |
+| Foco          | Borde de 2 px en `--accent`, a 2 px del control. Nunca se quita                                |
+| Deshabilitado | Fondo `--raised`, texto `--muted` y borde punteado. Sin transparencia: se tiene que poder leer |
+| Cargando      | Anillo y verbo (“Enviando”). El botón no cambia de ancho ni acepta otro toque                  |
+| Error         | Borde de 2 px en `--warn-text`, ícono y una frase que dice qué pasó                            |
+
+Al pasar se aclara, no se oscurece: oscurecido, el botón naranja del tema claro bajaba a 4,12.
+
+**El texto de ejemplo de un campo vacío va en `--muted`.** Si nadie le pone color, Tailwind usa el del
+texto a la mitad, y en claro da 3,37 sobre `--surface`: no llega a 4,5.
+
+**Un error no va en rojo, y un “todo bien” no va en verde.** Verde y rojo son solo para el precio, las
+ganancias, Comprar y Vender. Hoy usan rojo para errores `retry-line.tsx`, `ranking-view.tsx`,
+`order-ticket.tsx`, `ticket-result.tsx` y `history-view.tsx`; y usan verde para decir que todo salió
+bien `ticket-result.tsx` y `connection-status.tsx`. Se cambian al rehacer cada pantalla.
+
+## Reglas de la gráfica
+
+- **Etiqueta de valor en el eje:** fondo `--raised`, texto `--text` y un borde de 3 px con el color
+  de la línea. La del último precio va rellena con `--up` o `--down` y el texto en `--surface`.
+- **No sirve la etiqueta automática de Lightweight Charts.** Elige sola blanco o negro, y da 3,15
+  sobre `--down` en oscuro, 3,16 y 3,75 sobre `--chart-1`, y 4,10 sobre `--chart-4` en claro. Se
+  dibuja con `priceAxisViews()`, que deja elegir `textColor` y `backColor`.
+- **Paneles:** la librería ya trae `enableResize`, `separatorColor`, `separatorHoverColor` y
+  `setHeight()`. En celular, la zona para arrastrar el divisor mide 44 px aunque se vea más delgada.
+- **Leyenda:** con fondo, para que se lea encima de las velas. En celular empieza plegada, y el ojo,
+  el engranaje y la X aparecen al tocar el nombre del indicador.
+- **Oculto:** ojo tachado y nombre en `--muted`, igual en la leyenda y en el árbol.
+- **Cambio de 0,00 %:** en `--muted` y sin flecha.
+- **Logo de TradingView:** la librería lo pone abajo a la izquierda del último panel, con 35 × 19 px.
+  No se quita ni se tapa.
+
+## Tema oscuro y claro
+
+Se entra en oscuro, y un botón pasa a claro. Ya no decide el sistema operativo.
+
+- `index.css`: los valores oscuros van en `:root` y los claros en `[data-theme='light']`, cada uno
+  con su `color-scheme`.
+- El botón pone `data-theme` en `<html>` y guarda la elección en `localStorage`, con la clave
+  `coin.theme`. Si el almacenamiento falla, queda en oscuro.
+- La gráfica se repinta cuando cambia `data-theme`. Hoy escucha al sistema operativo y solo repinta
+  fondo y rejilla: las velas y la línea conservan los colores viejos hasta cambiar de símbolo.
+
+**Orden:** primero los valores (Diseño UI), después la gráfica (Gráficas) y al final el botón
+(Frontend Terminal). Así nunca se ve a medias.
+
+## Qué hace cada agente con esta guía
+
+| Agente            | Qué necesita de aquí                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| Diseño UI         | Boceto de la terminal (tarea 3). Después valores, íconos, logo y componentes base (tarea 4)           |
+| Gráficas          | R3 a R6, contenido de R9, `--chart-1` a `--chart-6`, etiquetas del eje y repintado al cambiar el tema |
+| Frontend Terminal | R1, R2, R7, R8, botón de tema y errores sin rojo. Espera el boceto                                    |
+| Datos de Mercado  | Cambio de 24 h y puntos de la mini-gráfica (R8)                                                       |
+| Arquitecto        | Contrato de esos dos datos en `packages/shared/`                                                      |
+| QA                | Nombres `data-testid` de las piezas nuevas, y repetir estas medidas con la app real                   |
+
+## Cómo se midió
+
+- **Contraste:** fórmula de WCAG 2.x, truncado a dos decimales.
+- **Distancia:** OKLab × 100. Daltonismo simulado con Machado, Oliveira y Fernandes (2009), severidad
+  completa.
+- **La muestra, en Chromium a 1280 × 800 y 360 × 740, en los dos temas:** todo el texto visible da 4,5
+  o más; de 50 a 400 % de zoom no hay scroll horizontal; en celular ningún control mide menos de
+  44 px; y el foco se ve en las 42 paradas del teclado.
+
+Límites que conviene saber:
+
+- Es una simulación. No se probó con personas con daltonismo.
+- El sexto color es un neutro a propósito. El otro tono libre era un verde lima, y el verde es solo
+  para subir.
+- En oscuro, los colores 2, 4 y 6 son más claros de lo recomendado para áreas grandes. Por eso son
+  solo para líneas.
+- Estas medidas son de la muestra. En la app hay que repetirlas al entrar los valores.
