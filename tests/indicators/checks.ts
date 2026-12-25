@@ -290,6 +290,11 @@ export function checkEma(name: string, ema: typeof control.ema): void {
   });
 }
 
+const bollingerArb = fc.record({
+  period: fc.integer({ min: 2, max: 40 }),
+  width: fc.constantFrom(1, 1.5, 2, 3),
+});
+
 export function checkBollinger(name: string, bollinger: typeof control.bollinger): void {
   describe(`Bollinger: ${name}`, () => {
     it('da lo que sale a mano: la desviación se divide entre N', () => {
@@ -313,11 +318,12 @@ export function checkBollinger(name: string, bollinger: typeof control.bollinger
 
     it('en una subida o bajada pareja, las bandas quedan a la distancia exacta', () => {
       fc.assert(
-        fc.property(trendArb, periodArb, ({ candles, step, line, tolerance }, { period }) => {
+        fc.property(trendArb, bollingerArb, ({ candles, step, line, tolerance }, params) => {
+          const { period, width } = params;
           const lag = (step * (period - 1)) / 2;
-          const half = 2 * Math.abs(step) * Math.sqrt((period ** 2 - 1) / 12);
+          const half = width * Math.abs(step) * Math.sqrt((period ** 2 - 1) / 12);
           expectLines(
-            bollinger(candles, { period, width: 2 }),
+            bollinger(candles, params),
             {
               upper: line(period - 1, (close) => close - lag + half),
               middle: line(period - 1, (close) => close - lag),
@@ -349,10 +355,7 @@ export function checkBollinger(name: string, bollinger: typeof control.bollinger
 
     itFollowsTheRules({
       calculate: bollinger,
-      params: fc.record({
-        period: fc.integer({ min: 2, max: 40 }),
-        width: fc.constantFrom(1, 1.5, 2, 3),
-      }),
+      params: bollingerArb,
       first: ({ period }) => ({ upper: period - 1, middle: period - 1, lower: period - 1 }),
     });
   });
@@ -532,16 +535,20 @@ export function checkAdx(name: string, adx: typeof control.adx): void {
 export function checkSqueeze(name: string, squeeze: typeof control.squeeze): void {
   describe(`Squeeze Momentum: ${name}`, () => {
     it('da lo que sale a mano, dentro y fuera de compresión', () => {
-      // Bollinger mide 2 × 2,449 = 4,899 a cada lado. Keltner, 1,5 × 3,333 = 5 con mechas de 1: la
-      // contiene. Con mechas de 0,5 mide 1,5 × 2,667 = 4: ya no.
-      for (const { wick, on } of [
-        { wick: 1, on: 1 },
-        { wick: 0.5, on: 0 },
+      // La desviación es 2,449. El rango promedio es 3,333 con mechas de 1 y 2,667 con mechas de 0,5.
+      // Hay compresión si `bands` desviaciones miden menos que `channel` rangos.
+      for (const { wick, bands, channel, on } of [
+        { wick: 1, bands: 2, channel: 1.5, on: 1 }, // 4,899 y 5
+        { wick: 0.5, bands: 2, channel: 1.5, on: 0 }, // 4,899 y 4
+        { wick: 1, bands: 2.5, channel: 1.5, on: 0 }, // 6,124 y 5
+        { wick: 0.5, bands: 1.5, channel: 1.5, on: 1 }, // 3,674 y 4
+        { wick: 1, bands: 2, channel: 1, on: 0 }, // 4,899 y 3,333
+        { wick: 0.5, bands: 2, channel: 2, on: 1 }, // 4,899 y 5,333
       ]) {
         const candles = fromHighLowClose(
           [10, 10, 10, 13, 16].map((close) => [close + wick, close - wick, close]),
         );
-        expectLines(squeeze(candles, { period: 3, bands: 2, channel: 1.5 }), {
+        expectLines(squeeze(candles, { period: 3, bands, channel }), {
           momentum: [null, null, null, null, 37 / 12],
           on: [null, null, null, null, on],
         });
