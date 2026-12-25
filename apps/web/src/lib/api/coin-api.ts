@@ -4,12 +4,14 @@ import {
   LEADERBOARD_PATH,
   LOGIN_PATH,
   LOGOUT_PATH,
+  MARKET_SUMMARY_PATH,
   ORDERS_PATH,
   accountResponseSchema,
   candlesResponseSchema,
   closePositionPath,
   leaderboardResponseSchema,
   loginResponseSchema,
+  marketSummaryResponseSchema,
   orderSchema,
   ordersResponseSchema,
   type CandleInterval,
@@ -126,6 +128,16 @@ export function createCoinApi(client: ApiClient) {
         path: CANDLES_PATH,
         query: { symbol, interval, from, to, limit },
         schema: candlesResponseSchema,
+        signal,
+      });
+    },
+
+    /** `GET /market/summary` (contrato 2.2): las últimas 24 h de todos los símbolos, sin sesión. */
+    getMarketSummary(signal?: AbortSignal) {
+      return client.request({
+        service: 'market',
+        path: MARKET_SUMMARY_PATH,
+        schema: marketSummaryResponseSchema,
         signal,
       });
     },
