@@ -13,6 +13,7 @@ import {
   startDerived,
   type DerivedCandle,
 } from './candles/derive.js';
+import { VolumeLedger, type VolumePeriod } from './candles/volume-ledger.js';
 
 export type CandleUpdate = {
   /** Vela en curso de cada intervalo tras el tick, empezando por la de 1m. */
@@ -21,7 +22,16 @@ export type CandleUpdate = {
   closed: Candle[];
 };
 
+export type KlineUpdate = {
+  /** Velas terminadas que hay que guardar, o volver a guardar con su volumen final. */
+  closed: Candle[];
+  /** Velas mayores que terminan con este minuto sin tener aquí todos sus minutos. */
+  incomplete: VolumePeriod[];
+};
+
 const MINUTE_MS = CANDLE_INTERVAL_MS['1m'];
+/** Velas de 1m terminadas que se recuerdan: el cierre de Binance llega segundos después. */
+const RECENT_MINUTES = 3;
 
 const key = (symbol: InstrumentSymbol, interval: CandleInterval) => `${symbol}|${interval}`;
 
@@ -30,7 +40,9 @@ const sameOhlc = (a: Candle, b: Candle) =>
 
 /**
  * Construye en memoria la vela en curso de cada símbolo e intervalo. Los ticks arman la de 1m; la
- * de 1m arma las de 5m, 15m, 1h, 4h y 1d (paso 3), así que todas salen de la misma fuente.
+ * de 1m arma las de 5m, 15m, 1h, 4h y 1d (paso 3), así que todas salen de la misma fuente. El OHLC
+ * es el punto medio de los ticks; el volumen, el que da Binance por minuto (`VolumeLedger`), y se
+ * pone en cada vela al entregarla.
  */
 export class CandleAggregator {
   /** Vela de 1m en curso por símbolo. */
@@ -39,6 +51,9 @@ export class CandleAggregator {
   private readonly derived = new Map<string, DerivedCandle>();
   /** Última vela mayor terminada aquí: el historial de una reconexión todavía puede completarla. */
   private readonly lastClosed = new Map<string, DerivedCandle>();
+  private readonly volumes = new VolumeLedger();
+  /** Últimas velas de 1m terminadas por símbolo. */
+  private readonly recent = new Map<InstrumentSymbol, Candle[]>();
 
   update(tick: Tick): CandleUpdate {
     const openTime = periodStart('1m', tick.ts);
@@ -68,14 +83,57 @@ export class CandleAggregator {
         high: tick.last,
         low: tick.last,
         close: tick.last,
-        // Sin volumen en vivo en V0.1 (D-28).
         volume: 0,
       };
-      if (previous) closed.push(previous);
+      if (previous) {
+        closed.push(previous);
+        this.remember(previous);
+      }
     }
     this.minutes.set(tick.symbol, minute);
     closed.push(...this.addLiveMinute(minute));
-    return { candles: this.currentCandles(tick.symbol), closed };
+    return { candles: this.currentCandles(tick.symbol), closed: this.withVolumes(closed) };
+  }
+
+  /** Volumen que Binance da para una vela mayor terminada: con él sale desde ahora. */
+  confirmVolume({ symbol, interval, openTime }: VolumePeriod, volume: number): void {
+    this.volumes.confirm(symbol, interval, openTime, volume);
+  }
+
+  /**
+   * Kline de 1m de Binance. Siempre deja su volumen; las velas en curso lo toman al leerse. Al
+   * cerrar (`final`), devuelve las velas ya terminadas que lo incluyen para guardarlas otra vez. Si
+   * ese minuto no tuvo ningún tick aquí, la vela sale del kline, como saldría del historial.
+   */
+  applyKline(kline: Candle, final: boolean): KlineUpdate {
+    const { symbol, openTime } = kline;
+    this.volumes.record(symbol, openTime, kline.volume, final);
+    if (!final) return { closed: [], incomplete: [] };
+
+    const current = this.minutes.get(symbol);
+    const closed: Candle[] = [];
+    if (!current || openTime > current.openTime) {
+      // Binance cerró un minuto sin ningún tick aquí: la vela que estaba en curso terminó.
+      if (current) {
+        closed.push(current);
+        this.remember(current);
+      }
+      this.minutes.set(symbol, kline);
+      closed.push(kline, ...this.addLiveMinute(kline));
+    } else if (openTime < current.openTime) {
+      const minute = this.recent.get(symbol)?.find((candle) => candle.openTime === openTime);
+      if (minute) {
+        closed.push(minute);
+      } else {
+        this.remember(kline);
+        closed.push(kline, ...this.foldHistory([kline]));
+      }
+      closed.push(...this.closedPeriodsOf(symbol, openTime));
+    }
+    return {
+      closed: this.withVolumes(closed),
+      incomplete: this.incompleteEndingAt(symbol, openTime),
+    };
   }
 
   /**
@@ -91,6 +149,9 @@ export class CandleAggregator {
       .sort((a, b) => a.openTime - b.openTime);
     const first = ordered[0];
     if (!first) return [];
+    for (const minute of ordered) {
+      this.volumes.record(minute.symbol, minute.openTime, minute.volume, true);
+    }
     const historyStart = first.openTime;
     const closed: Candle[] = [];
 
@@ -145,25 +206,26 @@ export class CandleAggregator {
         newestGap && (!last || newestGap.candle.openTime > last.candle.openTime) ? newestGap : last;
       if (newest) this.lastClosed.set(k, newest);
     }
-    return closed;
+    return this.withVolumes(closed);
   }
 
   /**
    * Siembra la vela en curso con la de Binance (paso 2), para que la vela del arranque o de después
    * de una caída tenga su open, high y low reales. Más nueva que la actual: la reemplaza sin darla
    * por terminada (la versión terminada llega con el mismo historial). Misma vela: open de
-   * Binance, high y low extremos de las dos, close del último tick. Más vieja: se ignora. El
-   * volumen sigue en 0 (D-28). Una vela de 1m sembrada también se suma a las mayores: devuelve las
-   * mayores que eso dio por terminadas.
+   * Binance, high y low extremos de las dos, close del último tick. Más vieja: se ignora. Una vela
+   * de 1m sembrada también se suma a las mayores: devuelve las mayores que eso dio por terminadas.
+   * `now` es cuándo respondió Binance: su volumen de una vela mayor llega hasta ese minuto.
    */
-  seed(candle: Candle): Candle[] {
+  seed(candle: Candle, now = Date.now()): Candle[] {
     if (candle.interval === '1m') {
       const current = this.minutes.get(candle.symbol);
       if (current && candle.openTime < current.openTime) return [];
+      this.volumes.record(candle.symbol, candle.openTime, candle.volume, false);
       this.minutes.set(
         candle.symbol,
         !current || candle.openTime > current.openTime
-          ? { ...candle, volume: 0 }
+          ? candle
           : {
               ...current,
               open: candle.open,
@@ -171,21 +233,22 @@ export class CandleAggregator {
               low: Math.min(current.low, candle.low, candle.open),
             },
       );
-      return this.addLiveMinute(this.minutes.get(candle.symbol)!);
+      return this.withVolumes(this.addLiveMinute(this.minutes.get(candle.symbol)!));
     }
 
     const k = key(candle.symbol, candle.interval);
     const current = this.derived.get(k);
+    if (current && candle.openTime < current.candle.openTime) return [];
+    this.volumes.seed(candle.symbol, candle.interval, candle.openTime, candle.volume, now);
     if (!current || candle.openTime > current.candle.openTime) {
       // El open de Binance es el del período entero: ningún minuto lo cambia después.
       this.derived.set(k, {
-        candle: { ...candle, volume: 0 },
+        candle,
         firstMinute: Number.NEGATIVE_INFINITY,
         lastMinute: candle.openTime,
       });
       return [];
     }
-    if (candle.openTime < current.candle.openTime) return [];
     this.derived.set(k, {
       candle: {
         ...current.candle,
@@ -214,8 +277,37 @@ export class CandleAggregator {
 
   /** Vela en curso del símbolo e intervalo, si ya hubo ticks o semilla. */
   currentCandle(symbol: InstrumentSymbol, interval: CandleInterval): Candle | undefined {
-    if (interval === '1m') return this.minutes.get(symbol);
-    return this.derived.get(key(symbol, interval))?.candle;
+    const candle =
+      interval === '1m'
+        ? this.minutes.get(symbol)
+        : this.derived.get(key(symbol, interval))?.candle;
+    return candle && this.stamp(candle);
+  }
+
+  /** Vela en curso o recién terminada que empieza en `openTime`. */
+  candleAt(
+    symbol: InstrumentSymbol,
+    interval: CandleInterval,
+    openTime: number,
+  ): Candle | undefined {
+    const k = key(symbol, interval);
+    const candidates =
+      interval === '1m'
+        ? [this.minutes.get(symbol), ...(this.recent.get(symbol) ?? [])]
+        : [this.derived.get(k)?.candle, this.lastClosed.get(k)?.candle];
+    const found = candidates.find((candle) => candle?.openTime === openTime);
+    return found && this.stamp(found);
+  }
+
+  /**
+   * `openTime` del minuto anterior al que está en curso, si Binance dio volumen de él y su cierre
+   * todavía no llega.
+   */
+  awaitingFinal(symbol: InstrumentSymbol): number | undefined {
+    const current = this.minutes.get(symbol);
+    if (!current) return undefined;
+    const previous = current.openTime - MINUTE_MS;
+    return this.volumes.awaitingFinal(symbol, previous) ? previous : undefined;
   }
 
   private currentCandles(symbol: InstrumentSymbol): Candle[] {
@@ -224,7 +316,7 @@ export class CandleAggregator {
       const current = this.derived.get(key(symbol, interval));
       return current ? [current.candle] : [];
     });
-    return minute ? [minute, ...derived] : derived;
+    return this.withVolumes(minute ? [minute, ...derived] : derived);
   }
 
   /** Suma la vela de 1m en curso a las mayores y devuelve las que cambiaron de período. */
@@ -246,5 +338,39 @@ export class CandleAggregator {
       // Un minuto de un período ya terminado no reabre la vela mayor.
     }
     return closed;
+  }
+
+  /** Velas mayores ya terminadas aquí que contienen ese minuto. */
+  private closedPeriodsOf(symbol: InstrumentSymbol, openTime: number): Candle[] {
+    return DERIVED_INTERVALS.flatMap((interval) => {
+      const last = this.lastClosed.get(key(symbol, interval));
+      return last?.candle.openTime === periodStart(interval, openTime) ? [last.candle] : [];
+    });
+  }
+
+  private incompleteEndingAt(symbol: InstrumentSymbol, openTime: number): VolumePeriod[] {
+    return DERIVED_INTERVALS.flatMap((interval) => {
+      const start = periodStart(interval, openTime);
+      const ends = openTime + MINUTE_MS === start + CANDLE_INTERVAL_MS[interval];
+      return ends && !this.volumes.complete(symbol, interval, start)
+        ? [{ symbol, interval, openTime: start }]
+        : [];
+    });
+  }
+
+  private remember(minute: Candle): void {
+    const recent = this.recent.get(minute.symbol) ?? [];
+    recent.push(minute);
+    if (recent.length > RECENT_MINUTES) recent.shift();
+    this.recent.set(minute.symbol, recent);
+  }
+
+  private stamp(candle: Candle): Candle {
+    const { symbol, interval, openTime } = candle;
+    return { ...candle, volume: this.volumes.volume(symbol, interval, openTime) };
+  }
+
+  private withVolumes(candles: readonly Candle[]): Candle[] {
+    return candles.map((candle) => this.stamp(candle));
   }
 }

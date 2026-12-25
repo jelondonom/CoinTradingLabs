@@ -2,6 +2,10 @@
 export const terminal = {
   'app.name': 'COIN Trading Labs',
   'app.shortName': 'COIN',
+  // Texto del archivo NOTICE de lightweight-charts 5.3.0: su licencia pide mostrarlo. El paquete de
+  // npm no lo trae; al actualizar la librería se compara con el de su repositorio en GitHub.
+  'app.chartNotice':
+    'Gráfica: TradingView Lightweight Charts™ · Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/',
   'account.initialBalance': 'Saldo inicial',
   'account.title': 'Tu cuenta',
   'account.balance': 'Disponible',
@@ -204,6 +208,7 @@ export const terminal = {
   'errors.timeout': 'El servidor tardó demasiado en responder. Intenta de nuevo.',
   'errors.unexpectedResponse': 'Recibimos una respuesta inesperada. Intenta de nuevo.',
   'errors.unknown': 'Algo salió mal. Intenta de nuevo.',
+  'errors.chartFailed': 'No pudimos mostrar la gráfica. El resto de la terminal sigue funcionando.',
   'time.second': '{n} segundo',
   'time.seconds': '{n} segundos',
   'time.minute': '{n} minuto',

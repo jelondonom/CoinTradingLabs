@@ -1,7 +1,7 @@
 import { tickSchema } from '@coin/shared';
 import { describe, expect, it } from 'vitest';
-import { FUTURES_MESSAGES, SPOT_MESSAGES } from './binance.fixtures.js';
-import { normalizeBookTicker } from './binance.js';
+import { FUTURES_KLINE, FUTURES_MESSAGES, SPOT_KLINE, SPOT_MESSAGES } from './binance.fixtures.js';
+import { normalizeBookTicker, normalizeKline } from './binance.js';
 
 const RECEIVED_AT = 1_794_847_990_000;
 
@@ -86,6 +86,55 @@ describe('normalizeBookTicker', () => {
       reason: 'invalid_price',
     });
     expect(normalizeBookTicker('spot', crossed, RECEIVED_AT)).toEqual({
+      ok: false,
+      reason: 'invalid_price',
+    });
+  });
+});
+
+describe('normalizeKline', () => {
+  it('convierte klines reales de spot y futuros, con su volumen y si ya cerraron', () => {
+    expect(normalizeKline('spot', SPOT_KLINE)).toEqual({
+      ok: true,
+      final: false,
+      candle: {
+        symbol: 'BTCUSD',
+        interval: '1m',
+        openTime: 1_798_101_540_000,
+        open: 48200.46,
+        high: 48200.46,
+        low: 48136.03,
+        close: 48136.04,
+        volume: 26.56109,
+      },
+    });
+    expect(normalizeKline('futures', FUTURES_KLINE.replace('"x":false', '"x":true'))).toMatchObject(
+      {
+        ok: true,
+        final: true,
+        candle: { symbol: 'XAUUSD', close: 3660.95, volume: 75.098 },
+      },
+    );
+  });
+
+  it('rechaza otro intervalo, un símbolo ajeno, un minuto desalineado o precios imposibles', () => {
+    expect(normalizeKline('spot', 'basura')).toEqual({ ok: false, reason: 'invalid_json' });
+    expect(normalizeKline('spot', SPOT_MESSAGES[0])).toEqual({
+      ok: false,
+      reason: 'invalid_shape',
+    });
+    expect(normalizeKline('spot', SPOT_KLINE.replace('"i":"1m"', '"i":"5m"'))).toEqual({
+      ok: false,
+      reason: 'invalid_shape',
+    });
+    expect(normalizeKline('futures', SPOT_KLINE)).toEqual({ ok: false, reason: 'unknown_symbol' });
+    expect(
+      normalizeKline('spot', SPOT_KLINE.replace('1798101540000,"T"', '1798101540001,"T"')),
+    ).toEqual({
+      ok: false,
+      reason: 'invalid_shape',
+    });
+    expect(normalizeKline('spot', SPOT_KLINE.replace('"h":"48200.46000000"', '"h":"1"'))).toEqual({
       ok: false,
       reason: 'invalid_price',
     });

@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { devPorts, devProxy } from './dev-proxy.js';
+import { licenses } from './licenses.js';
 
 // Mismo `.env` de la raíz que leen la API y market-data (`--env-file-if-exists=../../.env`).
 const rootEnvFile = fileURLToPath(new URL('../../.env', import.meta.url));
@@ -13,7 +14,7 @@ const rootEnv = existsSync(rootEnvFile) ? parseEnv(readFileSync(rootEnvFile, 'ut
 // En desarrollo Vite hace de proxy, igual que Caddy en staging y producción:
 // el navegador siempre habla con un solo origen. `vite preview` usa el mismo proxy.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), licenses()],
   server: {
     port: 5173,
     strictPort: true,

@@ -10,3 +10,9 @@ export const FUTURES_MESSAGES = [
   '{"stream":"nvdausdt@bookTicker","data":{"e":"bookTicker","u":12134744420198,"s":"NVDAUSDT","ps":"NVDAUSDT","b":"159.33000","B":"203.06","a":"159.34000","A":"154.76","T":1794847981057,"E":1794847981058,"st":1}}',
   '{"stream":"aaplusdt@bookTicker","data":{"e":"bookTicker","u":12134744444236,"s":"AAPLUSDT","ps":"AAPLUSDT","b":"353.93000","B":"7.59","a":"353.94000","A":"20.96","T":1794847981181,"E":1794847981181,"st":1}}',
 ] as const;
+
+/** Klines de 1m reales, grabados el 2026-12-24 (spot y la ruta `/market` de futuros). */
+export const SPOT_KLINE =
+  '{"stream":"btcusdt@kline_1m","data":{"e":"kline","E":1798101570015,"s":"BTCUSDT","k":{"t":1798101540000,"T":1798101599999,"s":"BTCUSDT","i":"1m","f":7072551808,"L":7072555334,"o":"48200.46000000","c":"48136.04000000","h":"48200.46000000","l":"48136.03000000","v":"26.56109000","n":3527,"x":false,"q":"1279324.48380310","V":"4.09238000","Q":"197101.56385000","B":"0"}}}';
+export const FUTURES_KLINE =
+  '{"stream":"xauusdt@kline_1m","data":{"e":"kline","E":1798101571012,"s":"XAUUSDT","k":{"t":1798101540000, "T":1798101599999, "s":"XAUUSDT", "i":"1m", "f":299469919, "L":299470293, "o":"3660.30", "c":"3660.95", "h":"3660.96", "l":"3660.10", "v":"75.098", "n":375, "x":false, "q":"274889.66153", "V":"39.943", "Q":"146211.88547", "B":"0"}}}';
