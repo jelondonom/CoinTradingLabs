@@ -33,7 +33,10 @@ export function periodStart(interval: CandleInterval, time: number): number {
   return Math.floor(time / intervalMs) * intervalMs;
 }
 
-/** Vela mayor que empieza con un minuto. Volumen 0 en las derivadas (Gerente, P1 del paso 3). */
+/**
+ * Vela mayor que empieza con un minuto. Aquí solo se arma el OHLC: el volumen lo pone
+ * `CandleAggregator` sumando los minutos (`VolumeLedger`).
+ */
 export function startDerived(interval: DerivedInterval, minute: Candle): DerivedCandle {
   return {
     candle: {

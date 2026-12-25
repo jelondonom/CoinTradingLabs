@@ -1,6 +1,6 @@
 /**
  * Casos aparte del flujo (`docs/qa/data-testid.md`): el monto mínimo (Q9), la venta parcial
- * (`docs/qa/plan.md` §4.4) y el invitado.
+ * (`docs/qa/plan.md` §4.4), cancelar y el invitado.
  */
 import { randomUUID } from 'node:crypto';
 import { MIN_ORDER_USD, orderSchema } from '@coin/shared';
@@ -61,6 +61,61 @@ test('venta parcial: vender parte de la posición la deja abierta y más pequeñ
   expect(Number(left!.quantity)).toBeLessThan(Number(bought!.quantity));
   await showPanel(page, testInfo, 'positions');
   await expect(page.getByTestId(`position-row-${SYMBOL}`)).toBeVisible();
+});
+
+test('cancelar no envía nada: ni la compra ni el cierre', async ({ page }, testInfo) => {
+  await login(page, codeOf(testInfo, 'cancel'));
+  await showPanel(page, testInfo, 'trade');
+  await expect(page.getByTestId('ticket-status')).toHaveAttribute('data-state', 'ready');
+
+  /** Las órdenes y los cierres que salen del navegador. */
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === 'POST' && /\/(orders|close)$/.test(pathname)) sent.push(pathname);
+  });
+
+  await test.step('los montos rápidos escriben el monto', async () => {
+    for (const quick of ['5000', '1000', '100']) {
+      await page.getByTestId(`ticket-quick-${quick}`).click();
+      await expect(page.getByTestId('ticket-amount')).toHaveValue(quick);
+      const pressed = page.locator('[data-testid^="ticket-quick-"][aria-pressed="true"]');
+      await expect(pressed).toHaveCount(1);
+      await expect(pressed).toHaveAttribute('data-testid', `ticket-quick-${quick}`);
+    }
+  });
+
+  await test.step('cancelar la compra', async () => {
+    await page.getByTestId('ticket-buy').click();
+    await expect(page.getByTestId('ticket-confirm')).toBeVisible();
+    await page.getByTestId('ticket-cancel').click();
+    await expect(page.getByTestId('ticket-confirm')).toHaveCount(0);
+    await expect(page.getByTestId('ticket-result')).toHaveCount(0);
+    await expect(page.getByTestId('ticket-amount')).toHaveValue('100');
+  });
+
+  await test.step('comprar de verdad, con el monto rápido, y cancelar el cierre', async () => {
+    await page.getByTestId('ticket-buy').click();
+    await page.getByTestId('ticket-confirm').click();
+    await expect(page.getByTestId('ticket-result')).toHaveAttribute('data-state', 'success');
+
+    await showPanel(page, testInfo, 'positions');
+    await page.getByTestId(`position-close-${SYMBOL}`).click();
+    await expect(page.getByTestId('position-confirm')).toBeVisible();
+    await page.getByTestId('position-cancel').click();
+    await expect(page.getByTestId('position-confirm')).toHaveCount(0);
+    await expect(page.getByTestId('position-result')).toHaveCount(0);
+    await expect(page.getByTestId(`position-row-${SYMBOL}`)).toBeVisible();
+  });
+
+  await test.step('solo salió la compra confirmada, y por 100 USD', async () => {
+    const { positions } = await getAccount(page);
+    expect(positions).toHaveLength(1);
+    // Hasta 1 USD menos, por el redondeo de la cantidad hacia abajo (D-09).
+    const cost = positions[0]!.quantity * positions[0]!.avgEntryPrice;
+    expect(Math.abs(cost - 100)).toBeLessThan(2);
+    expect(sent).toEqual(['/api/orders']);
+  });
 });
 
 test('invitado: ve el mercado en vivo, no puede operar y llega al ingreso', async ({ page }) => {

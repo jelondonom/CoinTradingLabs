@@ -211,8 +211,9 @@ es un cálculo desde la primera vela que Binance entrega de cada símbolo:
 | NFLX y LLY, cerca del 11–12 % de la noche en `stale` aun con umbral de 60 s | Baja      | Gerente    |
 | Licencia de Binance para mostrar precios a terceros (D-08)                  | Alta      | Gerente    |
 
-Pendiente de staging: salida a Binance (2 WS y 2 REST, `docs/infra/p9-guia-gerente.md`, parte C),
-corte real de red, 500 conexiones por 2 horas (QA) y memoria tras 24 horas con `FEED=live`.
+Pendiente de staging: salida a Binance (3 WS y 2 REST, `docs/infra/p9-guia-gerente.md`, parte C;
+el tercero son las velas de futuros, que solo salen por `/market`), corte real de red, 500
+conexiones por 2 horas (QA) y memoria tras 24 horas con `FEED=live`.
 
 ### Primeras 3 tareas para quien me reemplaza
 

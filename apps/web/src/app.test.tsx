@@ -148,6 +148,18 @@ describe('AppView: estados de arranque en data-state y data-value', () => {
   }
 });
 
+describe('AppView: licencia de la gráfica', () => {
+  for (const { name, isDesktop } of WIDTHS) {
+    it(`muestra una vez el aviso de TradingView (${name})`, () => {
+      const html = render(isDesktop);
+      expect(count(html, 'TradingView Lightweight Charts™')).toBe(1);
+      expect(count(html, 'Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/')).toBe(
+        1,
+      );
+    });
+  }
+});
+
 describe('AppView: accesibilidad', () => {
   it('"Saltar al ticket" es la primera parada de Tab en escritorio y lleva a la sección (A1)', () => {
     const html = render(true);

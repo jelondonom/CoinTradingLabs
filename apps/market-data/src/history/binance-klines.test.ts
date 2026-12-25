@@ -40,7 +40,7 @@ describe('parseKlines', () => {
       close: 100.5,
       volume: 12.5,
     });
-    expect(result.current).toMatchObject({ openTime: start + 2 * minute, volume: 0 });
+    expect(result.current).toMatchObject({ openTime: start + 2 * minute, volume: 12.5 });
     expect(result.rejected).toBe(0);
     for (const candle of [...result.closed, result.current]) {
       expect(candleSchema.safeParse(candle).success).toBe(true);
@@ -119,6 +119,28 @@ describe('BinanceKlinesClient', () => {
     expect(error).toBeInstanceOf(BinanceHttpError);
     expect(error).toMatchObject({ status: 429, retryAfterMs: 3000 });
     expect(response.bodyUsed).toBe(true);
+  });
+
+  it('fetchClosed trae la vela terminada de ese openTime, y nada si sigue en curso', async () => {
+    const urls: string[] = [];
+    const client = new BinanceKlinesClient({
+      spotUrl: 'https://spot.test',
+      futuresUrl: 'https://futures.test',
+      fetch: (url) => {
+        urls.push(String(url));
+        return Promise.resolve(jsonResponse([row(1)]));
+      },
+      now: () => now,
+    });
+
+    await expect(client.fetchClosed('BTCUSD', '1m', start + minute)).resolves.toMatchObject({
+      openTime: start + minute,
+      volume: 12.5,
+    });
+    expect(urls[0]).toContain(`startTime=${start + minute}`);
+    expect(urls[0]).toContain('limit=1');
+    // La fila de `now` es la que está en curso; y otra vela no sirve.
+    await expect(client.fetchClosed('BTCUSD', '1m', start)).resolves.toBeUndefined();
   });
 
   it('una respuesta que no es una lista es un error', async () => {

@@ -93,7 +93,7 @@ describe('CandleAggregator', () => {
   });
 
   describe('velas derivadas de las de 1m (paso 3)', () => {
-    it('60 velas de 1m dan una de 1h: open de la primera, extremos, close de la última, volumen 0', () => {
+    it('60 velas de 1m dan una de 1h: open de la primera, extremos, close de la última, volumen 0 sin klines', () => {
       const aggregator = new CandleAggregator();
       const closed: Candle[] = [];
       for (let i = 0; i < 60; i++) {
@@ -165,10 +165,10 @@ describe('CandleAggregator', () => {
       ...prices,
     });
 
-    it('sin vela en curso, la siembra con volumen 0 y los ticks siguen sobre ella', () => {
+    it('sin vela en curso, la siembra con su volumen y los ticks siguen sobre ella', () => {
       const aggregator = new CandleAggregator();
       aggregator.seed(binance(start));
-      expect(aggregator.currentCandle('BTCUSD', '1m')).toEqual({ ...binance(start), volume: 0 });
+      expect(aggregator.currentCandle('BTCUSD', '1m')).toEqual(binance(start));
 
       const update = aggregator.update(tick(140, start + 30_000));
       expect(of(update, '1m')).toMatchObject({
@@ -176,7 +176,7 @@ describe('CandleAggregator', () => {
         high: 140,
         low: 90,
         close: 140,
-        volume: 0,
+        volume: 55,
       });
     });
 
@@ -191,7 +191,7 @@ describe('CandleAggregator', () => {
         high: 135,
         low: 90,
         close: 135,
-        volume: 0,
+        volume: 55,
       });
     });
 
@@ -233,7 +233,8 @@ describe('CandleAggregator', () => {
     it('una vela mayor de Binance fija el open del período: ni el historial ni los ticks lo cambian', () => {
       const aggregator = new CandleAggregator();
       aggregator.update(tick(100, ten + 30 * minute));
-      aggregator.seed(binance(ten, '1h'));
+      // Binance responde a las 10:30: su volumen de la hora ya incluye el minuto 10.
+      aggregator.seed(binance(ten, '1h'), ten + 30 * minute);
       aggregator.foldHistory([oneMinute(ten + 10 * minute, { open: 80, high: 85, low: 80 })]);
       aggregator.update(tick(101, ten + 30 * minute + 5_000));
 
@@ -243,7 +244,7 @@ describe('CandleAggregator', () => {
         high: 130,
         low: 80,
         close: 101,
-        volume: 0,
+        volume: 55,
       });
     });
   });
@@ -274,7 +275,8 @@ describe('CandleAggregator', () => {
           high: 150,
           low: 100,
           close: 140,
-          volume: 0,
+          // Los tres minutos de esa hora que trae el historial, de 7 cada uno.
+          volume: 21,
         },
       ]);
       // La de 11:00 sigue en curso: toma el open y los extremos del historial y el close del tick.
@@ -314,7 +316,8 @@ describe('CandleAggregator', () => {
         open: 130,
         close: 200,
       });
-      expect(closed.every((c) => c.volume === 0)).toBe(true);
+      // Cada hora suma los minutos de 7 que cubre el historial: 30, 60 y 60.
+      expect(closedOf(closed, '1h').map((c) => c.volume)).toEqual([210, 420, 420]);
     });
 
     it('no toca velas mayores más viejas que la vela en curso si no hubo una terminada aquí', () => {
@@ -382,6 +385,96 @@ describe('CandleAggregator', () => {
       const aggregator = new CandleAggregator();
       expect(aggregator.foldHistory([oneMinute(ten), oneMinute(ten + minute)])).toEqual([]);
       expect(aggregator.currentCandle('BTCUSD', '1h')).toBeUndefined();
+    });
+  });
+
+  describe('volumen de Binance (klines de 1m)', () => {
+    /** Kline de 1m: sus precios son de operaciones y solo cuentan si no hubo ticks. */
+    const kline = (openTime: number, volume: number) =>
+      oneMinute(openTime, { open: 500, high: 500, low: 500, close: 500, volume });
+
+    it('la vela en curso lleva el volumen del kline y el OHLC de los ticks', () => {
+      const aggregator = new CandleAggregator();
+      aggregator.update(tick(100, ten + 1_000));
+      const result = aggregator.applyKline(kline(ten, 4), false);
+
+      expect(result).toEqual({ closed: [], incomplete: [] });
+      expect(aggregator.currentCandle('BTCUSD', '1m')).toMatchObject({ open: 100, volume: 4 });
+      const update = aggregator.update(tick(101, ten + 2_000));
+      expect(update.candles.map((c) => c.volume)).toEqual([4, 4, 4, 4, 4, 4]);
+    });
+
+    it('el cierre reescribe las velas ya terminadas con el volumen completo', () => {
+      const aggregator = new CandleAggregator();
+      for (let i = 0; i < 5; i++) {
+        aggregator.update(tick(100 + i, ten + i * minute + 1_000));
+        if (i < 4) aggregator.applyKline(kline(ten + i * minute, 10), true);
+      }
+      aggregator.applyKline(kline(ten + 4 * minute, 3), false);
+      // El tick de las 10:05 cierra la de 1m y la de 5m con lo que haya: falta el cierre.
+      const { closed } = aggregator.update(tick(200, ten + 5 * minute + 100));
+      expect(closed.map((c) => [c.interval, c.volume])).toEqual([
+        ['1m', 3],
+        ['5m', 43],
+      ]);
+
+      const result = aggregator.applyKline(kline(ten + 4 * minute, 12), true);
+      expect(result.closed).toEqual([
+        expect.objectContaining({ interval: '1m', openTime: ten + 4 * minute, volume: 12 }),
+        expect.objectContaining({ interval: '5m', openTime: ten, open: 100, volume: 52 }),
+      ]);
+      expect(result.closed[0]).toMatchObject({ open: 104, close: 104 });
+      expect(result.incomplete).toEqual([]);
+    });
+
+    it('un minuto sin ticks sale del kline, como del historial', () => {
+      const aggregator = new CandleAggregator();
+      aggregator.update(tick(100, ten + 1_000));
+      aggregator.update(tick(110, ten + 2 * minute + 1_000));
+
+      const result = aggregator.applyKline(kline(ten + minute, 6), true);
+      expect(result.closed).toEqual([
+        expect.objectContaining({ openTime: ten + minute, open: 500, volume: 6 }),
+      ]);
+      expect(aggregator.currentCandle('BTCUSD', '5m')).toMatchObject({ high: 500, close: 110 });
+    });
+
+    it('si el minuto en curso cierra sin que haya otro tick, termina la vela anterior', () => {
+      const aggregator = new CandleAggregator();
+      aggregator.update(tick(100, ten + 1_000));
+      aggregator.applyKline(kline(ten, 2), true);
+
+      const result = aggregator.applyKline(kline(ten + minute, 0), true);
+      expect(result.closed.map((c) => [c.openTime - ten, c.open, c.volume])).toEqual([
+        [0, 100, 2],
+        [minute, 500, 0],
+      ]);
+    });
+
+    it('avisa las velas mayores que terminan sin tener todos sus minutos', () => {
+      const aggregator = new CandleAggregator();
+      // Arrancó a las 10:03: a la vela de 5m le faltan tres minutos.
+      aggregator.update(tick(100, ten + 3 * minute + 1_000));
+      aggregator.applyKline(kline(ten + 3 * minute, 1), true);
+      expect(aggregator.applyKline(kline(ten + 4 * minute, 1), true).incomplete).toEqual([
+        { symbol: 'BTCUSD', interval: '5m', openTime: ten },
+      ]);
+    });
+
+    it('espera el cierre del minuto anterior si Binance dio volumen de él y no lo ha cerrado', () => {
+      const aggregator = new CandleAggregator();
+      aggregator.update(tick(100, ten + 1_000));
+      aggregator.update(tick(101, ten + minute + 1_000));
+      // Sin klines de ese minuto no hay nada que esperar (simulado, o un minuto sin operaciones).
+      expect(aggregator.awaitingFinal('BTCUSD')).toBeUndefined();
+
+      aggregator.applyKline(kline(ten + minute, 1), false);
+      aggregator.update(tick(102, ten + 2 * minute + 100));
+      expect(aggregator.awaitingFinal('BTCUSD')).toBe(ten + minute);
+      expect(aggregator.candleAt('BTCUSD', '1m', ten + minute)).toMatchObject({ close: 101 });
+
+      aggregator.applyKline(kline(ten + minute, 1), true);
+      expect(aggregator.awaitingFinal('BTCUSD')).toBeUndefined();
     });
   });
 });

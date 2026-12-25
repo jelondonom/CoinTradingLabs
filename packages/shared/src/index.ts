@@ -3,6 +3,7 @@ export * from './instrument.js';
 export * from './price-freshness.js';
 export * from './tick.js';
 export * from './candle.js';
+export * from './market-summary.js';
 export * from './account.js';
 export * from './order.js';
 export * from './position.js';

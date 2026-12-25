@@ -322,6 +322,7 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
           </p>
         ))}
         <p className="text-xs text-muted">{priceSourceNote(symbol)}</p>
+        <p className="text-xs text-muted">{t('app.chartNotice')}</p>
         {confirm}
       </div>
     </>

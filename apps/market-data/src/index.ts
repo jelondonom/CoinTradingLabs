@@ -37,6 +37,15 @@ const candleStore =
         },
       })
     : undefined;
+// Historial y velas sueltas de Binance, solo con precios reales: con el feed simulado no
+// coincidirían (paso 2).
+const klines =
+  env.feed === 'live'
+    ? new BinanceKlinesClient({
+        spotUrl: env.binanceSpotRestUrl,
+        futuresUrl: env.binanceFuturesRestUrl,
+      })
+    : undefined;
 const app = await buildApp({
   logLevel: env.logLevel,
   checks: {
@@ -44,6 +53,12 @@ const app = await buildApp({
     ...(env.databaseUrl ? { database: databaseUp } : {}),
   },
   ...(candleStore ? { candleStore } : {}),
+  ...(klines
+    ? {
+        fetchCandle: ({ symbol, interval, openTime }) =>
+          klines.fetchClosed(symbol, interval, openTime),
+      }
+    : {}),
 });
 const log = app.server.log;
 /** Resultado de la última lectura de `tradable` (cada 30 s), no una consulta nueva: así `/health`
@@ -112,21 +127,16 @@ try {
         : 'precios SIMULADOS: no hay proveedor real conectado',
     );
   }
-  // Historial real solo con precios reales: con el feed simulado no coincidiría (paso 2).
-  const backfill =
-    env.feed === 'live'
-      ? new HistoryBackfill({
-          client: new BinanceKlinesClient({
-            spotUrl: env.binanceSpotRestUrl,
-            futuresUrl: env.binanceFuturesRestUrl,
-          }),
-          target: app,
-          logger: {
-            info: (details, message) => log.info(details, message),
-            warn: (details, message) => log.warn(details, message),
-          },
-        })
-      : undefined;
+  const backfill = klines
+    ? new HistoryBackfill({
+        client: klines,
+        target: app,
+        logger: {
+          info: (details, message) => log.info(details, message),
+          warn: (details, message) => log.warn(details, message),
+        },
+      })
+    : undefined;
   // Antes de abrir el puerto: el primer `status` ya sale con `tradable` leído. Si la base falla,
   // se registra y se sigue (todo operable hasta la próxima lectura buena).
   await tradableReader?.start();
@@ -141,6 +151,9 @@ try {
       staleTracker.recordTick(tick.symbol);
       conflator.push(tick);
     },
+    // Sin pasar por el agrupador de ticks: son pocos mensajes y el cierre de cada minuto importa.
+    onKline: (candle, final) => app.publishKline(candle, final),
+    onKlineGap: (since) => void backfill?.scheduleGap(since),
     onStatus: (status) => {
       if (status === 'connected') {
         log.info({ feed: feedName }, 'feed conectado');

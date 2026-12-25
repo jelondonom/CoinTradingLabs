@@ -68,6 +68,11 @@ export function bookTickerStream(symbol: InstrumentSymbol): string {
   return `${BINANCE_SOURCES[symbol].symbol.toLowerCase()}@bookTicker`;
 }
 
+/** Nombre del stream de velas de 1m de un símbolo interno, por ejemplo `btcusdt@kline_1m`. */
+export function klineStream(symbol: InstrumentSymbol): string {
+  return `${BINANCE_SOURCES[symbol].symbol.toLowerCase()}@kline_1m`;
+}
+
 /** Símbolo interno que corresponde a un símbolo de Binance en un mercado, si está en el catálogo. */
 export function toInternalSymbol(
   market: BinanceMarket,
