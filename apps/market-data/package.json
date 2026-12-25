@@ -9,7 +9,8 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "record:binance": "tsx src/tools/record-binance.ts"
+    "record:binance": "tsx src/tools/record-binance.ts",
+    "repair:candles": "tsx --env-file-if-exists=../../.env src/tools/repair-candles.ts"
   },
   "dependencies": {
     "@coin/shared": "workspace:*",

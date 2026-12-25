@@ -35,14 +35,16 @@ REST). Reportas solo al Gerente. Si tu servicio falla, nadie opera ni ve gráfic
 ### Comandos verificados (2026-12-18)
 
 - `pnpm install --frozen-lockfile` y `pnpm build:shared`: obligatorios en una carpeta nueva.
-- `pnpm --filter @coin/market-data test`: 195 tests, 22 archivos. Sin Postgres se saltan 9; con
-  Docker abierto corren todos en bases `coin_md_test_*`.
+- `pnpm --filter @coin/market-data test`: 247 tests, 26 archivos (2026-12-25). Sin Postgres se
+  saltan los de integración; con Docker abierto corren todos en bases `coin_md_test_*`.
 - `pnpm --filter @coin/market-data typecheck`, `pnpm --filter @coin/market-data build`, `pnpm lint`.
 - Prueba en vivo, tras compilar, desde `apps/market-data` (Git Bash):
   `FEED=live MARKET_DATA_PORT=3011 MARKET_DATA_HOST=127.0.0.1 REDIS_URL=redis://127.0.0.1:6390 DATABASE_URL=<base coin_md_test_live local> node dist/index.js`.
   Está lista cuando el log dice `binance: historial de velas al día` (unos 14 s). El Redis en un
   puerto cerrado es a propósito: así no mezclas precios con otros agentes.
 - `pnpm --filter @coin/market-data record:binance`: graba mensajes para `FEED=replay` (2026-12-12).
+- `pnpm --filter @coin/market-data repair:candles`: llena los huecos y el volumen 0 de la base de
+  `DATABASE_URL` con klines de Binance. Unos minutos (2026-12-25).
 - En Git Bash usa `pnpm.cmd` si `pnpm` no responde. `gh` no está instalado.
 
 ### Estructura de carpetas que te pertenece (`apps/market-data/`)
@@ -122,12 +124,12 @@ Formato: **Situación** → práctica correcta, porque → evidencia.
 1. **Velas a medias** → no guardes una vela mayor que no viste completa ni pises la de Binance con
    una derivada. Guarda solo velas terminadas. Lo encontró el `/code-review`, no los tests
    (`88f07a0`, PR #66).
-2. **El relleno no mira huecos en medio** → `backfill.ts` pide desde la última vela guardada. Un
-   minuto sin ticks queda como hueco para siempre, aunque D-28 supone que el historial lo llena.
-   En `coin_md_test_live` faltan 52 minutos de la noche del 2026-12-12: LLY 22, NFLX 16, EURUSD 11,
-   MSFT 2, XPTUSD 1. No des por completa una serie: busca saltos de `openTime`.
-3. **Volumen 0** → las velas en vivo y las derivadas guardan volumen 0 (D-28) y no se corrigen
-   después. No entregues un indicador de volumen sobre ellas.
+2. **El relleno no mira huecos en medio** → `backfill.ts` pide desde la última vela guardada y como
+   mucho 1000: con market-data apagado más que eso (16 h en 1m, 3,5 días en 5m) queda un hueco. No
+   des por completa una serie: busca saltos de `openTime`. Los llena `repair:candles`.
+3. **Volumen 0 en velas viejas** → antes del stream `kline_1m`, las velas en vivo y las derivadas
+   se guardaban con volumen 0. Antes de usar una base vieja para un indicador de volumen, corre
+   `repair:candles` (solo cambia el volumen de las que ya existen; se puede repetir).
 4. **Futuros tiene rutas WS distintas** → `kline_1m` abre sin error en
    `wss://fstream.binance.com/stream`, pero no manda nada; solo llega por `/market/stream`. Una
    conexión abierta no prueba que haya datos: espera el primer mensaje (medido el 2026-12-18).
