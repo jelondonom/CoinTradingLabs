@@ -185,7 +185,6 @@ test('DEF-009: Esc cierra la confirmación aunque antes se toque su texto', asyn
   await page.getByRole('dialog').getByRole('heading').click();
   await page.keyboard.press('Escape');
   // D-21: quien corrija DEF-009 borra solo esta línea.
-  test.fail(true, 'DEF-009: al tocar el texto, el foco sale de la confirmación y Esc no hace nada');
   // Cerrar es inmediato: esperar los 15 s de siempre solo alargaría el CI mientras siga abierto.
   await expect(page.getByTestId('ticket-confirm')).toHaveCount(0, { timeout: 2_000 });
   await expect(page.getByTestId('ticket-buy')).toBeFocused();
@@ -209,7 +208,6 @@ test('DEF-010: en Posiciones se puede tocar el símbolo aunque su nombre sea cor
   await showPanel(page, testInfo, 'positions');
   await expect(page.getByTestId('position-row-LLY')).toBeVisible();
   // D-21: quien corrija DEF-010 borra solo esta línea.
-  test.fail(isMobile(testInfo), 'DEF-010: a 360 px, el botón del símbolo mide menos de 44 px');
   await checkScreen(page, testInfo, 'posiciones con LLY');
 });
 
@@ -232,6 +230,5 @@ test('DEF-011: el texto de ejemplo de los campos se lee en los dos temas', async
   await expect(page.getByTestId('symbols-search')).toBeVisible();
   await measure();
   // D-21: quien corrija DEF-011 borra solo esta línea.
-  test.fail(true, 'DEF-011: en el tema claro el contraste no llega a 4,5');
   expect(problems).toEqual([]);
 });
