@@ -1,0 +1,100 @@
+# Plan de QA — V1.0, interfaz
+
+Fecha: 2026-12-25 · Dueño: Agente QA + Seguridad · Fase: interfaz (D-38, D-39). Aprobado por el Gerente
+el 2026-12-23.
+
+**Objetivo:** que el rediseño no rompa lo que ya funciona, que los indicadores den el número correcto y
+que un cambio visual no buscado se vea en el PR.
+
+## Pasos
+
+| Paso | Qué                                                                   | Depende de                     | Estado          |
+| ---- | --------------------------------------------------------------------- | ------------------------------ | --------------- |
+| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)    |
+| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho           |
+| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | En su propio PR |
+| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | Pendiente       |
+| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente       |
+
+## Lo que el rediseño no puede romper
+
+- **Los 48 nombres de V0.1**, con sus atributos y valores: están en [`data-testid.md`](data-testid.md).
+- **Dos textos y una ruta** que lee el E2E: `BTCUSD` dentro de `header-symbol`, `#<puesto>` solo dentro
+  de `ranking-me`, y `/ingreso`.
+- **`chart-interval-5m` a un toque** a 360 px. Si las temporalidades pasan a un menú, QA agrega ese paso
+  antes de que entre el cambio.
+- **Las reglas de pantalla**, que ya corren en el CI: ancho, contraste, tamaño para tocar, foco, Esc,
+  "Comprar" a la vista y logo de TradingView visible (`tests/e2e/README.md`).
+
+## Paso 4 — Indicadores
+
+Después de cada PR de indicadores, QA corre contra las funciones de la web las mismas pruebas que pasan
+sus fórmulas de control, y las deja en el CI. Revisa además que la vela en curso dé lo mismo que al
+cerrarse, y que en pantalla `indicator-value-…` muestre el número calculado. Esto último va con velas
+simuladas en el navegador, porque el feed simulado del E2E no tiene historial.
+
+El volumen no se calcula: se comprueba que una vela grande sume lo mismo que sus minutos.
+
+## Varias gráficas y dibujos
+
+Las pruebas se escriben cuando llegue cada pieza. Por ahora todas las gráficas usan la misma
+temporalidad.
+
+| Qué               | Qué se comprueba                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Gráfica activa    | **La gráfica activa, la cabecera y el ticket siempre tienen el mismo símbolo.** Si no, alguien compra lo que no quería         |
+| Cambio de gráfica | Siempre hay una sola con `data-active="true"`. Cambiar de gráfica con el ticket abierto no cambia una orden ya en confirmación |
+| Temporalidad      | Al cambiarla, cambian todas                                                                                                    |
+| Indicadores       | Se ponen, se quitan, se repiten con otros parámetros y siguen ahí al recargar                                                  |
+| Dibujos           | `data-drawings` sube al dibujar, baja al borrar y queda en 0 al borrar todos                                                   |
+| Celular           | Una sola gráfica y ningún `layout-<id>`                                                                                        |
+| Teclado           | El selector de indicadores y la barra de dibujo se usan sin ratón                                                              |
+
+## Paso 5 — Capturas
+
+Es la V2 de [`docs/infra/plan-v1.0.md`](../infra/plan-v1.0.md), con dos ajustes aprobados por el Gerente:
+
+- **10 capturas más**, que se suman a las 20: menú de indicadores (4), gráfica con Bollinger, RSI y un
+  dibujo (4), y cuatro gráficas en escritorio (2).
+- **Umbral de color de 0,02.** El de Playwright es 0,2, y con él estos cambios pasan sin verse:
+
+| Cambio de color                      | Con 0,2         | Con 0,02        |
+| ------------------------------------ | --------------- | --------------- |
+| Ninguno                              | En verde        | En verde        |
+| Verde `#0b7a3e` → `#0b8a45`          | No lo ve        | Lo ve en 4 de 4 |
+| Gris del texto `#566070` → `#6b7585` | No lo ve        | Lo ve en 4 de 4 |
+| Fondo `#f4f5f7` → `#fff7ed`          | No lo ve        | Lo ve en 2 de 4 |
+| Verde → naranja `#c2410c`            | Lo ve en 4 de 4 | Lo ve en 4 de 4 |
+
+Medido en local el 2026-12-23, en cuatro capturas. Se confirma en la imagen Docker del CI, de donde salen
+las capturas base.
+
+## Reglas para Diseño UI y Gráficas
+
+- Nada encima del logo de TradingView. La librería lo pone en el último panel: con un panel de 30 px de
+  alto se tapa en parte, así que el último va más alto.
+- Con cuatro gráficas hay cuatro logos, y se ven los cuatro.
+- El texto blanco sobre naranja no se lee: da 2,80 sobre `#f97316` y 3,56 sobre `#ea580c`, y hacen falta 4,5.
+- El naranja y el rojo de pérdida se parecen en claridad: nunca van juntos sin signo, texto o ícono.
+
+## Decisiones del Gerente (2026-12-23)
+
+| N.º | Decisión                                                                                                   |
+| --- | ---------------------------------------------------------------------------------------------------------- |
+| QA1 | Las fórmulas oficiales son las de TA-Lib 0.8.4 (D-40)                                                      |
+| QA2 | Los nueve CSV van en el repo, con su licencia BSD al lado                                                  |
+| QA3 | Los 13 nombres y la regla de "único dentro de su gráfica"                                                  |
+| QA4 | La misma temporalidad en todas las gráficas, por ahora                                                     |
+| QA5 | Umbral de 0,02 y 10 capturas más, cuando el Arquitecto active la revisión visual                           |
+| QA6 | La web muestra el aviso de licencia de la gráfica. Hecho por Frontend Terminal (#136), en `/licencias.txt` |
+
+## Pendientes
+
+- **DEF-009, DEF-010 y DEF-011** ([`defectos.md`](defectos.md)): QA vuelve a probar y los cierra cuando su
+  corrección esté en `main`.
+- **Nombres que faltan.** El boceto de la terminal puede traer piezas que esta lista no cubre, como
+  ocultar o ajustar un indicador, ampliar un panel o cambiar de tema. QA los propone al Gerente cuando el
+  boceto esté aprobado.
+- **Tema claro y oscuro.** Hoy lo decide el sistema operativo, y así lo eligen las pruebas. Si pasa a un
+  botón, las reglas de pantalla y las capturas cambian con ese PR.
+- **Rendimiento.** Gráficas mide su meta en celular: 50 fps con tres indicadores. QA la cita, no la mide.

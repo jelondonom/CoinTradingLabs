@@ -1,4 +1,4 @@
-# Lista de `data-testid` — V0.1
+# Lista de `data-testid` — V0.1 y V1.0
 
 - Estado: **cerrada con el Frontend** el 2026-11-21. Incluye su lista de 16 nombres (Q1) con los 23
   que sumó QA y sus cuatro reglas, los tamaños de pantalla (Q2), sus cinco ajustes (Q3 a Q7) y sus
@@ -13,11 +13,17 @@
   del Frontend (aviso del Gerente), se sumó `position-result`, y F7 aplica `history-row`. El 2026-12-13, con la P8 del Frontend (PR #100), se
   sumaron `ranking-cutoff-<corte>` y `ranking-empty`, y `tab-ranking` quedó aplicado. Es la lista que aplica
   `apps/web` y la que usan las pruebas de `tests/e2e/`.
-- QA mantiene esta lista; el Frontend la aplica. Un nombre, un atributo o un valor de `data-state` no
-  se cambia ni se borra sin avisar a QA en el PR, para que QA actualice este archivo.
+- **V1.0 (interfaz):** el Gerente aprobó el 2026-12-23 los 13 nombres de [Gráfica de la
+  V1.0](#gráfica-de-la-v10) y el cambio de la regla 6. Todavía no están en `apps/web`: los aplica
+  Gráficas + Indicadores con cada pieza. Los 48 nombres de V0.1 siguen igual; el rediseño no los
+  cambia. En total son 61.
+- QA mantiene esta lista; la aplica el dueño de cada pantalla (`docs/web/propiedad.md`). Un nombre, un
+  atributo o un valor de `data-state` no se cambia ni se borra sin avisar al Gerente, para que QA
+  actualice este archivo.
 - Cuándo llegan a la web: los nombres de lo que ya existe, en la tarea F1 del Frontend; el resto, en
   la tarea de cada pantalla.
-- Documentos hermanos: [`plan.md`](plan.md) (riesgo R14) y `docs/checklist-v0.md` (flujo completo).
+- Documentos hermanos: [`plan.md`](plan.md) (riesgo R14), [`plan-v1.0.md`](plan-v1.0.md) y
+  `docs/checklist-v0.md` (flujo completo).
 
 ## Reglas
 
@@ -45,7 +51,8 @@
    Va en `ticket-result`, en `position-result`, en `login-error` y en `history-row` rechazada. En el ingreso, un código
    inválido llega como `unauthorized` (401) y demasiados intentos como `rate_limited` (429).
 
-6. Cada `data-testid` existe **una sola vez en el DOM**. El Frontend quita en F1 las copias dobles de
+6. Cada `data-testid` existe **una sola vez en la página, o una vez dentro de cada `chart-cell-<n>`**
+   (V1.0). Con una sola gráfica es lo mismo que antes. El Frontend quita en F1 las copias dobles de
    hoy: la cabecera del símbolo (un botón para celular y un texto para escritorio, en `app.tsx`) y
    las pestañas de posiciones e historial (en `app.tsx` y en `positions-panel.tsx`). Los elementos
    de una vista cerrada siguen en el DOM, ocultos: las pruebas abren la vista antes de usarlos.
@@ -101,6 +108,55 @@ del panel inferior. El ranking de escritorio va en esa pestaña (D-29).
 | ---------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | `chart`                      | Contenedor de la gráfica                                   | `data-state`: `building`, `ready` (`ready` = al menos 2 velas); `data-interval` con la temporalidad activa | QA (atributos: Frontend, Q6) |
 | `chart-interval-<intervalo>` | Botón de temporalidad: `1m`, `5m`, `15m`, `1h`, `4h`, `1d` | `aria-pressed`                                                                                             | Frontend                     |
+
+### Gráfica de la V1.0
+
+Aprobados por el Gerente el 2026-12-23. Los propuso QA.
+
+| `data-testid`                      | Qué es                                                 | Atributos                                                                                 |
+| ---------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `chart-type`                       | Selector de velas, línea o área: ya existe, sin nombre | —                                                                                         |
+| `layout-<id>`                      | Botón de cuántas gráficas se ven: `1`, `2`, `4`        | `aria-pressed`                                                                            |
+| `chart-cell-<n>`                   | Una gráfica con todo lo suyo                           | `data-symbol`, `data-interval`, `data-active`: `true` en la activa, `false` en las demás  |
+| `indicators-open`                  | Botón que abre el selector de indicadores              | `aria-expanded`                                                                           |
+| `indicators-menu`                  | El selector abierto                                    | —                                                                                         |
+| `indicators-option-<id>`           | Un indicador del selector                              | `aria-pressed`: `true` si la gráfica activa tiene al menos uno                            |
+| `indicator-<id>-<n>`               | Un indicador puesto en la gráfica                      | `data-state`: `ready`, `insufficient`; `data-params`; `data-pane` (`0` = sobre el precio) |
+| `indicator-value-<id>-<n>-<serie>` | El valor escrito de una de sus líneas                  | `data-value`; en Squeeze, también `data-squeeze`: `on`, `off`, `none`                     |
+| `indicator-remove-<id>-<n>`        | Botón que lo quita                                     | —                                                                                         |
+| `drawings-toolbar`                 | Barra de dibujo                                        | —                                                                                         |
+| `drawing-tool-<herramienta>`       | Una herramienta                                        | `aria-pressed`                                                                            |
+| `drawing-delete`                   | Botón que borra el dibujo elegido                      | —                                                                                         |
+| `drawings-clear`                   | Botón que borra todos los dibujos de la gráfica activa | —                                                                                         |
+
+`chart` suma `data-drawings`, con la cantidad de dibujos de esa gráfica: una prueba no puede leer lo que
+hay dentro del canvas.
+
+- **`<id>` de un indicador:** `sma`, `ema`, `bollinger`, `rsi`, `macd`, `adx`, `squeeze` o `volume`.
+- **`<n>`** empieza en 1. En un indicador cuenta los de su mismo tipo dentro de su gráfica: con dos EMA
+  hay `indicator-ema-1` e `indicator-ema-2`. `chart-cell-1` existe siempre, también en celular, donde
+  solo hay una gráfica.
+- **`<herramienta>`:** `trend` (línea de tendencia), `horizontal`, `rectangle` o `fibonacci`.
+- **`<serie>`** es el nombre de la línea en el código, tal cual:
+
+| Indicador              | `<serie>`                     |
+| ---------------------- | ----------------------------- |
+| SMA, EMA, RSI, Volumen | `value`                       |
+| Bollinger              | `upper`, `middle`, `lower`    |
+| MACD                   | `macd`, `signal`, `histogram` |
+| ADX                    | `adx`, `plusDi`, `minusDi`    |
+| Squeeze Momentum       | `momentum`                    |
+
+- **`data-params`:** los números del indicador, en el orden en que los declara su código, separados por
+  coma y sin espacios. Bollinger 20/2 es `20,2`; MACD, `12,26,9`.
+- **`data-state="insufficient"`:** faltan velas y la última todavía no tiene valor. En ese caso
+  `indicator-value-…` no lleva `data-value`: nunca un 0 ni un `NaN`.
+- **`data-value`** es el valor de la última vela, o el de la vela señalada si el cursor está sobre la
+  gráfica. Lo calcula la web: va sin redondear y se compara con tolerancia.
+- **`data-squeeze`:** `on` si Bollinger cabe dentro de Keltner (hay compresión), `off` si es más ancho y
+  `none` si miden lo mismo, por ejemplo con el precio quieto.
+- **Barras:** el selector de indicadores, la barra de dibujo, `chart-type` y `chart-interval-<intervalo>`
+  van una vez para toda la página o una vez por gráfica, según el boceto. La regla 6 permite las dos.
 
 ### Ticket
 
