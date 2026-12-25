@@ -65,7 +65,7 @@ export type RepairReport = {
   added: Record<CandleInterval, number>;
   /** Velas guardadas con volumen 0 a las que se les puso el de Binance. */
   fixed: Record<CandleInterval, number>;
-  /** Huecos y ceros de los que Binance no devuelve vela: quedan como están. */
+  /** Huecos y ceros de los que Binance no devuelve una vela válida: quedan como están. */
   unavailable: number;
   /** Series que no se pudieron terminar (Binance o la base). */
   failed: number;
@@ -76,7 +76,7 @@ export type RepairOptions = {
   client: { fetch(request: KlinesRequest): Promise<KlinesResult> };
   symbols?: readonly InstrumentSymbol[];
   intervals?: readonly CandleInterval[];
-  /** Una línea por serie con cambios o con fallo. */
+  /** Una línea por serie con cambios, fallo o descartes, y por cada espera. */
   log?: (message: string) => void;
   /** Intentos por pedido antes de dar la serie por fallida. */
   maxAttempts?: number;
@@ -111,19 +111,34 @@ export async function repairCandles(options: RepairOptions): Promise<RepairRepor
     failed: 0,
   };
 
-  /** Un pedido a la vez, con reintentos y sin acercarse al límite de peso. */
+  /**
+   * Ningún pedido sale antes de esta hora: la pone un 429 o 418 (también si la serie ya se dio por
+   * fallida) o acercarse al límite de peso.
+   */
+  let pausedUntil = 0;
+
+  /** Un pedido a la vez, con reintentos. */
   async function fetchKlines(request: KlinesRequest): Promise<KlinesResult> {
     for (let attempt = 1; ; attempt++) {
+      const pause = pausedUntil - now();
+      if (pause > 0) {
+        log(`Límite de pedidos de Binance: se espera ${Math.ceil(pause / 1000)} s`);
+        await sleep(pause);
+      }
       try {
         const result = await client.fetch(request);
-        if ((result.usedWeight ?? 0) > MAX_USED_WEIGHT) await sleep(61_000 - (now() % 60_000));
+        // Hasta el minuto siguiente, que es cuando Binance vuelve a contar.
+        if ((result.usedWeight ?? 0) > MAX_USED_WEIGHT) {
+          pausedUntil = now() + 61_000 - (now() % 60_000);
+        }
         return result;
       } catch (error) {
         const http = error instanceof BinanceHttpError ? error : undefined;
         const limited = http?.status === 429 || http?.status === 418;
         const retryable = !http || limited || http.status >= 500;
+        if (limited) pausedUntil = now() + (http.retryAfterMs ?? 60_000);
         if (!retryable || attempt >= maxAttempts) throw error;
-        await sleep(http?.retryAfterMs ?? (limited ? 60_000 : 1_000 * 2 ** (attempt - 1)));
+        if (!limited) await sleep(http?.retryAfterMs ?? 1_000 * 2 ** (attempt - 1));
       }
     }
   }
@@ -166,7 +181,11 @@ export async function repairCandles(options: RepairOptions): Promise<RepairRepor
     while (next < targets.length) {
       const start = targets[next]!;
       const limit = Math.min(CANDLES_MAX_LIMIT, (last - start) / intervalMs + 1);
-      const { closed } = await fetchKlines({ symbol, interval, startTime: start, limit });
+      const request = { symbol, interval, startTime: start, limit };
+      const { closed, rejected } = await fetchKlines(request);
+      if (rejected > 0) {
+        log(`${symbol} ${interval}: ${rejected} klines descartadas por no cumplir el contrato`);
+      }
       const reached = closed.at(-1)?.openTime;
       // Binance no tiene nada desde `start`: lo que queda no se puede llenar.
       if (reached === undefined) break;

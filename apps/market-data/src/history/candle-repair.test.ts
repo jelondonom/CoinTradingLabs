@@ -230,6 +230,52 @@ describe('repairCandles', () => {
     expect(report.added['1m']).toBe(6);
   });
 
+  it('si el límite agota los intentos, la serie siguiente espera antes de pedir', async () => {
+    const { db } = fakeDb([stored(at(0), 0), stored(at(0), 0, 'ETHUSD')]);
+    const binance = fakeBinance(minutes(7, { symbol: 'ETHUSD' }), at(7) + 30_000);
+    let clock = at(7) + 30_000;
+    const waits: number[] = [];
+    const client = {
+      fetch: async (request: KlinesRequest) => {
+        if (request.symbol === 'BTCUSD') throw new BinanceHttpError(429, 7_000, 'límite');
+        return binance.client.fetch(request);
+      },
+    };
+
+    const report = await repair({
+      db,
+      client,
+      symbols: ['BTCUSD', 'ETHUSD'],
+      maxAttempts: 2,
+      now: () => clock,
+      sleep: async (ms) => {
+        waits.push(ms);
+        clock += ms;
+      },
+    });
+
+    // Antes del segundo intento de BTCUSD y antes del primer pedido de ETHUSD.
+    expect(waits).toEqual([7_000, 7_000]);
+    expect(report.failed).toBe(1);
+    expect(report.added['1m']).toBe(6);
+  });
+
+  it('avisa de las klines que no cumplen el contrato', async () => {
+    const { db } = fakeDb([stored(at(0), 0)]);
+    const binance = fakeBinance(minutes(7), at(7) + 30_000);
+    const messages: string[] = [];
+    const client = {
+      fetch: async (request: KlinesRequest) => ({
+        ...(await binance.client.fetch(request)),
+        rejected: 2,
+      }),
+    };
+
+    await repair({ db, client, log: (message) => messages.push(message) });
+
+    expect(messages).toContain('BTCUSD 1m: 2 klines descartadas por no cumplir el contrato');
+  });
+
   it('una serie que falla no frena las demás', async () => {
     const { db } = fakeDb([stored(at(0), 0), stored(at(0), 0, 'ETHUSD')]);
     const binance = fakeBinance(minutes(7, { symbol: 'ETHUSD' }), at(7) + 30_000);
@@ -254,8 +300,8 @@ describe('repairCandles', () => {
     expect(messages[0]).toContain('BTCUSD 1m: no se pudo reparar');
   });
 
-  it('cerca del límite de peso espera al minuto siguiente', async () => {
-    const { db } = fakeDb([stored(at(0), 0)]);
+  it('cerca del límite de peso espera al minuto siguiente antes de pedir más', async () => {
+    const { db } = fakeDb([stored(at(0), 0), stored(at(0), 0, 'ETHUSD')]);
     const binance = fakeBinance(minutes(7), at(7) + 30_000);
     const waits: number[] = [];
     const client = {
@@ -265,9 +311,14 @@ describe('repairCandles', () => {
       }),
     };
 
-    await repair({ db, client, sleep: async (ms) => void waits.push(ms) });
+    await repair({
+      db,
+      client,
+      symbols: ['BTCUSD', 'ETHUSD'],
+      sleep: async (ms) => void waits.push(ms),
+    });
 
-    // Van 30 s del minuto: espera lo que queda y un segundo más.
+    // Van 30 s del minuto: antes del segundo pedido espera lo que queda y un segundo más.
     expect(waits).toEqual([31_000]);
   });
 });

@@ -43,7 +43,7 @@ try {
     ),
   );
   console.log(
-    `Sin dato en Binance: ${report.unavailable}. Series que fallaron: ${report.failed}.` +
+    `Sin vela válida en Binance: ${report.unavailable}. Series que fallaron: ${report.failed}.` +
       (report.failed > 0 ? ' Vuelve a correrlo.' : ''),
   );
   process.exitCode = report.failed > 0 ? 1 : 0;
