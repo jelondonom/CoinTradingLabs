@@ -2,6 +2,7 @@ import type {
   AccountResponse,
   CandlesResponse,
   LoginResponse,
+  MarketSummaryResponse,
   Order,
   PlaceOrderRequest,
 } from '@coin/shared';
@@ -60,6 +61,20 @@ const CANDLES_OK: CandlesResponse = {
       low: 0.5,
       close: 1.5,
       volume: 3,
+    },
+  ],
+};
+
+const SUMMARY_OK: MarketSummaryResponse = {
+  ts: 1_800_000_000_000,
+  symbols: [
+    {
+      symbol: 'BTCUSD',
+      open24h: 60_000,
+      high24h: 61_500,
+      low24h: 59_800,
+      volumeUsd24h: 1_250_000.5,
+      closes: [60_100, 59_900, 61_200],
     },
   ],
 };
@@ -207,6 +222,34 @@ describe('createCoinApi', () => {
   it('getCandles: market-data no usa sesión, un 401 no avisa', async () => {
     const { api, unauthorizedCount } = setup(unauthorized);
     await api.getCandles({ symbol: 'BTCUSD', interval: '1m' });
+    expect(unauthorizedCount()).toBe(0);
+  });
+
+  it('getMarketSummary: GET /market/summary sin parámetros', async () => {
+    const { api, calls } = setup(() => json(200, SUMMARY_OK));
+    const result = await api.getMarketSummary();
+    expect(calls[0]?.url).toBe('/market/summary');
+    expect(calls[0]?.init.method).toBe('GET');
+    expect(result).toEqual({ ok: true, status: 200, data: SUMMARY_OK });
+    expectTypeOf(result).toEqualTypeOf<ApiResult<MarketSummaryResponse>>();
+  });
+
+  it('getMarketSummary: una respuesta fuera del contrato es una falla, no un dato', async () => {
+    const [btc] = SUMMARY_OK.symbols;
+    const { api } = setup(() => json(200, { ...SUMMARY_OK, symbols: [{ ...btc, closes: [] }] }));
+    const result = await api.getMarketSummary();
+    expect(result.ok ? null : result.failure.kind).toBe('invalid_response');
+  });
+
+  it('getMarketSummary: el 404 de antes de publicar la ruta y un 401 no cierran la sesión', async () => {
+    let next = () => json(404, { statusCode: 404, error: 'Not Found', message: 'Route not found' });
+    const { api, unauthorizedCount } = setup(() => next());
+    expect(await api.getMarketSummary()).toEqual({
+      ok: false,
+      failure: { kind: 'http', status: 404 },
+    });
+    next = unauthorized;
+    await api.getMarketSummary();
     expect(unauthorizedCount()).toBe(0);
   });
 });
