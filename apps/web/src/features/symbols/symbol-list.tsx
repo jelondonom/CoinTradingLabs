@@ -109,7 +109,7 @@ export function SymbolList() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('symbols.search')}
-            className="min-h-11 w-full rounded-lg border border-control bg-bg px-3 text-base lg:min-h-9 lg:text-sm"
+            className="min-h-11 w-full rounded-lg border border-control bg-bg px-3 text-base placeholder:text-muted lg:min-h-9 lg:text-sm"
           />
         </label>
         <div

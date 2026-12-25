@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { cx } from '../lib/cx.js';
 
 /**
@@ -34,7 +41,8 @@ export type ConfirmDialogProps = {
 
 /**
  * Ventana de confirmación de una orden (boceto aprobado): la del ticket (F6) y la del cierre de una
- * posición (F7). El foco entra a "Confirmar" si se puede (Enter confirma) o a "Cancelar". Esc o
+ * posición (F7). El foco entra a "Confirmar" si se puede (Enter confirma) o a "Cancelar", y no sale
+ * de la ventana al tocar su texto ni si "Confirmar" se desactiva: sin él, Esc no llegaría. Esc o
  * "Cancelar" cierran sin enviar; en la hoja también tocar fuera, y Tab no sale de ella.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
@@ -44,10 +52,17 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   const reasonId = useId();
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const blocked = blockedReason !== null;
 
   useEffect(() => {
     (confirmRef.current?.disabled ? cancelRef.current : confirmRef.current)?.focus();
   }, []);
+
+  // Se cayó la conexión o el precio dejó de estar al día. Antes de pintar: después, el navegador ya le
+  // quitó el foco al botón desactivado.
+  useLayoutEffect(() => {
+    if (blocked && document.activeElement === confirmRef.current) cancelRef.current?.focus();
+  }, [blocked]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -62,10 +77,11 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       const first = buttons[0];
       const last = buttons[buttons.length - 1];
       if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === event.currentTarget)) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && active === last) {
         event.preventDefault();
         first.focus();
       }
@@ -75,6 +91,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   const panel = (
     <div
       role="dialog"
+      tabIndex={-1}
       aria-modal={layout === 'sheet' ? true : undefined}
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
@@ -112,7 +129,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           ref={confirmRef}
           type="button"
           data-testid={confirm.testId}
-          disabled={blockedReason !== null}
+          disabled={blocked}
           aria-describedby={blockedReason ? reasonId : undefined}
           onKeyDown={ignoreRepeatedPress}
           onClick={props.onConfirm}

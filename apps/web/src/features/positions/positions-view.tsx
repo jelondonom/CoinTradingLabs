@@ -120,7 +120,7 @@ function PositionRow(props: RowProps) {
       type="button"
       onClick={() => selectSymbol(symbol)}
       aria-label={t('positions.showChart', { symbol })}
-      className="min-h-11 text-left font-bold underline-offset-4 hover:underline lg:min-h-8"
+      className="min-h-11 min-w-11 text-left font-bold underline-offset-4 hover:underline lg:min-h-8 lg:min-w-0"
     >
       {symbol}
     </button>
