@@ -92,9 +92,8 @@ las capturas base.
 
 ## Pendientes
 
-- **Nombres que faltan.** El boceto de la terminal puede traer piezas que esta lista no cubre, como
-  ocultar o ajustar un indicador, ampliar un panel o cambiar de tema. QA los propone al Gerente cuando el
-  boceto esté aprobado.
-- **Tema claro y oscuro.** Hoy lo decide el sistema operativo, y así lo eligen las pruebas. Si pasa a un
-  botón, las reglas de pantalla y las capturas cambian con ese PR.
+- **Pruebas de los nombres nuevos.** Los 26 del boceto se aprobaron el 2026-12-26
+  ([`data-testid.md`](data-testid.md)). Cada uno se prueba cuando su pieza entre a la web.
+- **Tema claro y oscuro.** Lo elige la persona con un botón (#153). Las capturas, como las reglas de
+  pantalla, lo ponen con `coin.theme`.
 - **Rendimiento.** Gráficas mide su meta en celular: 50 fps con tres indicadores. QA la cita, no la mide.
