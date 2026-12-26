@@ -1,4 +1,10 @@
-import type { Candle, CandleInterval, CandlesResponse, InstrumentSymbol } from '@coin/shared';
+import {
+  CANDLES_MAX_LIMIT,
+  type Candle,
+  type CandleInterval,
+  type CandlesResponse,
+  type InstrumentSymbol,
+} from '@coin/shared';
 import type { ApiResult } from '../../lib/api/api-client.js';
 import type { CandlesRequest } from '../../lib/api/coin-api.js';
 import type { ConnectionStatus } from '../../stores/market-store.js';
@@ -25,10 +31,13 @@ export type HistoryLoaderOptions = {
 };
 
 export type HistoryLoader = {
-  /** Pide el historial ya. Cancela el pedido anterior si sigue en curso. */
-  load: () => void;
-  /** Pide el historial después de un retraso aleatorio de 0 a `RECONNECT_JITTER_MS`. */
-  reloadAfterReconnect: () => void;
+  /**
+   * Pide ya las últimas `CANDLES_MAX_LIMIT` velas o, con `from`, solo desde ese `openTime`, incluido.
+   * Cancela el pedido anterior si sigue en curso.
+   */
+  load: (from?: number) => void;
+  /** Lo mismo que `load`, después de un retraso aleatorio de 0 a `RECONNECT_JITTER_MS`. */
+  reloadAfterReconnect: (from?: number) => void;
   /** Cancela el pedido en curso y el programado. Una respuesta tardía se ignora. */
   stop: () => void;
 };
@@ -48,14 +57,17 @@ export function createHistoryLoader(options: HistoryLoaderOptions): HistoryLoade
     timer = undefined;
   }
 
-  function load(): void {
+  function load(from?: number): void {
     if (stopped) return;
     cancelTimer();
     controller?.abort();
     const current = new AbortController();
     controller = current;
     void options
-      .getCandles({ symbol: options.symbol, interval: options.interval }, current.signal)
+      .getCandles(
+        { symbol: options.symbol, interval: options.interval, from, limit: CANDLES_MAX_LIMIT },
+        current.signal,
+      )
       .then((result) => {
         if (stopped || controller !== current || !result.ok) return;
         const { symbol, interval, candles } = result.data;
@@ -66,10 +78,10 @@ export function createHistoryLoader(options: HistoryLoaderOptions): HistoryLoade
 
   return {
     load,
-    reloadAfterReconnect() {
+    reloadAfterReconnect(from) {
       if (stopped) return;
       cancelTimer();
-      timer = setTimeout(load, Math.floor(random() * RECONNECT_JITTER_MS));
+      timer = setTimeout(() => load(from), Math.floor(random() * RECONNECT_JITTER_MS));
     },
     stop() {
       stopped = true;

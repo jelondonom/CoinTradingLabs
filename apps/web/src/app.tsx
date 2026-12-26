@@ -1,5 +1,5 @@
 import { INITIAL_BALANCE_USD, getInstrument } from '@coin/shared';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { ConnectionBanner, ConnectionPill } from './components/connection-status.js';
 import { ErrorBoundary } from './components/error-boundary.js';
 import { PanelTabs } from './components/panel-tabs.js';
@@ -36,7 +36,6 @@ import { useHistoryStore } from './stores/history-store.js';
 import { useLeaderboardStore } from './stores/leaderboard-store.js';
 import { useMarketStore } from './stores/market-store.js';
 import { useSessionStore, type SessionStatus } from './stores/session-store.js';
-import { useThemeStore } from './stores/theme-store.js';
 import { useUiStore, type NavSection } from './stores/ui-store.js';
 
 const NAV: readonly NavSection[] = ['terminal', 'markets', 'ranking', 'account'];
@@ -146,18 +145,10 @@ function SymbolHeader({ isDesktop }: { isDesktop: boolean }) {
  * Los controles y la gráfica, aislados del resto: si fallan, aquí sale un aviso y el ticket sigue. La
  * gráfica tiene su propio límite para que queden las temporalidades: con otra puede funcionar.
  * Cambiar de símbolo o tocar un control vuelve a intentar solo.
- *
- * La gráfica solo lee los colores de las velas al crearse. Mientras no se repinte sola, `key` la crea
- * de nuevo con cada tema: pierde el zoom y pide las velas otra vez. En celular el tema se cambia en
- * "Cuenta", con la gráfica oculta: se espera a que esté a la vista, porque creada sin tamaño pierde el
- * margen derecho.
  */
-function ChartArea({ visible }: { visible: boolean }) {
+function ChartArea() {
   const symbol = useUiStore((state) => state.symbol);
   const controls = useChartStore();
-  const theme = useThemeStore((state) => state.theme);
-  const [chartTheme, setChartTheme] = useState(theme);
-  if (visible && chartTheme !== theme) setChartTheme(theme);
   const boundary = {
     retryOn: [symbol, controls],
     fallback: (retry: () => void) => (
@@ -175,7 +166,7 @@ function ChartArea({ visible }: { visible: boolean }) {
       <ChartToolbar />
       <div className="min-h-0 flex-1">
         <ErrorBoundary {...boundary}>
-          <PriceChart key={chartTheme} />
+          <PriceChart />
         </ErrorBoundary>
       </div>
     </ErrorBoundary>
@@ -269,7 +260,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
         >
           <h2 className="sr-only">{t('chart.title')}</h2>
           <SymbolHeader isDesktop={isDesktop} />
-          <ChartArea visible={isDesktop || onTerminal} />
+          <ChartArea />
         </section>
 
         {!isDesktop && <PanelTabs isDesktop={false} visible={onTerminal} />}
