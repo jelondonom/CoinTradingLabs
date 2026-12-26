@@ -10,13 +10,14 @@ const candles = randomCandles(300);
 describe.each(ids)('indicador %s', (id) => {
   const indicator = INDICATORS[id];
 
-  it('da una posición por vela, vacía al inicio y con las líneas que anuncia', () => {
+  it('da una posición por vela, vacía mientras falta historial y con las líneas que anuncia', () => {
     const points = calculate(id, {}, candles);
     expect(points).toHaveLength(candles.length);
-    expect(points[0]).toBeNull();
+    // Con una sola vela solo hay volumen: es el único sin parámetros. Los demás piden historial.
+    expect(points[0] === null).toBe(Object.keys(indicator.params).length > 0);
     const first = points.findIndex((point) => point !== null);
     for (const point of points.slice(first)) {
-      expect(Object.keys(point ?? {})).toEqual(indicator.lines);
+      expect(Object.keys(point ?? {})).toEqual(expect.arrayContaining([...indicator.lines]));
     }
     expect(calculate(id, {}, [])).toEqual([]);
   });

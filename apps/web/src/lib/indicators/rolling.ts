@@ -38,3 +38,12 @@ export function deviation(window: Float64Array): number {
   for (const value of window) sum += (value - center) ** 2;
   return Math.sqrt(sum / window.length);
 }
+
+/** Recta de mínimos cuadrados que pasa entre los datos, leída en el último. */
+export function regressionEnd(window: Float64Array): number {
+  const bars = window.length;
+  let sum = 0;
+  // Ese valor es un promedio en el que cada dato pesa (6i + 4 − 2N) / (N(N + 1)).
+  for (const [i, value] of window.entries()) sum += value * (6 * i + 4 - 2 * bars);
+  return sum / (bars * (bars + 1));
+}
