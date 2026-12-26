@@ -5,8 +5,8 @@ Fecha: 2026-12-23 · Decisiones: D-38, D-39 y respuestas del Gerente a la tarea 
 Esta guía fija color, logo, letra, espacio y piezas. Se ve funcionando en
 [`docs/web/bocetos/identidad-v1.html`](../bocetos/identidad-v1.html): ábrela en el navegador, sin
 instalar nada. No define el orden de la pantalla: eso es el boceto de la terminal (tarea 3). Los
-valores están en `apps/web/src/index.css`; el logo y los íconos, en `apps/web/src/components/ui/`. Las
-demás piezas entran después, un grupo a la vez.
+valores están en `apps/web/src/index.css`; el logo, los íconos y las piezas, en
+`apps/web/src/components/ui/`. Faltan los paneles, el menú y el diálogo.
 
 Con `pnpm --filter @coin/web dev`, todas las piezas se ven en
 `http://localhost:5173/src/components/ui/muestra.html`. Esa página no llega a producción.
@@ -200,6 +200,7 @@ la cifra.
 | Deshabilitado | Fondo `--raised`, texto `--muted` y borde punteado. Sin transparencia: se tiene que poder leer |
 | Cargando      | Anillo y verbo (“Enviando”). El botón no cambia de ancho ni acepta otro toque                  |
 | Error         | Borde de 2 px en `--warn-text`, ícono y una frase que dice qué pasó                            |
+| Elegido       | Línea de 3 px en `--brand`, y `aria-pressed` para el lector de pantalla                        |
 
 Al pasar se aclara, no se oscurece: oscurecido, el botón naranja del tema claro bajaba a 4,12.
 
@@ -210,6 +211,30 @@ texto a la mitad, y en claro da 3,37 sobre `--surface`: no llega a 4,5.
 ganancias, Comprar y Vender. Hoy usan rojo para errores `retry-line.tsx`, `ranking-view.tsx`,
 `order-ticket.tsx`, `ticket-result.tsx` y `history-view.tsx`; y usan verde para decir que todo salió
 bien `ticket-result.tsx` y `connection-status.tsx`. Se cambian al rehacer cada pantalla.
+
+## Piezas
+
+Están en `components/ui/` y todas se ven en la muestra. Los textos los pone, con `t()`, la pantalla que
+las usa.
+
+| Pieza                                            | Para qué                                                               |
+| ------------------------------------------------ | ---------------------------------------------------------------------- |
+| `<Button variant="brand">`                       | La acción principal que no compra ni vende: “Entrar”. Una por pantalla |
+| `<Button>`                                       | Las demás acciones: “Cancelar”                                         |
+| `<Button variant="buy">` y `"sell"`              | Comprar y Vender, con el precio en `detail`                            |
+| `<Button variant="option">`                      | Uno de varios valores, como los montos rápidos                         |
+| `<Button variant="plain">`                       | Sin borde, para barras de herramientas y enlaces                       |
+| `<IconButton icon="eye" label="Ocultar SMA 20">` | Solo ícono, con su nombre. `size="row"` en una fila o en la leyenda    |
+| `<Tooltip text="…">`                             | El nombre de un botón sin texto. `IconButton` ya lo trae               |
+| `<Field label="Monto">`                          | Campo, con `icon`, `unit`, `help`, `error` y botones en la misma línea |
+
+- **Cargando:** `loading` y `loadingText` (“Enviando”) van juntos. El botón aparta desde el principio el
+  ancho de ese texto, y conserva el foco.
+- **Tooltip:** solo repite el nombre del botón. Con el dedo no aparece, así que nunca lleva algo que no
+  esté en otra parte. En una barra vertical va al lado, con `tooltipSide`.
+- **Error de un campo:** dice qué pasó y cómo se arregla. Ocupa el lugar de la ayuda.
+- **`className`** es para el lugar (`w-full`, `flex-1`). El color, el alto y los estados los pone la
+  pieza.
 
 ## Reglas de la gráfica
 
@@ -237,8 +262,8 @@ Se entra en oscuro, y un botón pasa a claro (#153). El tema del sistema operati
   `index.html`, y un script pone ahí el tema guardado antes de pintar.
 - El botón cambia `data-theme` y guarda la elección en `localStorage`, con la clave `coin.theme`. Si
   el almacenamiento falla, queda en oscuro.
-- Al cambiar de tema, la gráfica se crea de nuevo. Falta que se repinte sin volver a crearse
-  (Gráficas).
+- Al cambiar de tema, la gráfica cambia de colores sin crearse de nuevo: conserva el zoom y las velas
+  (#158).
 
 ## Qué hace cada agente con esta guía
 
