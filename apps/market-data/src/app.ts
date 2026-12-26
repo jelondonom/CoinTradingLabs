@@ -21,6 +21,7 @@ import { MemoryCandleStore } from './candles/memory-candle-store.js';
 import { VolumeConfirmer, type FetchCandle } from './candles/volume-confirmer.js';
 import { registerCandlesRoute } from './gateway/candles-route.js';
 import { symbolStatus } from './gateway/stale-tracker.js';
+import { registerSummaryRoute } from './gateway/summary-route.js';
 import type { HistoryTarget } from './history/backfill.js';
 
 type Subscription = {
@@ -98,10 +99,13 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   server.addHook('onClose', async () => confirmer?.stop());
 
   await server.register(websocket);
-  registerCandlesRoute(server, {
+  const candleSources = {
     store: candleStore,
-    currentCandle: (symbol, interval) => candles.currentCandle(symbol, interval),
-  });
+    currentCandle: (symbol: InstrumentSymbol, interval: CandleInterval) =>
+      candles.currentCandle(symbol, interval),
+  };
+  registerCandlesRoute(server, candleSources);
+  registerSummaryRoute(server, candleSources);
 
   server.get('/health', async () => {
     const checks: HealthResponse['checks'] = {
