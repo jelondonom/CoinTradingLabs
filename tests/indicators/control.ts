@@ -116,14 +116,16 @@ export function macd(
   { fast, slow, signal: signalPeriod }: { fast: number; slow: number; signal: number },
 ) {
   const closes = closesOf(candles);
+  // Como en TA-Lib, la lenta es siempre la más larga, aunque vengan al revés.
+  const [short, long] = [Math.min(fast, slow), Math.max(fast, slow)];
   // Las dos EMA empiezan en la misma vela: la primera que tiene la lenta.
-  const line = join(emaOf(closes, fast, slow - 1), emaOf(closes, slow), (a, b) => a - b);
+  const line = join(emaOf(closes, short, long - 1), emaOf(closes, long), (a, b) => a - b);
   const signal = delay(
     emaOf(
       line.filter((value) => value !== null),
       signalPeriod,
     ),
-    slow - 1,
+    long - 1,
     candles.length,
   );
   return {

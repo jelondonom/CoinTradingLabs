@@ -10,7 +10,7 @@ import { readTaLib, type Line, type ReferenceCandle } from './ta-lib.js';
 
 export const RUNS = { seed: 20270101, numRuns: 200 } as const;
 
-type Lines = Record<string, Line>;
+export type Lines = Record<string, Line>;
 
 /** Compara vela por vela. Si algo no coincide, muestra las primeras cinco diferencias. */
 export function expectLines(actual: Lines, expected: Lines, tolerance = 1e-8): void {
@@ -27,7 +27,7 @@ export function expectLines(actual: Lines, expected: Lines, tolerance = 1e-8): v
 }
 
 /** Velas de un solo precio, para los ejemplos que solo miran el cierre. */
-const fromCloses = (closes: number[]): ReferenceCandle[] =>
+export const fromCloses = (closes: number[]): ReferenceCandle[] =>
   closes.map((close, i) => ({
     openTime: i * 60_000,
     open: close,
@@ -108,14 +108,13 @@ const trendArb = fc
     return { candles, step: step / 100, wick: wick / 100, line, tolerance: start * 1e-12 };
   });
 
-const periodArb = fc.record({ period: fc.integer({ min: 2, max: 40 }) });
-const macdArb = fc
-  .record({
-    fast: fc.integer({ min: 2, max: 20 }),
-    gap: fc.integer({ min: 1, max: 20 }),
-    signal: fc.integer({ min: 2, max: 20 }),
-  })
-  .map(({ fast, gap, signal }) => ({ fast, slow: fast + gap, signal }));
+export const periodArb = fc.record({ period: fc.integer({ min: 2, max: 40 }) });
+/** La rápida y la lenta vienen en cualquier orden, o iguales. */
+export const macdArb = fc.record({
+  fast: fc.integer({ min: 2, max: 40 }),
+  slow: fc.integer({ min: 2, max: 40 }),
+  signal: fc.integer({ min: 2, max: 20 }),
+});
 
 /** Lo que vale para todos, con velas y parámetros al azar. */
 function itFollowsTheRules<P>(indicator: {
@@ -423,11 +422,19 @@ export function checkMacd(name: string, macd: typeof control.macd): void {
       });
     });
 
+    it('si la rápida es más larga que la lenta, las intercambia, como TA-Lib', () => {
+      const { candles } = readTaLib('macd');
+      expect(macd(candles, { fast: 26, slow: 12, signal: 9 })).toEqual(
+        macd(candles, { fast: 12, slow: 26, signal: 9 }),
+      );
+    });
+
     it('en una subida o bajada pareja, la línea y la señal son iguales y no cambian', () => {
       fc.assert(
         fc.property(trendArb, macdArb, ({ candles, step, line, tolerance }, params) => {
-          const first = params.slow + params.signal - 2;
-          const distance = (step * (params.slow - params.fast)) / 2;
+          const { fast, slow, signal } = params;
+          const first = Math.max(fast, slow) + signal - 2;
+          const distance = (step * Math.abs(slow - fast)) / 2;
           expectLines(
             macd(candles, params),
             {
@@ -458,8 +465,8 @@ export function checkMacd(name: string, macd: typeof control.macd): void {
     itFollowsTheRules({
       calculate: macd,
       params: macdArb,
-      first: ({ slow, signal }) => {
-        const start = slow + signal - 2;
+      first: ({ fast, slow, signal }) => {
+        const start = Math.max(fast, slow) + signal - 2;
         return { macd: start, signal: start, histogram: start };
       },
     });
