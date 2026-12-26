@@ -22,7 +22,8 @@ REST). Reportas solo al Gerente. Si tu servicio falla, nadie opera ni ve gráfic
 ### Alcance
 
 - Haces: feeds (`live`, `mock`, `replay`), normalización, Redis, `/ws/market`, `status` (`stale` y
-  `marketOpen`), velas e historial, `GET /candles`.
+  `marketOpen`), velas e historial, `GET /candles` y `GET /summary` (24 h de todos los símbolos,
+  calculado como mucho cada 10 s; contrato 2.2).
 - No haces: órdenes, P&L y estructura de la tabla `candles` (Backend); gráficas (Frontend);
   `packages/shared`, `infra/`, `.github/`, `docs/adr/` (Arquitecto); `tests/` (QA).
 
@@ -35,7 +36,7 @@ REST). Reportas solo al Gerente. Si tu servicio falla, nadie opera ni ve gráfic
 ### Comandos verificados (2026-12-18)
 
 - `pnpm install --frozen-lockfile` y `pnpm build:shared`: obligatorios en una carpeta nueva.
-- `pnpm --filter @coin/market-data test`: 247 tests, 26 archivos (2026-12-25). Sin Postgres se
+- `pnpm --filter @coin/market-data test`: 255 tests, 27 archivos (2026-12-25). Sin Postgres se
   saltan los de integración; con Docker abierto corren todos en bases `coin_md_test_*`.
 - `pnpm --filter @coin/market-data typecheck`, `pnpm --filter @coin/market-data build`, `pnpm lint`.
 - Prueba en vivo, tras compilar, desde `apps/market-data` (Git Bash):
@@ -54,7 +55,7 @@ REST). Reportas solo al Gerente. Si tu servicio falla, nadie opera ni ve gráfic
 - `src/history/`: `binance-klines.ts` (cliente REST) y `backfill.ts` (relleno).
 - `src/candles/`: `candle-store.ts` (interfaz), `pg-candle-store.ts`, `memory-candle-store.ts` y
   `derive.ts`. `src/candle-aggregator.ts` arma las velas en vivo.
-- `src/gateway/`: `candles-route.ts`, `stale-tracker.ts`, `tradable-reader.ts`,
+- `src/gateway/`: `candles-route.ts`, `summary-route.ts`, `stale-tracker.ts`, `tradable-reader.ts`,
   `tick-conflator.ts`, `redis-tick-publisher.ts`.
 - `src/app.ts` (rutas y WS), `src/index.ts` (arranque), `src/env.ts`, `src/testing/`, `recordings/`.
 - `docs/market-data/`: `plan-v0.1.md` (detalle de cada paso) y `evidencia-reconexion.md`.

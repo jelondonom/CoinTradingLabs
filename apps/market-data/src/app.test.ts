@@ -1,8 +1,10 @@
 import {
+  CANDLE_INTERVAL_MS,
   WS_MARKET_PATH,
   candlesResponseSchema,
   healthResponseSchema,
   marketServerMessageSchema,
+  marketSummaryResponseSchema,
   type InstrumentSymbol,
   type MarketClientMessage,
   type MarketServerMessage,
@@ -181,6 +183,39 @@ describe('market-data', () => {
       ]);
       client.close();
     });
+  });
+
+  it('GET /summary sale de las mismas velas de 15 min que GET /candles', async () => {
+    app = await buildApp();
+    const quarter = CANDLE_INTERVAL_MS['15m'];
+    const open = Math.floor(Date.now() / quarter) * quarter;
+    const tick = (last: number, ts: number): Tick => ({
+      symbol: 'BTCUSD',
+      bid: last - 1,
+      ask: last + 1,
+      last,
+      ts,
+    });
+    app.publishTick(tick(100, open - quarter + 1_000));
+    app.publishTick(tick(130, open - quarter + 2_000));
+    app.publishTick(tick(120, open + 1_000));
+
+    const get = async (url: string) => (await app!.server.inject({ method: 'GET', url })).json();
+    const { candles } = candlesResponseSchema.parse(
+      await get('/candles?symbol=BTCUSD&interval=15m'),
+    );
+    const { symbols } = marketSummaryResponseSchema.parse(await get('/summary'));
+
+    expect(symbols).toEqual([
+      {
+        symbol: 'BTCUSD',
+        open24h: 100,
+        high24h: 130,
+        low24h: 100,
+        volumeUsd24h: 0,
+        closes: candles.map((candle) => candle.close),
+      },
+    ]);
   });
 
   it('GET /health cumple el contrato', async () => {
