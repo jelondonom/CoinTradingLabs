@@ -16,6 +16,7 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 |                        | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
 | `symbols.spec.ts`      | Buscar y elegir otro símbolo: la cabecera, la gráfica, el ticket y la orden pasan a él                                             |
 | `screen-rules.spec.ts` | Ancho, contraste, tamaño para tocar, foco, Esc y logo de TradingView en cada pantalla (ver "Reglas de pantalla")                   |
+|                        | Tema: abre en oscuro, el botón lo cambia, la elección sigue al recargar y el tema del sistema no cuenta                            |
 |                        | Los tres defectos ya corregidos, DEF-009 a DEF-011, para que no vuelvan                                                            |
 
 La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed").
@@ -41,6 +42,8 @@ tamaños y en los dos temas, y mide dentro de la página, sin capturas (`screen-
 | Teclado           | Tab llega a los controles principales; Esc cancela y el foco vuelve a su botón     |
 
 - Un fallo dice la pantalla, el tema, el elemento y cuánto midió.
+- El tema se pone como lo hace la web al abrir: `coin.theme` en el almacenamiento del navegador y
+  `data-theme` en `<html>`. Si la página no cambia de tema, la prueba falla.
 - No ven el canvas de la gráfica, el texto sobre una imagen o un degradado, ni lo que tapa algo con
   `pointer-events: none`. Eso queda para las capturas (V2 de `docs/infra/plan-v1.0.md`).
 

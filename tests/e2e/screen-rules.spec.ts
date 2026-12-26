@@ -9,18 +9,33 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { SYMBOL, codeOf, isMobile, login, showPanel, showRanking } from './helpers.js';
 import { installScreenRules, visiblePoints, walkFocus } from './screen-rules.js';
 
-const THEMES = { light: 'tema claro', dark: 'tema oscuro' } as const;
-const SCHEMES = ['light', 'dark'] as const;
+const THEME_NAMES = { light: 'tema claro', dark: 'tema oscuro' } as const;
+type Theme = keyof typeof THEME_NAMES;
+/** El oscuro va de último: es el que trae la página, y así cada medida la deja como estaba. */
+const THEMES: readonly Theme[] = ['light', 'dark'];
 /** Lo mínimo que se puede tocar con el dedo, en px (hallazgo A5 de `docs/web/plan-v0.1.md`). */
 const MIN_TOUCH = 44;
 
 test.beforeEach(({ page }) => installScreenRules(page));
 
+/**
+ * Pone el tema como `index.html` al abrir: guardado en `coin.theme` y puesto en `<html>`. Sin tocar
+ * el botón, que no está en todas las pantallas, y sin recargar, que cerraría lo que está abierto.
+ */
+async function setTheme(page: Page, theme: Theme): Promise<void> {
+  await page.evaluate((value) => {
+    localStorage.setItem('coin.theme', value);
+    document.documentElement.dataset.theme = value;
+  }, theme);
+  // Si la web cambia la forma de poner el tema, falla aquí: si no, se mediría dos veces el mismo.
+  await expect(page.locator('html')).toHaveCSS('color-scheme', theme);
+}
+
 /** Mide lo que hay en pantalla en los dos temas. En celular, también el tamaño para tocar. */
 async function checkScreen(page: Page, testInfo: TestInfo, screen: string): Promise<void> {
   const minTarget = isMobile(testInfo) ? MIN_TOUCH : 0;
-  for (const colorScheme of SCHEMES) {
-    await page.emulateMedia({ colorScheme });
+  for (const theme of THEMES) {
+    await setTheme(page, theme);
     const problems = await page.evaluate(async (min) => {
       const rules = window.screenRules;
       await rules.settled();
@@ -31,7 +46,7 @@ async function checkScreen(page: Page, testInfo: TestInfo, screen: string): Prom
       };
     }, minTarget);
     expect
-      .soft(problems, `${screen}, ${THEMES[colorScheme]}`)
+      .soft(problems, `${screen}, ${THEME_NAMES[theme]}`)
       .toEqual({ seSaleDelAncho: [], pocoContraste: [], pequenoParaTocar: [] });
   }
 }
@@ -51,10 +66,10 @@ async function expectChartLogos(page: Page): Promise<void> {
 
 /** Recorre la pantalla con Tab en los dos temas: el foco se ve siempre y llega a `reachable`. */
 async function expectVisibleFocus(page: Page, screen: string, reachable: string[]): Promise<void> {
-  for (const colorScheme of SCHEMES) {
-    await page.emulateMedia({ colorScheme });
+  for (const theme of THEMES) {
+    await setTheme(page, theme);
     const { stops, problems } = await walkFocus(page);
-    expect.soft(problems, `foco en ${screen}, ${THEMES[colorScheme]}`).toEqual([]);
+    expect.soft(problems, `foco en ${screen}, ${THEME_NAMES[theme]}`).toEqual([]);
     expect.soft(stops, `paradas de Tab en ${screen}`).toEqual(expect.arrayContaining(reachable));
   }
 }
@@ -151,10 +166,13 @@ test('teclado: el foco se ve en cada parada y Esc cancela sin perderlo', async (
     await expectVisibleFocus(page, 'ingreso', ['login-code', 'login-submit', 'login-guest']);
   });
 
+  // En celular los dos se alcanzan desde "Cuenta": el rediseño V1.0 pasa "Salir" a esa pestaña.
+  const accountButtons = ['logout', 'theme-toggle'];
+
   await test.step('terminal', async () => {
     await loginReady(page, codeOf(testInfo, 'keyboard'));
     await expectVisibleFocus(page, 'terminal', [
-      'logout',
+      ...(isMobile(testInfo) ? [] : accountButtons),
       'chart-interval-1m',
       'ticket-amount',
       'ticket-quick-1000',
@@ -163,7 +181,15 @@ test('teclado: el foco se ve en cada parada y Esc cancela sin perderlo', async (
     ]);
   });
 
+  if (isMobile(testInfo)) {
+    await test.step('cuenta', async () => {
+      await page.getByTestId('nav-account').click();
+      await expectVisibleFocus(page, 'cuenta', accountButtons);
+    });
+  }
+
   await test.step('comprar y cerrar solo con el teclado', async () => {
+    await showPanel(page, testInfo, 'trade');
     const buy = page.getByTestId('ticket-buy');
     await expectEscapeCancels(buy, page.getByTestId('ticket-confirm'));
     await buy.press('Enter');
@@ -175,6 +201,33 @@ test('teclado: el foco se ve en cada parada y Esc cancela sin perderlo', async (
     const close = page.getByTestId(`position-close-${SYMBOL}`);
     await expectEscapeCancels(close, page.getByTestId('position-confirm'));
   });
+});
+
+test('tema: abre en oscuro, el botón lo cambia y la elección sigue al recargar', async ({
+  page,
+}, testInfo) => {
+  const toggle = page.getByTestId('theme-toggle');
+  /** El botón y la página dicen lo mismo. En celular, el botón se alcanza desde "Cuenta". */
+  const expectTheme = async (theme: Theme) => {
+    if (isMobile(testInfo)) await page.getByTestId('nav-account').click();
+    await expect(toggle).toHaveAttribute('data-state', theme);
+    await expect(page.locator('html')).toHaveCSS('color-scheme', theme);
+  };
+
+  // El tema del sistema no cuenta: cada vez que la página abre, es el contrario del que debe verse.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/ingreso');
+  await page.getByTestId('login-guest').click();
+  await expectTheme('dark');
+
+  for (const theme of ['light', 'dark'] as const) {
+    await toggle.click();
+    await expectTheme(theme);
+    expect(await page.evaluate(() => localStorage.getItem('coin.theme'))).toBe(theme);
+    await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
+    await page.reload();
+    await expectTheme(theme);
+  }
 });
 
 test('DEF-009: Esc cierra la confirmación aunque antes se toque su texto', async ({
@@ -214,10 +267,10 @@ test('DEF-011: el texto de ejemplo de los campos se lee en los dos temas', async
 }, testInfo) => {
   const problems: string[] = [];
   const measure = async () => {
-    for (const colorScheme of SCHEMES) {
-      await page.emulateMedia({ colorScheme });
+    for (const theme of THEMES) {
+      await setTheme(page, theme);
       const found = await page.evaluate(() => window.screenRules.lowContrastPlaceholders());
-      problems.push(...found.map((problem) => `${THEMES[colorScheme]}, ${problem}`));
+      problems.push(...found.map((problem) => `${THEME_NAMES[theme]}, ${problem}`));
     }
   };
   await page.goto('/ingreso');

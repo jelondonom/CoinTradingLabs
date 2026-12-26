@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { MIN_ORDER_USD, orderSchema } from '@coin/shared';
 import { expect, test } from '@playwright/test';
-import { SYMBOL, buyAmount, codeOf, getAccount, login, showPanel } from './helpers.js';
+import { SYMBOL, buyAmount, codeOf, getAccount, isMobile, login, showPanel } from './helpers.js';
 
 test('un monto bajo el mínimo se bloquea en el ticket, el servidor lo rechaza y queda en el historial', async ({
   page,
@@ -118,7 +118,9 @@ test('cancelar no envía nada: ni la compra ni el cierre', async ({ page }, test
   });
 });
 
-test('invitado: ve el mercado en vivo, no puede operar y llega al ingreso', async ({ page }) => {
+test('invitado: ve el mercado en vivo, no puede operar y llega al ingreso', async ({
+  page,
+}, testInfo) => {
   await page.goto('/ingreso');
   await page.getByTestId('login-guest').click();
   await expect(page).not.toHaveURL(/\/ingreso/);
@@ -130,8 +132,11 @@ test('invitado: ve el mercado en vivo, no puede operar y llega al ingreso', asyn
   await expect(page.getByTestId('ticket-status')).toHaveAttribute('data-state', 'no-session');
   await expect(page.getByTestId('ticket-buy')).toBeDisabled();
   await expect(page.getByTestId('ticket-sell')).toBeDisabled();
+  // En celular se busca desde "Cuenta": el rediseño V1.0 pasa "Salir" a esa pestaña.
+  if (isMobile(testInfo)) await page.getByTestId('nav-account').click();
   await expect(page.getByTestId('logout')).toHaveCount(0);
 
+  await showPanel(page, testInfo, 'trade');
   await page.getByTestId('ticket-login').click();
   await expect(page).toHaveURL(/\/ingreso/);
   await expect(page.getByTestId('login-code')).toBeVisible();
