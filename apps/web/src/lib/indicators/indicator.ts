@@ -15,6 +15,7 @@ export type ParamSpec = Readonly<{ default: number; min: number; max: number; st
 export type Indicator = Readonly<{
   /** Sobre el precio o en un panel aparte. */
   place: 'price' | 'pane';
+  /** Su orden y el nombre de las líneas salen en los `data-testid`: ver `docs/qa/data-testid.md`. */
   params: Readonly<Record<string, ParamSpec>>;
   /** Líneas que calcula, en el orden de la leyenda. */
   lines: readonly string[];
@@ -44,11 +45,11 @@ type Definition<Param extends string, Line extends string> = {
 };
 
 /**
- * Período de un indicador. El máximo es 200: con las 1.000 velas que da el servidor, una EMA mucho
- * más larga no alcanzaría a separarse de su arranque.
+ * Período de un indicador. Con el máximo, las 1.000 velas que da el servidor todavía alcanzan para
+ * que la línea se separe de su arranque: una EMA mucho más larga que 200 no lo lograría.
  */
-export function periodParam(initial: number): ParamSpec {
-  return { default: initial, min: 2, max: 200, step: 1 };
+export function periodParam(initial: number, max = 200): ParamSpec {
+  return { default: initial, min: 2, max, step: 1 };
 }
 
 function readParams<Param extends string>(
