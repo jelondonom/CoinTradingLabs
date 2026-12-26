@@ -50,7 +50,7 @@ Sobre el tamaño: QA dirá con la prueba de carga si basta 2/4. Mi propuesta es 
 ```sh
 curl -s -o /dev/null -w 'spot klines %{http_code}\n' 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1'
 curl -s -o /dev/null -w 'futuros klines %{http_code}\n' 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=1'
-for u in wss://stream.binance.com:9443/ws/btcusdt@bookTicker wss://fstream.binance.com/ws/btcusdt@bookTicker; do
+for u in wss://stream.binance.com:9443/ws/btcusdt@bookTicker 'wss://fstream.binance.com/public/stream?streams=btcusdt@bookTicker'; do
   docker run --rm node:24-alpine node -e "const w=new WebSocket(process.argv[1]);w.onmessage=e=>{console.log('ok',process.argv[1].split('/')[2]);process.exit(0)};w.onerror=()=>{console.log('error',process.argv[1]);process.exit(1)};setTimeout(()=>{console.log('timeout',process.argv[1]);process.exit(1)},10000)" "$u"
 done
 ```
@@ -58,7 +58,7 @@ done
 Resultado bueno: `spot klines 200`, `futuros klines 200`, `ok stream.binance.com:9443` y
 `ok fstream.binance.com`. Un `451`, un `403`, un `error` o un `timeout` en cualquiera de los cuatro
 quieren decir que esa región no sirve. Desde la conexión local del Gerente, el 2026-12-05, los
-cuatro dan bien.
+cuatro dieron bien (el de futuros, con la dirección de entonces, sin `/public`).
 
 ## Opción 1 — Oracle Cloud Infrastructure, Bogotá
 
