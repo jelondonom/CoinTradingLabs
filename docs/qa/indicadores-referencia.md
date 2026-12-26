@@ -36,7 +36,8 @@ ni `NaN`.
 
 **MACD.** Las dos EMA empiezan en la misma vela, la 26. La rápida arranca ahí con el promedio de los 12
 cierres que terminan en esa vela, no con los 12 primeros de la serie. Las tres líneas se publican desde
-que hay señal.
+que hay señal. Si la rápida viene más larga que la lenta, se intercambian
+([MACD](https://github.com/TA-Lib/ta-lib/blob/v0.8.4/src/ta_func/ta_MACD.c)).
 
 **ADX.** En cada vela, desde la segunda:
 
@@ -147,14 +148,15 @@ Cada línea tiene un valor por vela. Lo que revisan:
 - con precios mil veces más altos o más bajos, el dibujo es el mismo.
 
 **Estado.** QA corre estas pruebas contra las funciones de `apps/web` en `tests/indicators/web.test.ts`, y
-agrega cada indicador cuando entra a `main`. SMA, EMA y Bollinger coinciden con TA-Lib (2026-12-25).
-Faltan RSI, MACD, ADX y Squeeze.
+agrega cada indicador cuando entra a `main`. SMA, EMA, Bollinger, RSI y MACD coinciden con TA-Lib en sus
+2.040 valores (2026-12-26). Faltan ADX, Squeeze y Volumen.
 
 Ahí se revisa además lo que solo hace la web:
 
 - la vela en curso da lo mismo que al cerrarse, y sus precios de paso no dejan rastro;
-- con el historial recortado, SMA y Bollinger dan lo mismo que con la serie completa, y la EMA queda
-  vacía hasta que el arranque pesa menos del 0,1 %.
+- con el historial recortado, SMA y Bollinger dan lo mismo que con la serie completa. EMA, RSI y MACD
+  quedan vacíos hasta que su arranque pesa menos del 0,1 %, y lo que se ve del RSI y del MACD se aparta de
+  la serie completa menos del 1 % de la altura del panel.
 
 ## Límites
 
@@ -162,4 +164,8 @@ Ahí se revisa además lo que solo hace la web:
   mano y la subida pareja.
 - Estos valores valen para la serie completa. Con el historial recortado, EMA, RSI, MACD y ADX dependen
   de la vela en que empiezan y se acercan de a poco a los de la serie completa.
+- En el MACD, el 0,1 % cuenta el arranque de las dos EMA, no el de la señal. Con medias cortas y una señal
+  larga (2, 3 y 50), el de la señal todavía pesa 2,4 % cuando las líneas aparecen. No se nota: en 300 series
+  al azar y 12 juegos de parámetros, la diferencia con la serie completa quedó por debajo del 0,3 % de la
+  altura del panel en 95 de cada 100, y en la peor fue de 1,1 %.
 - De la compresión se revisa si la hay o no, no el momento en que se libera.

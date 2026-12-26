@@ -8,13 +8,13 @@ que un cambio visual no buscado se vea en el PR.
 
 ## Pasos
 
-| Paso | Qué                                                                   | Depende de                     | Estado                                                       |
-| ---- | --------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------ |
-| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)                                                 |
-| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho (#142)                                                 |
-| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | Hecho (#143)                                                 |
-| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | SMA, EMA y Bollinger hechos. Faltan RSI, MACD, ADX y Squeeze |
-| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente                                                    |
+| Paso | Qué                                                                   | Depende de                     | Estado                                                                |
+| ---- | --------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------- |
+| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)                                                          |
+| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho (#142)                                                          |
+| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | Hecho (#143)                                                          |
+| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | SMA, EMA, Bollinger, RSI y MACD hechos. Faltan ADX, Squeeze y Volumen |
+| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente                                                             |
 
 ## Lo que el rediseño no puede romper
 
