@@ -1,7 +1,7 @@
 /**
  * Íconos propios: el trazo de cada uno, en una cuadrícula de 20 × 20. Los dibuja
- * `components/ui/icon.tsx`, con línea de 1,5, sin relleno y con puntas rectas. Para qué es cada uno
- * está en `docs/web/design/identidad-v1.md`.
+ * `components/ui/icon.tsx`, con línea de 1,5 y puntas rectas; solo `star-filled` va relleno. Para qué
+ * es cada uno está en `docs/web/design/identidad-v1.md`.
  */
 
 /** Un círculo, como parte de un trazo. */
@@ -10,6 +10,8 @@ const circle = (cx: number, cy: number, r: number) =>
 
 const EYE = `M1.5 10C3.8 6.2 6.6 4.4 10 4.4S16.2 6.2 18.5 10C16.2 13.8 13.4 15.6 10 15.6S3.8 13.8 1.5 10Z${circle(10, 10, 2.6)}`;
 const PANEL = 'M2.5 3.5h15v13h-15zM12.5 3.5v13';
+const STAR =
+  'M10 3.4 12.1 7.8 16.8 8.4 13.3 11.7 14.2 16.4 10 14.1 5.8 16.4 6.7 11.7 3.2 8.4 7.9 7.8Z';
 
 export const ICONS = {
   // Leyenda y paneles de la gráfica
@@ -29,6 +31,10 @@ export const ICONS = {
   account: `${circle(10, 6.4, 3.4)}M3 17.4c.5-3.9 3.2-5.8 7-5.8s6.5 1.9 7 5.8`,
   'panel-hide': `${PANEL}M6 7.2 8.8 10 6 12.8`,
   'panel-show': `${PANEL}M8.8 7.2 6 10l2.8 2.8`,
+
+  // Favorito en la lista de símbolos: la misma silueta, para que no se mueva al marcarlo
+  star: STAR,
+  'star-filled': STAR,
 
   // Dibujo: `trend`, `horizontal`, `rectangle` y `fibonacci` se llaman como en `docs/qa/data-testid.md`
   cursor: 'M10 2.2v5.3M10 12.5v5.3M2.2 10h5.3M12.5 10h5.3',

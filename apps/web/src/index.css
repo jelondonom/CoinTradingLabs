@@ -101,6 +101,9 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
+  /* Con el cursor encima, un botón con relleno se aclara un 14 %. */
+  --color-brand-hover: color-mix(in srgb, var(--brand) 86%, white);
+  --color-up-hover: color-mix(in srgb, var(--up) 86%, white);
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -127,6 +130,15 @@
   /* Esquinas: `control` en botones y campos; `overlay` en menús y diálogos. */
   --radius-control: 0.25rem;
   --radius-overlay: 0.5rem;
+
+  /* El tooltip espera 0,4 s: así no aparece al pasar de largo. */
+  --animate-tooltip: tooltip 0.1s 0.4s backwards;
+  @keyframes tooltip {
+    from {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
 }
 
 body {

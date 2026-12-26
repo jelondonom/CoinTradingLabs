@@ -32,6 +32,18 @@ function contrast(one: string, other: string): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
+/** `percent` de un color sobre otro, como `color-mix(in srgb, …)`. */
+function mix(top: string, percent: number, under: string): string {
+  const channels = [1, 3, 5].map((at) => {
+    const [a, b] = [top, under].map((hex) => parseInt(hex.slice(at, at + 2), 16)) as [
+      number,
+      number,
+    ];
+    return Math.round((a * percent + b * (100 - percent)) / 100);
+  });
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
 describe.each(Object.entries(THEMES))('tokens del tema %s', (_theme, tokens) => {
   it('cada color se lee o se distingue sobre sus fondos', () => {
     const low = RULES.flatMap(([colors, backgrounds, min]) =>
@@ -45,6 +57,19 @@ describe.each(Object.entries(THEMES))('tokens del tema %s', (_theme, tokens) => 
       ),
     );
     expect(low).toEqual([]);
+  });
+
+  it('un botón se sigue leyendo con el cursor encima', () => {
+    const color = (name: string) => tokens.get(name)!;
+    const lighter = (name: string) => {
+      const [, percent] = new RegExp(`--color-${name}-hover: .* (\\d+)%, white`).exec(css)!;
+      return mix(color(`--${name}`), Number(percent), '#ffffff');
+    };
+    expect(contrast(color('--on-brand'), lighter('brand'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color('--surface'), lighter('up'))).toBeGreaterThanOrEqual(4.5);
+    // Vender no tiene relleno: se tiñe con `bg-down/14`.
+    const tinted = mix(color('--down'), 14, color('--surface'));
+    expect(contrast(color('--down'), tinted)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('a los colores de la gráfica se les puede agregar la transparencia al final', () => {

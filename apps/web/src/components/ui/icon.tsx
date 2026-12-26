@@ -26,7 +26,12 @@ export function Icon({ name, size = 18, className }: IconProps) {
     <svg
       viewBox="0 0 20 20"
       aria-hidden="true"
-      className={cx('flex-none fill-none stroke-current stroke-[1.5]', SIZES[size], className)}
+      className={cx(
+        'flex-none stroke-current stroke-[1.5]',
+        name === 'star-filled' ? 'fill-current' : 'fill-none',
+        SIZES[size],
+        className,
+      )}
     >
       <path d={ICONS[name]} />
     </svg>

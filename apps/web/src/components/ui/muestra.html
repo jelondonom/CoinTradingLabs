@@ -44,6 +44,11 @@
         align-items: end;
         gap: 1rem 1.5rem;
       }
+      .muestra-columnas {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
+        gap: 1rem 1.5rem;
+      }
       .muestra-rejilla {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
@@ -57,7 +62,7 @@
         background: var(--surface);
         font-size: 0.75rem;
       }
-      .muestra-caso span:last-child {
+      .muestra-caso > span:last-child {
         color: var(--muted);
       }
     </style>
