@@ -5,7 +5,11 @@ Fecha: 2026-12-23 · Decisiones: D-38, D-39 y respuestas del Gerente a la tarea 
 Esta guía fija color, logo, letra, espacio y piezas. Se ve funcionando en
 [`docs/web/bocetos/identidad-v1.html`](../bocetos/identidad-v1.html): ábrela en el navegador, sin
 instalar nada. No define el orden de la pantalla: eso es el boceto de la terminal (tarea 3). Los
-valores ya están en `apps/web/src/index.css`; los íconos, el logo y las piezas entran después.
+valores están en `apps/web/src/index.css`; el logo y los íconos, en `apps/web/src/components/ui/`. Las
+demás piezas entran después, un grupo a la vez.
+
+Con `pnpm --filter @coin/web dev`, todas las piezas se ven en
+`http://localhost:5173/src/components/ui/muestra.html`. Esa página no llega a producción.
 
 ## La idea
 
@@ -128,8 +132,11 @@ la moneda. Son dibujos propios en SVG y no dependen de ninguna fuente.
 - Alrededor queda libre, como mínimo, el ancho de la vela.
 - Alto mínimo: 20 px el logo y 16 px el símbolo.
 - No se estira, no lleva sombra ni degradado, y no va sobre una foto.
-- “Trading Labs” va al lado, en la letra del sistema.
+- “Trading Labs” va al lado, en la letra del sistema. En celular va solo el logo.
 - No es un logo oficial del congreso ni de EAFIT (D-07).
+
+En el código son `<Logo full className="h-8.5" />` en escritorio, `<Logo className="h-7.5" />` en
+celular y `<LogoMark />` para el símbolo. Quien lo monta pone el alto, y el ancho sale solo.
 
 ## Letra
 
@@ -167,9 +174,22 @@ salen al rehacer cada pantalla.
 
 ## Íconos
 
-Dibujos propios en una cuadrícula de 20, con trazo de 1,5 y puntas rectas, como el corte de la C.
-Usan `currentColor`. Un botón que solo tiene ícono lleva su nombre para el lector de pantalla y al
-pasar el cursor. Reemplazan los caracteres Unicode de hoy.
+Son 29 dibujos propios en una cuadrícula de 20, con trazo de 1,5 y puntas rectas, como el corte de la C.
+Se ponen con `<Icon name="eye" />`, toman el color del texto y miden 14, 16, 18, 20 o 22 px (`size`).
+
+El ícono es solo dibujo. Un botón que no tiene más que un ícono lleva su nombre para el lector de
+pantalla y al pasar el cursor.
+
+| Dónde                       | Nombres                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Leyenda y paneles           | `eye` (visible), `eye-off` (oculto), `settings`, `close`, `expand`, `shrink`, `indicators`, `candles` |
+| Barra lateral de escritorio | `watchlist` (Seguimiento), `objects`, `ranking`, `panel-hide`, `panel-show`                           |
+| Barra de abajo, en celular  | `candles` (Terminal), `watchlist`, `ranking`, `account`                                               |
+| Dibujo                      | `cursor`, `trend`, `horizontal`, `rectangle`, `fibonacci`, `lock`, `trash`                            |
+| Generales                   | `search`, `chevron-down`, `plus`, `sun`, `moon`, `warning`, `info`, `check`                           |
+
+Reemplazan los caracteres que hoy hacen de ícono (⚠, ⓘ, ✓, ✕ y ▾). ▲ y ▼ siguen como texto, pegados a
+la cifra.
 
 ## Estados
 
@@ -209,20 +229,16 @@ bien `ticket-result.tsx` y `connection-status.tsx`. Se cambian al rehacer cada p
 
 ## Tema oscuro y claro
 
-Se entra en oscuro, y un botón pasa a claro. Mientras no exista el botón, decide el sistema operativo,
-como en V0.1.
+Se entra en oscuro, y un botón pasa a claro (#153). El tema del sistema operativo no cuenta.
 
 - `index.css`: los valores oscuros van en `:root` y los claros en `[data-theme='light']`, cada uno
-  con su `color-scheme`. Si `<html>` no tiene `data-theme`, vale el tema del sistema operativo.
-- `<html>` lleva siempre `data-theme="dark"` o `data-theme="light"` desde que exista el botón. El
-  `dark` va escrito en `index.html`, para que la página no empiece en claro y cambie de golpe.
+  con su `color-scheme`.
+- `<html>` lleva siempre `data-theme="dark"` o `data-theme="light"`. El `dark` va escrito en
+  `index.html`, y un script pone ahí el tema guardado antes de pintar.
 - El botón cambia `data-theme` y guarda la elección en `localStorage`, con la clave `coin.theme`. Si
   el almacenamiento falla, queda en oscuro.
-- La gráfica se repinta cuando cambia `data-theme`. Hoy escucha al sistema operativo y solo repinta
-  fondo y rejilla: las velas y la línea conservan los colores viejos hasta cambiar de símbolo.
-
-**Orden:** primero los valores (Diseño UI, hecho), después la gráfica (Gráficas) y al final el botón
-(Frontend Terminal). Así nunca se ve a medias.
+- Al cambiar de tema, la gráfica se crea de nuevo. Falta que se repinte sin volver a crearse
+  (Gráficas).
 
 ## Qué hace cada agente con esta guía
 
