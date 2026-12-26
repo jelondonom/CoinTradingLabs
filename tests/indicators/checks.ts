@@ -115,6 +115,11 @@ export const macdArb = fc.record({
   slow: fc.integer({ min: 2, max: 40 }),
   signal: fc.integer({ min: 2, max: 20 }),
 });
+export const squeezeArb = fc.record({
+  period: fc.integer({ min: 2, max: 40 }),
+  bands: fc.constantFrom(1.5, 2, 2.5),
+  channel: fc.constantFrom(1, 1.5, 2),
+});
 
 /** Lo que vale para todos, con velas y parámetros al azar. */
 function itFollowsTheRules<P>(indicator: {
@@ -478,17 +483,19 @@ export function checkAdx(name: string, adx: typeof control.adx): void {
     it('da lo que sale a mano: Wilder empieza con período − 1 movimientos', () => {
       // La vela 3 supera a la 2 por arriba (3) y por abajo (1): cuenta solo el movimiento mayor.
       // La vela 5 abre lejos del cierre anterior: su rango es 5, no 4.
+      // La vela 6 supera a la 5 lo mismo por arriba que por abajo (0,5): no cuenta ninguno.
       const candles = fromHighLowClose([
         [10, 8, 9],
         [13, 9, 11],
         [16, 8, 12],
         [12, 7, 8],
         [13, 9, 12],
+        [13.5, 8.5, 10],
       ]);
       expectLines(adx(candles, { period: 2 }), {
-        plusDi: [null, null, 45, 22.5, 21.25],
-        minusDi: [null, null, 0, 10, 5],
-        adx: [null, null, null, 900 / 13, 17_900 / 273],
+        plusDi: [null, null, 45, 22.5, 21.25, 10.625],
+        minusDi: [null, null, 0, 10, 5, 2.5],
+        adx: [null, null, null, 900 / 13, 17_900 / 273, 5_800 / 91],
       });
     });
 
@@ -594,11 +601,7 @@ export function checkSqueeze(name: string, squeeze: typeof control.squeeze): voi
 
     itFollowsTheRules({
       calculate: squeeze,
-      params: fc.record({
-        period: fc.integer({ min: 2, max: 40 }),
-        bands: fc.constantFrom(1.5, 2, 2.5),
-        channel: fc.constantFrom(1, 1.5, 2),
-      }),
+      params: squeezeArb,
       first: ({ period }) => ({ momentum: 2 * period - 2, on: 2 * period - 2 }),
       scaleFree: ['on'],
     });

@@ -147,16 +147,16 @@ Cada línea tiene un valor por vela. Lo que revisan:
 - una vela nueva no cambia los valores anteriores;
 - con precios mil veces más altos o más bajos, el dibujo es el mismo.
 
-**Estado.** QA corre estas pruebas contra las funciones de `apps/web` en `tests/indicators/web.test.ts`, y
-agrega cada indicador cuando entra a `main`. SMA, EMA, Bollinger, RSI y MACD coinciden con TA-Lib en sus
-2.040 valores (2026-12-26). Faltan ADX, Squeeze y Volumen.
+**Estado.** QA corre estas pruebas contra las funciones de `apps/web` en `tests/indicators/web.test.ts`. Los
+ocho indicadores están revisados (2026-12-26): coinciden con los 3.169 valores de TA-Lib, y el volumen es el
+de cada vela.
 
 Ahí se revisa además lo que solo hace la web:
 
 - la vela en curso da lo mismo que al cerrarse, y sus precios de paso no dejan rastro;
-- con el historial recortado, SMA y Bollinger dan lo mismo que con la serie completa. EMA, RSI y MACD
-  quedan vacíos hasta que su arranque pesa menos del 0,1 %, y lo que se ve del RSI y del MACD se aparta de
-  la serie completa menos del 1 % de la altura del panel.
+- con el historial recortado, SMA, Bollinger, Squeeze y Volumen dan lo mismo que con la serie completa.
+  EMA, RSI, MACD y ADX quedan vacíos hasta que su arranque pesa menos del 0,1 %, y lo que se ve de RSI, MACD
+  y ADX se aparta de la serie completa menos del 1 % de la altura del panel.
 
 ## Límites
 
