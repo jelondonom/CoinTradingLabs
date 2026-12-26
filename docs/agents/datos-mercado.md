@@ -36,7 +36,7 @@ REST). Reportas solo al Gerente. Si tu servicio falla, nadie opera ni ve gráfic
 ### Comandos verificados (2026-12-18)
 
 - `pnpm install --frozen-lockfile` y `pnpm build:shared`: obligatorios en una carpeta nueva.
-- `pnpm --filter @coin/market-data test`: 255 tests, 27 archivos (2026-12-25). Sin Postgres se
+- `pnpm --filter @coin/market-data test`: 256 tests, 27 archivos (2026-12-26). Sin Postgres se
   saltan los de integración; con Docker abierto corren todos en bases `coin_md_test_*`.
 - `pnpm --filter @coin/market-data typecheck`, `pnpm --filter @coin/market-data build`, `pnpm lint`.
 - Prueba en vivo, tras compilar, desde `apps/market-data` (Git Bash):
@@ -131,9 +131,10 @@ Formato: **Situación** → práctica correcta, porque → evidencia.
 3. **Volumen 0 en velas viejas** → antes del stream `kline_1m`, las velas en vivo y las derivadas
    se guardaban con volumen 0. Antes de usar una base vieja para un indicador de volumen, corre
    `repair:candles` (solo cambia el volumen de las que ya existen; se puede repetir).
-4. **Futuros tiene rutas WS distintas** → `kline_1m` abre sin error en
-   `wss://fstream.binance.com/stream`, pero no manda nada; solo llega por `/market/stream`. Una
-   conexión abierta no prueba que haya datos: espera el primer mensaje (medido el 2026-12-18).
+4. **Futuros tiene rutas WS distintas** → los precios van por `/public/stream` y los klines por
+   `/market/stream`. La antigua, sin prefijo, Binance la anunció retirada desde el 2026-04-23:
+   `kline_1m` abre ahí sin error y no manda nada (medido el 2026-12-18). Una conexión abierta no
+   prueba que haya datos: espera el primer mensaje.
 5. **Documentación de Binance** → a veces devuelve la portada. Verifica contra la API pública y
    anota la fecha. La última fila de klines es la vela en curso: sepárala, con 5 s de margen de
    reloj (`binance-klines.ts`).
@@ -215,7 +216,7 @@ es un cálculo desde la primera vela que Binance entrega de cada símbolo:
 | Licencia de Binance para mostrar precios a terceros (D-08)                  | Alta      | Gerente    |
 
 Pendiente de staging: salida a Binance (3 WS y 2 REST, `docs/infra/p9-guia-gerente.md`, parte C;
-el tercero son las velas de futuros, que solo salen por `/market`), corte real de red, 500
+los de futuros van por `/public` los precios y por `/market` las velas), corte real de red, 500
 conexiones por 2 horas (QA) y memoria tras 24 horas con `FEED=live`.
 
 ### Primeras 3 tareas para quien me reemplaza

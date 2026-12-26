@@ -3,6 +3,7 @@ import { periodStart } from '../candles/derive.js';
 import { normalizeBookTicker, normalizeKline, type RejectReason } from '../normalizer/binance.js';
 import {
   BINANCE_MARKETS,
+  PRICE_STREAM_PATH,
   bookTickerStream,
   klineStream,
   symbolsOf,
@@ -148,11 +149,12 @@ export class BinanceFeedAdapter implements FeedAdapter {
       const prices = ids.map(bookTickerStream);
       const klines = options.klines ? ids.map(klineStream) : [];
       const withKlines = klines.length > 0;
+      const path = PRICE_STREAM_PATH[market];
       if (market === 'spot') {
-        return [connection(market, '/stream', [...prices, ...klines], true, withKlines)];
+        return [connection(market, path, [...prices, ...klines], true, withKlines)];
       }
       return [
-        connection(market, '/stream', prices, true, false),
+        connection(market, path, prices, true, false),
         // Los klines de futuros solo salen por `/market`: por la otra ruta abre y no manda nada.
         ...(withKlines ? [connection(market, '/market/stream', klines, false, true)] : []),
       ];

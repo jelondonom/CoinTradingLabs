@@ -109,15 +109,15 @@ ssh -i $HOME\.ssh\coin-oracle ubuntu@<IP pública>
 
 ## C. Prueba de salida a Binance (en el servidor)
 
-Comprueba los tres WebSocket del feed (spot, precios de futuros y velas de futuros) y los dos REST
-de velas que market-data pide al arrancar (ver `docs/hosting-opciones.md`). Pega esto en la sesión
-SSH:
+Comprueba los tres WebSocket del feed (spot, precios de futuros por `/public` y velas de futuros por
+`/market`) y los dos REST de velas que market-data pide al arrancar (ver
+`docs/hosting-opciones.md`). Pega esto en la sesión SSH:
 
 ```sh
 sudo apt-get update && sudo apt-get install -y docker.io
 curl -s -o /dev/null -w 'spot klines %{http_code}\n' 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=1'
 curl -s -o /dev/null -w 'futuros klines %{http_code}\n' 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=1'
-for u in wss://stream.binance.com:9443/ws/btcusdt@bookTicker wss://fstream.binance.com/ws/btcusdt@bookTicker 'wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m'; do
+for u in wss://stream.binance.com:9443/ws/btcusdt@bookTicker 'wss://fstream.binance.com/public/stream?streams=btcusdt@bookTicker' 'wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1m'; do
   sudo docker run --rm node:24-alpine node -e "const w=new WebSocket(process.argv[1]);w.onmessage=e=>{console.log('ok',process.argv[1].split('/')[2]);process.exit(0)};w.onerror=()=>{console.log('error',process.argv[1]);process.exit(1)};setTimeout(()=>{console.log('timeout',process.argv[1]);process.exit(1)},10000)" "$u"
 done
 ```
