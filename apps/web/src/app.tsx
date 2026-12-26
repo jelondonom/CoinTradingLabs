@@ -1,11 +1,12 @@
 import { INITIAL_BALANCE_USD, getInstrument } from '@coin/shared';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ConnectionBanner, ConnectionPill } from './components/connection-status.js';
 import { ErrorBoundary } from './components/error-boundary.js';
 import { PanelTabs } from './components/panel-tabs.js';
 import { PriceMove } from './components/price-move.js';
 import { RetryLine } from './components/retry-line.js';
 import { SkipLink, TICKET_SECTION_ID } from './components/skip-link.js';
+import { ThemeToggle } from './components/theme-toggle.js';
 import {
   ACCOUNT_TAB_FIGURES,
   AccountFigures,
@@ -34,7 +35,8 @@ import { useChartStore } from './stores/chart-store.js';
 import { useHistoryStore } from './stores/history-store.js';
 import { useLeaderboardStore } from './stores/leaderboard-store.js';
 import { useMarketStore } from './stores/market-store.js';
-import { useSessionStore } from './stores/session-store.js';
+import { useSessionStore, type SessionStatus } from './stores/session-store.js';
+import { useThemeStore } from './stores/theme-store.js';
 import { useUiStore, type NavSection } from './stores/ui-store.js';
 
 const NAV: readonly NavSection[] = ['terminal', 'markets', 'ranking', 'account'];
@@ -66,6 +68,7 @@ function TopBar({ isDesktop }: { isDesktop: boolean }) {
           </span>
         </span>
       )}
+      {isDesktop && <ThemeToggle />}
       {authenticated && (
         <button
           type="button"
@@ -143,10 +146,18 @@ function SymbolHeader({ isDesktop }: { isDesktop: boolean }) {
  * Los controles y la gráfica, aislados del resto: si fallan, aquí sale un aviso y el ticket sigue. La
  * gráfica tiene su propio límite para que queden las temporalidades: con otra puede funcionar.
  * Cambiar de símbolo o tocar un control vuelve a intentar solo.
+ *
+ * La gráfica solo lee los colores de las velas al crearse. Mientras no se repinte sola, `key` la crea
+ * de nuevo con cada tema: pierde el zoom y pide las velas otra vez. En celular el tema se cambia en
+ * "Cuenta", con la gráfica oculta: se espera a que esté a la vista, porque creada sin tamaño pierde el
+ * margen derecho.
  */
-function ChartArea() {
+function ChartArea({ visible }: { visible: boolean }) {
   const symbol = useUiStore((state) => state.symbol);
   const controls = useChartStore();
+  const theme = useThemeStore((state) => state.theme);
+  const [chartTheme, setChartTheme] = useState(theme);
+  if (visible && chartTheme !== theme) setChartTheme(theme);
   const boundary = {
     retryOn: [symbol, controls],
     fallback: (retry: () => void) => (
@@ -164,7 +175,7 @@ function ChartArea() {
       <ChartToolbar />
       <div className="min-h-0 flex-1">
         <ErrorBoundary {...boundary}>
-          <PriceChart />
+          <PriceChart key={chartTheme} />
         </ErrorBoundary>
       </div>
     </ErrorBoundary>
@@ -199,13 +210,34 @@ function BottomNav() {
 }
 
 /**
+ * Pestaña "Cuenta" de celular. El tema se cambia haya sesión o no. Solo se pide ingresar si el
+ * servidor dijo que no hay sesión; si no se pudo comprobar, avisa `SessionBanner`.
+ */
+export function AccountTab({ status }: { status: SessionStatus }) {
+  return (
+    <section className="flex-1 overflow-y-auto bg-surface px-4 py-3">
+      {status === 'authenticated' && (
+        <>
+          <h2 className="mb-1 text-base font-bold">{t('account.title')}</h2>
+          <AccountFigures layout="list" figures={ACCOUNT_TAB_FIGURES} />
+        </>
+      )}
+      {status === 'anonymous' && (
+        <p className="py-3 text-sm text-muted">{t('account.noSession')}</p>
+      )}
+      <ThemeToggle className="-ml-1" />
+    </section>
+  );
+}
+
+/**
  * La terminal, sin efectos. `isDesktop` decide las piezas que cambian de forma con el ancho, para
  * que cada una exista una sola vez en la página. Los tests la dibujan en los dos anchos.
  */
 export function AppView({ isDesktop }: { isDesktop: boolean }) {
   const nav = useUiStore((state) => state.nav);
   const mobileTab = useUiStore((state) => state.mobileTab);
-  const authenticated = useSessionStore((state) => state.status === 'authenticated');
+  const sessionStatus = useSessionStore((state) => state.status);
   const onTerminal = nav === 'terminal';
   const trading = mobileTab === 'trade';
 
@@ -237,7 +269,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
         >
           <h2 className="sr-only">{t('chart.title')}</h2>
           <SymbolHeader isDesktop={isDesktop} />
-          <ChartArea />
+          <ChartArea visible={isDesktop || onTerminal} />
         </section>
 
         {!isDesktop && <PanelTabs isDesktop={false} visible={onTerminal} />}
@@ -276,18 +308,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
           </section>
         )}
 
-        {!isDesktop && nav === 'account' && authenticated ? (
-          <section className="flex-1 overflow-y-auto bg-surface px-4 py-3">
-            <h2 className="mb-1 text-base font-bold">{t('account.title')}</h2>
-            <AccountFigures layout="list" figures={ACCOUNT_TAB_FIGURES} />
-          </section>
-        ) : (
-          nav === 'account' && (
-            <p className="flex-1 p-6 text-center text-sm text-muted lg:hidden">
-              {t('nav.comingSoon')}
-            </p>
-          )
-        )}
+        {!isDesktop && nav === 'account' && <AccountTab status={sessionStatus} />}
       </main>
       <BottomNav />
     </div>
