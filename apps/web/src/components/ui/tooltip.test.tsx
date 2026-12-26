@@ -37,7 +37,7 @@ async function setup({ left = 100, top = 100, side }: Options = {}) {
       focusVisible = visible;
       return send('focusin');
     },
-    blur: () => send('focusout'),
+    unfocus: () => send('focusout'),
     key: (key: string) =>
       act(async () => document.dispatchEvent(Object.assign(new Event('keydown'), { key }))),
     moveTo: async (next: number) => {
@@ -72,7 +72,7 @@ describe('Tooltip', () => {
     const tooltip = await setup();
     await tooltip.focus(true);
     expect(tooltip.text()).toBe('Ajustes');
-    await tooltip.blur();
+    await tooltip.unfocus();
     expect(tooltip.text()).toBe('');
   });
 
