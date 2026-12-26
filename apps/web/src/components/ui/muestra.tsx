@@ -68,6 +68,20 @@ function LoadingButton() {
   );
 }
 
+/** El nombre no cambia: que ya es favorito lo dicen el relleno y `aria-pressed`. */
+function FavoriteButton() {
+  const [isFavorite, setIsFavorite] = useState(true);
+  return (
+    <IconButton
+      icon={isFavorite ? 'star-filled' : 'star'}
+      label="Favorito: BTCUSD"
+      size="row"
+      aria-pressed={isFavorite}
+      onClick={() => setIsFavorite(!isFavorite)}
+    />
+  );
+}
+
 function AmountField() {
   const [amount, setAmount] = useState('1.000');
   return (
@@ -175,6 +189,9 @@ function Showcase() {
           </Case>
           <Case name="En una fila">
             <IconButton icon="eye" label="Ocultar SMA 20" size="row" />
+          </Case>
+          <Case name="Favorito">
+            <FavoriteButton />
           </Case>
           <Case name="Deshabilitado">
             <IconButton icon="trash" label="Borrar los dibujos" disabled />

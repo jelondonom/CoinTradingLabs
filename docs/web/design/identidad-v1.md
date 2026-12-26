@@ -174,7 +174,7 @@ salen al rehacer cada pantalla.
 
 ## Íconos
 
-Son 29 dibujos propios en una cuadrícula de 20, con trazo de 1,5 y puntas rectas, como el corte de la C.
+Son 31 dibujos propios en una cuadrícula de 20, con trazo de 1,5 y puntas rectas, como el corte de la C.
 Se ponen con `<Icon name="eye" />`, toman el color del texto y miden 14, 16, 18, 20 o 22 px (`size`).
 
 El ícono es solo dibujo. Un botón que no tiene más que un ícono lleva su nombre para el lector de
@@ -185,6 +185,7 @@ pantalla y al pasar el cursor.
 | Leyenda y paneles           | `eye` (visible), `eye-off` (oculto), `settings`, `close`, `expand`, `shrink`, `indicators`, `candles` |
 | Barra lateral de escritorio | `watchlist` (Seguimiento), `objects`, `ranking`, `panel-hide`, `panel-show`                           |
 | Barra de abajo, en celular  | `candles` (Terminal), `watchlist`, `ranking`, `account`                                               |
+| Lista de símbolos           | `star` y `star-filled` (favorito)                                                                     |
 | Dibujo                      | `cursor`, `trend`, `horizontal`, `rectangle`, `fibonacci`, `lock`, `trash`                            |
 | Generales                   | `search`, `chevron-down`, `plus`, `sun`, `moon`, `warning`, `info`, `check`                           |
 
@@ -234,6 +235,8 @@ las usa.
   esté en otra parte. En una barra vertical va al lado, con `tooltipSide`.
 - **Dónde no va un tooltip:** dentro de un contenedor con `transform`, `filter` o `backdrop-filter`, porque
   sale lejos de su botón. Una leyenda sobre la gráfica lleva fondo translúcido, sin desenfoque.
+- **Favorito:** `IconButton` con `star` o `star-filled`, y `aria-pressed`. El nombre es el mismo en los
+  dos (“Favorito: BTCUSD”). Llena va en `--text`, sin naranja ni amarillo: esos ya dicen otra cosa.
 - **Error de un campo:** dice qué pasó y cómo se arregla. Ocupa el lugar de la ayuda.
 - **`className`** es para el lugar (`w-full`, `flex-1`). El color, el alto y los estados los pone la
   pieza.
