@@ -1,6 +1,10 @@
-import type { Candle, CandleInterval, InstrumentSymbol } from '@coin/shared';
-
-const MAX_CANDLES = 1000;
+import {
+  CANDLES_MAX_LIMIT,
+  CANDLE_INTERVAL_MS,
+  type Candle,
+  type CandleInterval,
+  type InstrumentSymbol,
+} from '@coin/shared';
 
 type Listener = (candle: Candle) => void;
 
@@ -49,7 +53,7 @@ export class CandleBuffer {
       }
     }
     const merged = [...byTime.values()].sort((a, b) => a.openTime - b.openTime);
-    this.bySymbol.set(symbol, merged.slice(-MAX_CANDLES));
+    this.bySymbol.set(symbol, merged.slice(-CANDLES_MAX_LIMIT));
   }
 
   /** Agrega o actualiza una vela. Ignora otras temporalidades y velas anteriores a la última. */
@@ -66,7 +70,7 @@ export class CandleBuffer {
       list[list.length - 1] = candle;
     } else {
       list.push(candle);
-      if (list.length > MAX_CANDLES) list.shift();
+      if (list.length > CANDLES_MAX_LIMIT) list.shift();
     }
     for (const listener of this.listeners) listener(candle);
     return true;
@@ -74,6 +78,21 @@ export class CandleBuffer {
 
   get(symbol: InstrumentSymbol): readonly Candle[] {
     return this.bySymbol.get(symbol) ?? [];
+  }
+
+  /**
+   * `openTime` de la vela anterior al primer hueco o, sin huecos, de la última. Desde ahí, incluida,
+   * hay que pedir velas después de una caída: la última pudo quedar a medias.
+   */
+  lastBeforeGap(symbol: InstrumentSymbol): number | undefined {
+    const candles = this.get(symbol);
+    const step = CANDLE_INTERVAL_MS[this.interval];
+    const gap = candles.findIndex((candle, index) => {
+      const next = candles[index + 1];
+      return next !== undefined && next.openTime - candle.openTime > step;
+    });
+    // Sin huecos, `gap` es -1 y `at` da la última vela.
+    return candles.at(gap)?.openTime;
   }
 
   subscribe(listener: Listener): () => void {

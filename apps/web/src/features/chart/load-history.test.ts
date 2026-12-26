@@ -1,4 +1,4 @@
-import type { Candle, CandlesResponse } from '@coin/shared';
+import { CANDLES_MAX_LIMIT, type Candle, type CandlesResponse } from '@coin/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiResult } from '../../lib/api/api-client.js';
 import type { CandlesRequest } from '../../lib/api/coin-api.js';
@@ -49,10 +49,14 @@ describe('createHistoryLoader', () => {
     vi.useRealTimers();
   });
 
-  it('pide el historial del símbolo y la temporalidad y lo entrega', async () => {
+  it('pide todas las velas que da el servidor, del símbolo y la temporalidad, y las entrega', async () => {
     const { loader, calls, onHistory } = setup();
     loader.load();
-    expect(calls[0]?.request).toEqual({ symbol: 'BTCUSD', interval: '5m' });
+    expect(calls[0]?.request).toEqual({
+      symbol: 'BTCUSD',
+      interval: '5m',
+      limit: CANDLES_MAX_LIMIT,
+    });
     calls[0]?.resolve(ok({ symbol: 'BTCUSD', interval: '5m', candles: [CANDLE] }));
     await flush();
     expect(onHistory).toHaveBeenCalledWith([CANDLE]);
@@ -96,13 +100,14 @@ describe('createHistoryLoader', () => {
     expect(onHistory).toHaveBeenCalledWith([CANDLE]);
   });
 
-  it('al reconectar pide otra vez después de un retraso aleatorio de 0 a 3 s', () => {
+  it('al reconectar pide desde `from` después de un retraso aleatorio de 0 a 3 s', () => {
     const { loader, calls } = setup(() => 0.5);
-    loader.reloadAfterReconnect();
+    loader.reloadAfterReconnect(300_000);
     vi.advanceTimersByTime(RECONNECT_JITTER_MS / 2 - 1);
     expect(calls).toHaveLength(0);
     vi.advanceTimersByTime(1);
     expect(calls).toHaveLength(1);
+    expect(calls[0]?.request.from).toBe(300_000);
   });
 
   it('el retraso nunca pasa de 3 s y varias reconexiones seguidas hacen un solo pedido', () => {

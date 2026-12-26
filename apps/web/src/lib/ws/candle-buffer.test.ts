@@ -115,6 +115,32 @@ describe('CandleBuffer', () => {
     });
   });
 
+  describe('lastBeforeGap', () => {
+    const withCandles = (...minutes: number[]) => {
+      const buffer = new CandleBuffer('1m');
+      for (const minute of minutes) buffer.push(candle(minute * 60_000, 100));
+      return buffer;
+    };
+
+    it('sin huecos es la última vela; sin velas, nada', () => {
+      expect(withCandles(1, 2, 3).lastBeforeGap('BTCUSD')).toBe(180_000);
+      expect(withCandles(1).lastBeforeGap('BTCUSD')).toBe(60_000);
+      expect(withCandles().lastBeforeGap('BTCUSD')).toBeUndefined();
+    });
+
+    it('con huecos es la vela anterior al primero', () => {
+      expect(withCandles(1, 2, 4, 5, 8).lastBeforeGap('BTCUSD')).toBe(120_000);
+    });
+
+    it('un hueco se mide con la temporalidad del buffer', () => {
+      const buffer = new CandleBuffer('5m');
+      for (const minute of [5, 10, 20]) {
+        buffer.push(candle(minute * 60_000, 100, { interval: '5m' }));
+      }
+      expect(buffer.lastBeforeGap('BTCUSD')).toBe(600_000);
+    });
+  });
+
   it('avisa a los suscriptores hasta que se dan de baja', () => {
     const buffer = new CandleBuffer('1m');
     const listener = vi.fn();
