@@ -39,6 +39,9 @@ function placeBy(target: Element, side: TooltipSide): CSSProperties {
  *
  * Solo repite lo que el botón ya le dice al lector de pantalla. Con el dedo no aparece: nunca debe
  * llevar algo que no esté en otra parte.
+ *
+ * Va con `position: fixed`: si un contenedor suyo lleva `transform`, `filter` o `backdrop-filter`, el
+ * navegador mide desde ese contenedor y el nombre sale lejos del botón.
  */
 export function Tooltip({ text, side = 'bottom', children }: TooltipProps) {
   /** El botón, mientras su nombre está a la vista. */

@@ -232,6 +232,8 @@ las usa.
   ancho de ese texto, y conserva el foco.
 - **Tooltip:** solo repite el nombre del botón. Con el dedo no aparece, así que nunca lleva algo que no
   esté en otra parte. En una barra vertical va al lado, con `tooltipSide`.
+- **Dónde no va un tooltip:** dentro de un contenedor con `transform`, `filter` o `backdrop-filter`, porque
+  sale lejos de su botón. Una leyenda sobre la gráfica lleva fondo translúcido, sin desenfoque.
 - **Error de un campo:** dice qué pasó y cómo se arregla. Ocupa el lugar de la ayuda.
 - **`className`** es para el lugar (`w-full`, `flex-1`). El color, el alto y los estados los pone la
   pieza.
