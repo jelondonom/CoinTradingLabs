@@ -1,7 +1,7 @@
 /**
  * Graba mensajes `bookTicker` reales de Binance para el feed de repetición (paso 5).
  *
- *   pnpm --filter @coin/market-data record:binance -- --minutes 10 --out recordings/x.jsonl.gz
+ *   pnpm --filter @coin/market-data record:binance --minutes 10 --out recordings/x.jsonl.gz
  *
  * Una línea por mensaje: `{"t": ms desde el inicio, "m": "spot" | "futures", "d": mensaje crudo}`.
  * Guarda como mucho `--per-second` mensajes por símbolo y segundo (4 por defecto, lo mismo que
