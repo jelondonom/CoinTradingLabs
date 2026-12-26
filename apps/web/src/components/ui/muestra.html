@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Muestra de componentes</title>
+    <script>
+      // El tema guardado, igual que en `apps/web/index.html`.
+      try {
+        if (localStorage.getItem('coin.theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch {
+        // Sin acceso al almacenamiento se queda en oscuro.
+      }
+    </script>
+    <style>
+      /* El orden de esta página. Sin clases de Tailwind: llegarían al CSS de la app. */
+      .muestra {
+        display: grid;
+        gap: 2rem;
+        max-width: 72rem;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      .muestra-tope {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+      }
+      .muestra h1 {
+        font-size: 1.25rem;
+        font-weight: 600;
+      }
+      .muestra h2 {
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+      }
+      .muestra-fila {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 1rem 1.5rem;
+      }
+      .muestra-rejilla {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+        gap: 1px;
+      }
+      .muestra-caso {
+        display: grid;
+        justify-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 0.25rem;
+        background: var(--surface);
+        font-size: 0.75rem;
+      }
+      .muestra-caso span:last-child {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./muestra.tsx"></script>
+  </body>
+</html>

@@ -1,2 +1,5 @@
 /** Textos propios de los componentes base (`components/ui/`). Dueño: Diseño UI. */
-export const ui = {} as const;
+export const ui = {
+  'logo.word': 'COIN',
+  'logo.rest': 'Trading Labs',
+} as const;
