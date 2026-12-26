@@ -48,6 +48,8 @@ las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
 ## Reglas propias
 
 - Se diseña primero para 360 px de ancho y luego se escala.
+- Se entra en oscuro, sin mirar el tema del sistema operativo. El botón de tema guarda la elección en
+  `localStorage` (`coin.theme`); al volver, `index.html` la pone en `<html data-theme>` antes de pintar.
 - El cliente muestra saldo, P&L y ranking tal como los envía el servidor; no los calcula.
 - Una orden market nunca envía precio.
 - La atribución a TradingView de Lightweight Charts no se quita: ni el logo de la gráfica ni el aviso

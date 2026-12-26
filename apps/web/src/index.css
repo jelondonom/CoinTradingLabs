@@ -9,17 +9,12 @@
  */
 
 /*
- * Tema claro del `:root` de abajo: con `data-theme="light"` en <html>. Sin `data-theme` decide el
- * sistema operativo, como en V0.1, hasta que exista el botón de tema.
+ * Tema claro del `:root` de abajo: con `data-theme="light"` en <html>. Lo elige la persona con el
+ * botón de tema y queda guardado como `coin.theme` (`stores/theme-store.ts`).
  */
 @custom-variant light-theme {
   &[data-theme='light'] {
     @slot;
-  }
-  @media (prefers-color-scheme: light) {
-    &:not([data-theme]) {
-      @slot;
-    }
   }
 }
 

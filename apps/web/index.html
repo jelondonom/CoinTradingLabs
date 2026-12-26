@@ -1,9 +1,20 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>COIN Trading Labs</title>
+    <script>
+      // Pone el tema guardado antes de pintar: sin esto, quien eligió claro ve primero el oscuro.
+      // La clave es la de `src/stores/theme-store.ts`.
+      try {
+        if (localStorage.getItem('coin.theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch {
+        // Sin acceso al almacenamiento se queda en oscuro.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

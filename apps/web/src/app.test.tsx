@@ -1,7 +1,7 @@
 import { CANDLE_INTERVALS, SYMBOLS } from '@coin/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AppView } from './app.js';
+import { AccountTab, AppView } from './app.js';
 import { panelTabId } from './components/panel-tabs.js';
 import { TICKET_SECTION_ID } from './components/skip-link.js';
 import { t } from './i18n/index.js';
@@ -67,7 +67,11 @@ const BOTH_WIDTHS = [
 
 const WIDTHS = [
   { name: 'celular', isDesktop: false, expected: [...BOTH_WIDTHS, 'tab-trade'] },
-  { name: 'escritorio', isDesktop: true, expected: [...BOTH_WIDTHS, 'tab-ranking'] },
+  {
+    name: 'escritorio',
+    isDesktop: true,
+    expected: [...BOTH_WIDTHS, 'tab-ranking', 'theme-toggle'],
+  },
 ];
 
 describe('AppView: una sola copia de cada pieza que cambia con el ancho', () => {
@@ -146,6 +150,29 @@ describe('AppView: estados de arranque en data-state y data-value', () => {
       expect(attribute(html, 'chart-interval-1m', 'aria-pressed')).toBe('true');
     });
   }
+});
+
+describe('Botón de tema', () => {
+  it('en escritorio va en la barra superior; en celular no', () => {
+    const topBar = (isDesktop: boolean) => /<header.*?<\/header>/s.exec(render(isDesktop))![0];
+    expect(testIds(topBar(true))).toContain('theme-toggle');
+    expect(testIds(topBar(false))).not.toContain('theme-toggle');
+  });
+
+  it('en celular va en "Cuenta", haya sesión o no', () => {
+    for (const status of ['authenticated', 'anonymous', 'unknown', 'checking'] as const) {
+      const html = renderToStaticMarkup(<AccountTab status={status} />);
+      expect(testIds(html).filter((id) => id === 'theme-toggle')).toHaveLength(1);
+      // Sin red no es "sin sesión": solo se pide ingresar si el servidor dijo que no hay.
+      expect(html.includes(t('account.noSession')), status).toBe(status === 'anonymous');
+    }
+  });
+
+  it('se entra en oscuro y el botón ofrece el claro', () => {
+    const html = render(true);
+    expect(attribute(html, 'theme-toggle', 'data-state')).toBe('dark');
+    expect(html).toContain(`>${t('theme.toLight')}</button>`);
+  });
 });
 
 describe('AppView: licencia de la gráfica', () => {
