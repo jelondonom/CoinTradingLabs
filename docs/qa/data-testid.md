@@ -14,9 +14,10 @@
   sumaron `ranking-cutoff-<corte>` y `ranking-empty`, y `tab-ranking` quedó aplicado. Es la lista que aplica
   `apps/web` y la que usan las pruebas de `tests/e2e/`.
 - **V1.0 (interfaz):** el Gerente aprobó el 2026-12-23 los 13 nombres de [Gráfica de la
-  V1.0](#gráfica-de-la-v10) y el cambio de la regla 6. Todavía no están en `apps/web`: los aplica
-  Gráficas + Indicadores con cada pieza. Los 48 nombres de V0.1 siguen igual; el rediseño no los
-  cambia. En total son 61.
+  V1.0](#gráfica-de-la-v10) y el cambio de la regla 6. El 2026-12-26 aprobó 26 más: 15 de
+  [paneles, leyenda y objetos](#paneles-leyenda-y-objetos-de-la-v10) y 11 de la
+  [terminal](#terminal-de-la-v10). Cada dueño los aplica con su pieza. Los 48 nombres de V0.1 siguen
+  igual; el rediseño no los cambia. En total son 87.
 - QA mantiene esta lista; la aplica el dueño de cada pantalla (`docs/web/propiedad.md`). Un nombre, un
   atributo o un valor de `data-state` no se cambia ni se borra sin avisar al Gerente, para que QA
   actualice este archivo.
@@ -157,6 +158,67 @@ hay dentro del canvas.
   `none` si miden lo mismo, por ejemplo con el precio quieto.
 - **Barras:** el selector de indicadores, la barra de dibujo, `chart-type` y `chart-interval-<intervalo>`
   van una vez para toda la página o una vez por gráfica, según el boceto. La regla 6 permite las dos.
+
+### Paneles, leyenda y objetos de la V1.0
+
+Aprobados por el Gerente el 2026-12-26 (QA7). Los propuso QA y los aplica Gráficas + Indicadores.
+`<p>` es el número del panel, el mismo de `data-pane`; `<id>` y `<n>`, los de `indicator-<id>-<n>`.
+
+| `data-testid`                                             | Qué es                                                               | Atributos                             |
+| --------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------- |
+| `pane-divider-<p>`                                        | Divisor de arriba del panel `<p>`, desde 1                           | `aria-valuenow`: alto del panel, en % |
+| `pane-maximize-<p>`                                       | Ampliar un panel                                                     | `aria-pressed`: `true` si está solo   |
+| `indicators-legend`                                       | "Indicadores N": pliega la lista de la leyenda                       | `aria-expanded`                       |
+| `indicator-toggle-<id>-<n>`                               | Ojo de un indicador                                                  | `aria-pressed`: `true` si se ve       |
+| `indicator-settings-<id>-<n>`                             | Engranaje de un indicador                                            | `aria-expanded`                       |
+| `indicator-param-<parámetro>`                             | Campo de un parámetro, con su nombre en el código: `period`, `fast`… | —                                     |
+| `indicator-settings-apply`                                | Botón que aplica los parámetros, si lo hay                           | —                                     |
+| `objects-open`                                            | Botón "Indicadores y dibujos", que abre los objetos en celular       | `aria-expanded`                       |
+| `objects-tree`                                            | El árbol de objetos                                                  | —                                     |
+| `object-<id>-<n>`                                         | Fila de un indicador en el árbol                                     | `data-pane`                           |
+| `object-drawing-<n>`                                      | Fila de un dibujo en el árbol                                        | `data-pane`                           |
+| `object-toggle-<id>-<n>`, `object-toggle-drawing-<n>`     | Ojo de esa fila                                                      | `aria-pressed`, como en la leyenda    |
+| `object-settings-<id>-<n>`, `object-settings-drawing-<n>` | Engranaje de esa fila                                                | `aria-expanded`, como en la leyenda   |
+| `object-remove-<id>-<n>`, `object-remove-drawing-<n>`     | X de esa fila                                                        | —                                     |
+| `object-chart-type`                                       | Selector de velas, línea o área del árbol                            | —                                     |
+
+- El árbol tiene sus propios nombres porque repite botones de la leyenda (regla 6).
+- Ocultar no es quitar: `indicator-<id>-<n>` sigue en la leyenda. El ojo del árbol y el de la leyenda
+  dicen siempre lo mismo.
+
+### Terminal de la V1.0
+
+Aprobados por el Gerente el 2026-12-26. Los propuso y los aplica Frontend Terminal, según
+[el boceto](../web/bocetos/terminal-v2.html); los atributos siguen las reglas 3, 4 y 7. `theme-toggle`
+ya está en la web (#153).
+
+| `data-testid`               | Qué es                                                        | Atributos                                      |
+| --------------------------- | ------------------------------------------------------------- | ---------------------------------------------- |
+| `theme-toggle`              | Botón de tema                                                 | `data-state`: el tema puesto, `dark` o `light` |
+| `header-change`             | Cambio de 24 h del símbolo elegido                            | `data-value`: el cambio en %                   |
+| `symbol-change-<símbolo>`   | Cambio de 24 h en la fila                                     | `data-value`: el cambio en %                   |
+| `symbol-favorite-<símbolo>` | Estrella de la fila                                           | `aria-pressed`: `true` si es favorito          |
+| `account-rank`              | Puesto propio en el ranking en vivo                           | `data-value`: el puesto                        |
+| `account-unrealized-pnl`    | Resultado abierto de la cuenta                                | `data-value`                                   |
+| `tab-watchlist`             | Pestaña "Seguimiento" de la barra derecha, solo en escritorio | `aria-pressed`                                 |
+| `tab-objects`               | Pestaña "Objetos" de la barra derecha, solo en escritorio     | `aria-pressed`                                 |
+| `sidebar-toggle`            | Botón que oculta y muestra la barra derecha                   | `aria-expanded`: `true` si se ve               |
+| `chart-expand`              | Ampliar la gráfica entera                                     | `aria-pressed`: `true` si está ampliada        |
+| `ticket-open`               | "Operar": trae el ticket cuando no está a la vista            | —                                              |
+
+- **Tema:** el elegido se guarda en `coin.theme` (`localStorage`) y se pone en el `data-theme` de `<html>`.
+  Sin elección es `dark`; el tema del sistema operativo no cuenta.
+- **Cambio de 24 h:** lo calcula la web con el precio en vivo y `open24h` de `GET /market/summary`
+  (ADR-0007). Va sin redondear y se compara con tolerancia: `0.85` es 0,85 %.
+- **Sin dato no hay `data-value`**, nunca un 0: el cambio sin precio o sin `open24h`, y el puesto sin
+  respuesta del ranking o con `me = null`. Si el símbolo no tiene precios al día, un aviso puede ocupar el
+  lugar de `header-change`.
+- **`account-rank`** sale de `me.rank`, como `ranking-me`: los dos dicen siempre el mismo puesto. El
+  texto `#<puesto>` sigue solo en `ranking-me`.
+- **`chart-expand`** es el único nombre del botón "Ampliar la gráfica". `chart-maximize`, que venía en
+  QA7, era para el mismo botón y no se usa: un elemento lleva un solo nombre.
+- **Cambian de lugar, con el mismo nombre:** `tab-ranking` pasa a la barra derecha de escritorio; en
+  celular, `logout` pasa a "Cuenta" y `theme-toggle`, a la barra de arriba.
 
 ### Ticket
 
