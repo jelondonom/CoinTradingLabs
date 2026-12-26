@@ -213,8 +213,9 @@ ya está en la web (#153).
 - **Sin dato no hay `data-value`**, nunca un 0: el cambio sin precio o sin `open24h`, y el puesto sin
   respuesta del ranking o con `me = null`. Si el símbolo no tiene precios al día, un aviso puede ocupar el
   lugar de `header-change`.
-- **`account-rank`** sale de `me.rank`, como `ranking-me`: los dos dicen siempre el mismo puesto. El
-  texto `#<puesto>` sigue solo en `ranking-me`.
+- **`account-rank`** sale de `me.rank` del ranking en vivo. Dice lo mismo que `ranking-me` solo con el
+  corte `live`: en los otros, `ranking-me` muestra el puesto de la foto. El texto `#<puesto>` sigue solo
+  en `ranking-me`.
 - **`chart-expand`** es el único nombre del botón "Ampliar la gráfica". `chart-maximize`, que venía en
   QA7, era para el mismo botón y no se usa: un elemento lleva un solo nombre.
 - **Cambian de lugar, con el mismo nombre:** `tab-ranking` pasa a la barra derecha de escritorio; en
