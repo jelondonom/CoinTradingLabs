@@ -104,6 +104,21 @@ export function setup() {
   return { sessions, endsAt: Date.now() + (SPREAD_S + HOLD_S) * 1000 };
 }
 
+/** Como un navegador: Caddy comprime en staging, y ese trabajo también cuenta. k6 descomprime solo. */
+const GZIP = { 'accept-encoding': 'gzip' };
+
+/**
+ * `true` si el cuerpo es JSON y cumple. Un 200 con otra cosa (la página de la web, si falta `/market`
+ * en la URL) cuenta como incompleto: sin esto, el error cortaría el PC y la prueba saldría en verde.
+ */
+function bodyIs(response, isValid) {
+  try {
+    return isValid(response.json());
+  } catch {
+    return false;
+  }
+}
+
 /** Las velas pedidas, todas y en orden: una respuesta corta sería más rápida y engañaría. */
 function isComplete(body, symbol, interval) {
   const { candles } = body;
@@ -118,23 +133,23 @@ function isComplete(body, symbol, interval) {
 function getCandles(symbol, interval) {
   const response = http.get(
     `${MARKET_URL}/candles?symbol=${symbol}&interval=${interval}&limit=${LIMIT}`,
+    { headers: GZIP },
   );
   if (response.status !== 200) return unexpected.add(1);
   candlesTime.add(response.timings.duration);
   candlesBytes.add(response.body.length);
-  if (!isComplete(response.json(), symbol, interval)) badCandles.add(1);
+  if (!bodyIs(response, (body) => isComplete(body, symbol, interval))) badCandles.add(1);
 }
 
 function getRank(cookie) {
   const response = http.get(`${API_URL}/leaderboard?cutoff=live`, {
-    headers: { cookie },
+    headers: { ...GZIP, cookie },
     // La cookie va a mano: el jar de k6 no debe mezclar sesiones.
     jar: null,
   });
   if (response.status !== 200) return unexpected.add(1);
   rankTime.add(response.timings.duration);
-  const { rows, me } = response.json();
-  if (rows.length === 0 || !me || me.rank < 1) badRank.add(1);
+  if (!bodyIs(response, ({ rows, me }) => rows.length > 0 && me.rank >= 1)) badRank.add(1);
 }
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
