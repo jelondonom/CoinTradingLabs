@@ -4,7 +4,10 @@ import { hideUntil, type Calculator } from './calculator.js';
 /** Lo que un indicador lee de cada vela. */
 export type IndicatorCandle = Pick<Candle, 'high' | 'low' | 'close' | 'volume'>;
 
-/** Valores de una vela, uno por línea. `null` en una línea que todavía no empieza. */
+/**
+ * Valores de una vela, uno por línea. `null` en una línea que todavía no empieza. Squeeze agrega uno
+ * que no es una línea: si hay compresión.
+ */
 export type IndicatorPoint = Readonly<Record<string, number | null>>;
 
 export type IndicatorParams = Readonly<Record<string, number>>;

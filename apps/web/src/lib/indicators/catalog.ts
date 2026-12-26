@@ -1,15 +1,27 @@
+import { adx } from './adx.js';
 import { bollinger } from './bollinger.js';
 import { ema } from './ema.js';
 import type { Indicator, IndicatorCandle, IndicatorParams, IndicatorPoint } from './indicator.js';
 import { macd } from './macd.js';
 import { rsi } from './rsi.js';
 import { sma } from './sma.js';
+import { squeeze } from './squeeze.js';
+import { volume } from './volume.js';
 
 /**
  * Indicadores disponibles. Su definición es la de TA-Lib 0.8.4 (D-40) y está en
  * `docs/qa/indicadores-referencia.md`.
  */
-export const INDICATORS = { sma, ema, bollinger, rsi, macd } satisfies Record<string, Indicator>;
+export const INDICATORS = {
+  sma,
+  ema,
+  bollinger,
+  rsi,
+  macd,
+  adx,
+  squeeze,
+  volume,
+} satisfies Record<string, Indicator>;
 
 export type IndicatorId = keyof typeof INDICATORS;
 

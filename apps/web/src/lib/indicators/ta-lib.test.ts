@@ -27,6 +27,22 @@ const published: [IndicatorId, IndicatorParams, Record<string, Line>][] = [
       histogram: readTaLib('macd').output('outMACDHist'),
     },
   ],
+  [
+    'adx',
+    { period: 14 },
+    {
+      adx: readTaLib('adx').output('outReal'),
+      plusDi: readTaLib('plus_di').output('outReal'),
+      minusDi: readTaLib('minus_di').output('outReal'),
+    },
+  ],
+  [
+    'squeeze',
+    { period: 20, bands: 2, channel: 1.5 },
+    { momentum: readTaLib('sqzmom').output('outMomentum') },
+  ],
+  // El volumen no se calcula: es el de cada vela.
+  ['volume', {}, { value: readTaLib('sma').output('volume') }],
 ];
 
 describe('valores de TA-Lib 0.8.4', () => {
@@ -41,6 +57,15 @@ describe('valores de TA-Lib 0.8.4', () => {
     ]);
     expect(Object.keys(expected)).toEqual(INDICATORS[id].lines);
     expectLines(Object.fromEntries(lines), expected);
+  });
+
+  it('Squeeze está en compresión en las mismas velas', () => {
+    const points = calculate('squeeze', {}, candles);
+    // TA-Lib da un nivel: −1 sin compresión, 1 si cabe en Keltner 2 y 2 si también cabe en 1,5.
+    const levels = readTaLib('sqzmom').output('outSqueeze');
+    expect(points.map((point) => (point === null ? null : point.squeeze === 1))).toEqual(
+      levels.map((level) => (level === null ? null : level >= 2)),
+    );
   });
 
   it('están los de todo el catálogo', () => {
