@@ -4,8 +4,8 @@ Fecha: 2026-12-23 · Decisiones: D-38, D-39 y respuestas del Gerente a la tarea 
 
 Esta guía fija color, logo, letra, espacio y piezas. Se ve funcionando en
 [`docs/web/bocetos/identidad-v1.html`](../bocetos/identidad-v1.html): ábrela en el navegador, sin
-instalar nada. No define el orden de la pantalla: eso es el boceto de la terminal (tarea 3). Tampoco
-cambia la app: los valores entran a `index.css` en la tarea 4.
+instalar nada. No define el orden de la pantalla: eso es el boceto de la terminal (tarea 3). Los
+valores ya están en `apps/web/src/index.css`; los íconos, el logo y las piezas entran después.
 
 ## La idea
 
@@ -43,12 +43,12 @@ igual a uno suyo. Tampoco sus barras en celular, que se cortan a 360 px. No entr
 ## Color
 
 El número entre paréntesis es el contraste más bajo sobre los tres fondos; en los indicadores, sobre
-`--surface`. El texto pide 4,5 y los bordes, líneas e íconos piden 3. Ninguna variable que ya existe
-cambia de nombre.
+`--surface`. El texto pide 4,5 y los bordes, líneas e íconos piden 3. Ninguna variable que ya existía
+cambia de nombre. En el código, cada una tiene su clase: `bg-brand`, `text-brand-text`, `border-line`.
 
 ### Fondos y texto
 
-| Variable    | Uso                                 | Oscuro            | Claro             | Frente a hoy     |
+| Variable    | Uso                                 | Oscuro            | Claro             | Frente a V0.1    |
 | ----------- | ----------------------------------- | ----------------- | ----------------- | ---------------- |
 | `--bg`      | Fondo de la página                  | `#090c11`         | `#f4f5f7`         | cambia en oscuro |
 | `--surface` | Paneles y gráfica                   | `#10141b`         | `#ffffff`         | cambia en oscuro |
@@ -60,7 +60,7 @@ cambia de nombre.
 
 ### Marca, precio y avisos
 
-| Variable       | Uso                                        | Oscuro           | Claro            | Frente a hoy     |
+| Variable       | Uso                                        | Oscuro           | Claro            | Frente a V0.1    |
 | -------------- | ------------------------------------------ | ---------------- | ---------------- | ---------------- |
 | `--brand`      | Logo, botón principal y marca de selección | `#ff9020` (7,13) | `#d86702` (3,05) | nueva            |
 | `--brand-text` | Naranja para texto                         | `#ff9020` (7,13) | `#aa4d0a` (4,73) | nueva            |
@@ -74,7 +74,7 @@ cambia de nombre.
 `--on-brand` no estaba en el plan. Hace falta porque el texto blanco sobre el naranja no se lee: da
 2,26 en oscuro y 3,58 en claro.
 
-En claro, el verde y el rojo son más oscuros que hoy. El naranja ocupa el tono medio, y la forma de
+En claro, el verde y el rojo son más oscuros que en V0.1. El naranja ocupa el tono medio, y la forma de
 separarlos es bajarlos a ellos. Además se leen mejor a pleno sol.
 
 ### Dónde va el naranja
@@ -116,8 +116,8 @@ nombre y valor al lado.
 | Indicadores contra verde, rojo y naranja | 18,6 / 12,0 / 7,8  | 15,2 / 7,1 / 6,6   |
 | Los seis indicadores entre sí            | 18,5 / 7,0 / 6,6   | 15,1 / 6,7 / 6,2   |
 
-Con los colores de hoy, verde y rojo dan 7,9 en oscuro y 6,5 en claro para quien no ve bien el rojo o
-el verde. Los nuevos mejoran a 10,5 y 8,2.
+Con los colores de V0.1, verde y rojo daban 7,9 en oscuro y 6,5 en claro para quien no ve bien el rojo
+o el verde. Los nuevos mejoran a 10,5 y 8,2.
 
 ## Logo
 
@@ -136,22 +136,26 @@ la moneda. Son dibujos propios en SVG y no dependen de ninguna fuente.
 La del sistema, sin descargar nada. Dos pesos: 400 y 600. Toda cifra lleva `tabular-nums`, para que
 no baile al cambiar.
 
-| Tamaño             | Uso                                                           |
-| ------------------ | ------------------------------------------------------------- |
-| 0,6875 rem (11 px) | Ejes, horas y etiquetas de la gráfica                         |
-| 0,75 rem (12 px)   | Texto secundario, leyendas y cambios en %                     |
-| 0,8125 rem (13 px) | Texto base en escritorio                                      |
-| 0,875 rem (14 px)  | Texto base en celular y títulos de panel                      |
-| 1 rem (16 px)      | Campos (con menos, el iPhone hace zoom solo) y símbolo activo |
-| 1,25 rem (20 px)   | Último precio y títulos de pantalla                           |
-| 1,75 rem (28 px)   | Patrimonio                                                    |
+| Tamaño             | Clase       | Uso                                                           |
+| ------------------ | ----------- | ------------------------------------------------------------- |
+| 0,6875 rem (11 px) | `text-11`   | Ejes, horas y etiquetas de la gráfica                         |
+| 0,75 rem (12 px)   | `text-xs`   | Texto secundario, leyendas y cambios en %                     |
+| 0,8125 rem (13 px) | `text-13`   | Texto base en escritorio                                      |
+| 0,875 rem (14 px)  | `text-sm`   | Texto base en celular y títulos de panel                      |
+| 1 rem (16 px)      | `text-base` | Campos (con menos, el iPhone hace zoom solo) y símbolo activo |
+| 1,25 rem (20 px)   | `text-xl`   | Último precio y títulos de pantalla                           |
+| 1,75 rem (28 px)   | `text-28`   | Patrimonio                                                    |
+
+Cada clase trae su interlineado, en múltiplos de 4 px. `text-lg` y `text-2xl` no son de esta escala:
+salen al rehacer cada pantalla.
 
 ## Espacio, esquinas y alturas
 
-- **Espacio:** múltiplos de 4 px. 8 dentro de una fila, 12 en los bordes de un panel, 32 entre
-  secciones.
-- **Esquinas:** 4 px en botones y campos, 8 px en menús y diálogos. Los paneles no se redondean ni
-  flotan: se separan con una línea `--line` de 1 px.
+- **Espacio:** múltiplos de 4 px. 8 dentro de una fila (`gap-2`), 12 en los bordes de un panel
+  (`p-3`), 32 entre secciones (`mt-8`).
+- **Esquinas:** 4 px en botones y campos (`rounded-control`), 8 px en menús y diálogos
+  (`rounded-overlay`). Los paneles no se redondean ni flotan: se separan con una línea `--line` de
+  1 px.
 - **Alturas:** hoy hay siete, de 32 a 56 px. Quedan estas:
 
 | Control                             | Escritorio | Celular |
@@ -205,16 +209,19 @@ bien `ticket-result.tsx` y `connection-status.tsx`. Se cambian al rehacer cada p
 
 ## Tema oscuro y claro
 
-Se entra en oscuro, y un botón pasa a claro. Ya no decide el sistema operativo.
+Se entra en oscuro, y un botón pasa a claro. Mientras no exista el botón, decide el sistema operativo,
+como en V0.1.
 
 - `index.css`: los valores oscuros van en `:root` y los claros en `[data-theme='light']`, cada uno
-  con su `color-scheme`.
-- El botón pone `data-theme` en `<html>` y guarda la elección en `localStorage`, con la clave
-  `coin.theme`. Si el almacenamiento falla, queda en oscuro.
+  con su `color-scheme`. Si `<html>` no tiene `data-theme`, vale el tema del sistema operativo.
+- `<html>` lleva siempre `data-theme="dark"` o `data-theme="light"` desde que exista el botón. El
+  `dark` va escrito en `index.html`, para que la página no empiece en claro y cambie de golpe.
+- El botón cambia `data-theme` y guarda la elección en `localStorage`, con la clave `coin.theme`. Si
+  el almacenamiento falla, queda en oscuro.
 - La gráfica se repinta cuando cambia `data-theme`. Hoy escucha al sistema operativo y solo repinta
   fondo y rejilla: las velas y la línea conservan los colores viejos hasta cambiar de símbolo.
 
-**Orden:** primero los valores (Diseño UI), después la gráfica (Gráficas) y al final el botón
+**Orden:** primero los valores (Diseño UI, hecho), después la gráfica (Gráficas) y al final el botón
 (Frontend Terminal). Así nunca se ve a medias.
 
 ## Qué hace cada agente con esta guía
@@ -236,6 +243,9 @@ Se entra en oscuro, y un botón pasa a claro. Ya no decide el sistema operativo.
 - **La muestra, en Chromium a 1280 × 800 y 360 × 740, en los dos temas:** todo el texto visible da 4,5
   o más; de 50 a 400 % de zoom no hay scroll horizontal; en celular ningún control mide menos de
   44 px; y el foco se ve en las 42 paradas del teclado.
+- **La app con estos valores (2026-12-25), en los mismos anchos y temas:** en 44 capturas, el texto con
+  menos contraste da 5,85 en oscuro y 5,41 en claro. Con los de V0.1 daba 5,65 y 4,62. En el CI,
+  `index.css.test.ts` vigila el contraste de cada variable.
 
 Límites que conviene saber:
 
@@ -244,4 +254,5 @@ Límites que conviene saber:
   para subir.
 - En oscuro, los colores 2, 4 y 6 son más claros de lo recomendado para áreas grandes. Por eso son
   solo para líneas.
-- Estas medidas son de la muestra. En la app hay que repetirlas al entrar los valores.
+- La app todavía no usa el naranja ni los colores de indicadores. Su contraste está probado sobre los
+  fondos, no en una pantalla: se mide otra vez cuando se usen.
