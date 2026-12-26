@@ -1,0 +1,155 @@
+import type { Candle } from '@coin/shared';
+import type { IChartApi } from 'lightweight-charts';
+import { describe, expect, it } from 'vitest';
+import type { ChartColors } from './chart-colors.js';
+import { drawOn } from './fake-canvas.js';
+import { createExtremes, createLastPrice, type PriceSeries } from './price-marks.js';
+
+const PANE = { width: 400, height: 200 };
+const AXIS = { width: 60, height: 200 };
+const colors = { up: 'verde', down: 'rojo', text: 'texto', surface: 'fondo' } as ChartColors;
+const getColors = () => colors;
+
+/** Una gráfica con velas cada 10 px y el precio 0 abajo: un punto del precio es un píxel. */
+function chartWith(bars: object[], { from = 0, to = 39, height = PANE.height } = {}) {
+  const chart = {
+    options: () => ({ layout: { fontSize: 11, fontFamily: 'sistema' } }),
+    paneSize: () => ({ ...PANE, height }),
+    timeScale: () => ({
+      getVisibleLogicalRange: () => ({ from, to }),
+      logicalToCoordinate: (index: number) => (index - from) * 10,
+    }),
+  } as unknown as IChartApi;
+  const series = {
+    dataByIndex: (index: number) => bars[index] ?? null,
+    priceToCoordinate: (price: number) => height - price,
+    priceFormatter: () => ({ format: (price: number) => `$${price}` }),
+    priceScale: () => ({ options: () => ({ scaleMargins: { top: 0.2, bottom: 0.1 } }) }),
+  } as unknown as PriceSeries;
+  return { chart, series };
+}
+
+const text = (content: string, x: number, y: number, look: object = {}) => ({
+  shape: 'text',
+  color: 'texto',
+  text: content,
+  at: [x, y],
+  align: 'left',
+  font: '600 11px sistema',
+  ...look,
+});
+
+describe('último precio', () => {
+  function drawLast(last: Candle | undefined, ratio = 1) {
+    const { chart, series } = chartWith([]);
+    const primitive = createLastPrice(chart, series, () => last, getColors);
+    return {
+      line: drawOn({ ...PANE, ratio }, primitive.paneViews?.()),
+      label: drawOn({ ...AXIS, ratio }, primitive.priceAxisPaneViews?.()),
+    };
+  }
+  const candle = (open: number, close: number) => ({ open, close }) as Candle;
+
+  it('la línea y la etiqueta van a la altura del precio y del mismo color', () => {
+    for (const [open, color] of [
+      [90, 'verde'],
+      [100, 'verde'],
+      [110, 'rojo'],
+    ] as const) {
+      expect(drawLast(candle(open, 100))).toEqual({
+        line: [{ shape: 'line', color, from: [0, 100.5], to: [400, 100.5], width: 1 }],
+        label: [
+          { shape: 'rect', color, at: [0, 91], size: [60, 18] },
+          text('$100', 10, 104, { color: 'fondo' }),
+        ],
+      });
+    }
+  });
+
+  it('con el zoom al 125 % los bordes siguen cayendo en píxeles enteros', () => {
+    const { line, label } = drawLast(candle(90, 98), 1.25);
+    // Un trazo de 1 px va centrado en medio píxel.
+    expect(line[0]).toMatchObject({ from: [0, 128.5], width: 1 });
+    expect(label[0]).toMatchObject({ at: [0, 116], size: [75, 23] });
+    expect(label[1]).toMatchObject({ font: '600 13.75px sistema' });
+  });
+
+  it('cerca del borde, la etiqueta se ve entera', () => {
+    expect(drawLast(candle(0, 199)).label[0]).toMatchObject({ at: [0, 0], size: [60, 18] });
+    expect(drawLast(candle(0, 1)).label[0]).toMatchObject({ at: [0, 182], size: [60, 18] });
+  });
+
+  it('si el precio no cabe en la escala, o no hay velas, no dibuja nada', () => {
+    for (const last of [candle(0, -1), candle(0, 201), undefined]) {
+      expect(drawLast(last)).toEqual({ line: [], label: [] });
+    }
+  });
+});
+
+describe('máximo y mínimo', () => {
+  const bar = (high: number, low: number) => ({ high, low });
+
+  function drawExtremes(bars: object[], view?: { from: number; to: number }) {
+    const { chart, series } = chartWith(bars, view);
+    return drawOn(PANE, createExtremes(chart, series, getColors).paneViews?.());
+  }
+  /** Solo los números escritos: primero el máximo. */
+  const numbers = (...args: Parameters<typeof drawExtremes>) =>
+    drawExtremes(...args).flatMap((item) => (item.shape === 'text' ? [item.text] : []));
+
+  it('escribe cada número al lado de su vela, unido por una línea', () => {
+    expect(drawExtremes([bar(120, 110), bar(150, 100), bar(130, 50)])).toEqual([
+      { shape: 'rect', color: 'texto', at: [10, 50], size: [20, 1] },
+      { shape: 'outline', color: 'fondo', text: '$150', at: [34, 54] },
+      text('$150', 34, 54),
+      { shape: 'rect', color: 'texto', at: [20, 150], size: [20, 1] },
+      { shape: 'outline', color: 'fondo', text: '$50', at: [44, 154] },
+      text('$50', 44, 154),
+    ]);
+  });
+
+  it('en la mitad derecha, el número va a la izquierda de la vela', () => {
+    const bars = Array.from({ length: 40 }, (_, index) => bar(index === 30 ? 150 : 100, 90));
+    const [line, , number] = drawExtremes(bars);
+    expect(line).toMatchObject({ at: [300, 50], size: [-20, 1] });
+    expect(number).toEqual(text('$150', 276, 54, { align: 'right' }));
+  });
+
+  it('solo cuentan las velas con el centro a la vista', () => {
+    const bars = [bar(190, 10), bar(150, 50), bar(140, 60), bar(180, 20)];
+    expect(numbers(bars, { from: 0.6, to: 2.4 })).toEqual(['$150', '$50']);
+    expect(numbers(bars, { from: 0.4, to: 2.4 })).toEqual(['$190', '$10']);
+    expect(numbers(bars, { from: 0.6, to: 2.6 })).toEqual(['$180', '$20']);
+  });
+
+  it('si empatan, queda la primera: el número no salta a la vela que se está formando', () => {
+    const [high, , , low] = drawExtremes([bar(150, 50), bar(120, 80), bar(150, 50)]);
+    expect(high).toMatchObject({ shape: 'rect', at: [0, 50] });
+    expect(low).toMatchObject({ shape: 'rect', at: [0, 150] });
+  });
+
+  it('en línea y área cuenta el cierre', () => {
+    expect(numbers([{ value: 100 }, { value: 160 }, { value: 40 }])).toEqual(['$160', '$40']);
+  });
+
+  it('si los dos números se pisarían, queda el máximo', () => {
+    expect(numbers([bar(100, 88)])).toEqual(['$100']);
+    expect(numbers([bar(100, 87)])).toEqual(['$100', '$87']);
+  });
+
+  it('si solo se ve el lugar vacío antes o después de las velas, no dibuja nada', () => {
+    expect(numbers([bar(100, 50)], { from: 5, to: 20 })).toEqual([]);
+    expect(numbers([bar(100, 50)], { from: -20, to: -5 })).toEqual([]);
+    expect(numbers([bar(100, 50)], { from: -20, to: 5 })).toEqual(['$100', '$50']);
+  });
+
+  it('en una gráfica baja deja libre la franja del logo de TradingView', () => {
+    const marginBelow = (height: number) => {
+      const { chart, series } = chartWith([], { height });
+      return createExtremes(chart, series, getColors).autoscaleInfo?.(0 as never, 9 as never);
+    };
+    // 29 px del logo y 7,5 del número, menos el 10 % que la escala ya deja libre.
+    expect(marginBelow(200)).toEqual({ priceRange: null, margins: { above: 0, below: 16.5 } });
+    expect(marginBelow(500)).toEqual({ priceRange: null, margins: { above: 0, below: 0 } });
+  });
+});
