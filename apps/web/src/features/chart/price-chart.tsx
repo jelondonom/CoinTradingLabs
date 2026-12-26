@@ -16,15 +16,12 @@ import { useMarketStore } from '../../stores/market-store.js';
 import { useThemeStore } from '../../stores/theme-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
 import { toBar, toPoint } from './candle-data.js';
-import {
-  areaColors,
-  candleColors,
-  layoutColors,
-  lineColors,
-  readColors,
-  type ChartColors,
-} from './chart-colors.js';
+import { areaColors, candleColors, layoutColors, lineColors, readColors } from './chart-colors.js';
 import { createHistoryLoader, isReconnect } from './load-history.js';
+import { createExtremes, createLastPrice, type PriceSeries } from './price-marks.js';
+
+/** Velas de margen entre la última y el eje. */
+const RIGHT_OFFSET = 6;
 
 /** Gráfica del símbolo activo. Los precios en vivo entran con `series.update()`, sin React. */
 export function PriceChart() {
@@ -41,6 +38,8 @@ export function PriceChart() {
     const container = containerRef.current;
     if (!container) return;
 
+    // La letra sale de la hoja de estilos: la del sistema, y crece con ella.
+    const { fontFamily, fontSize } = getComputedStyle(container);
     const chart = createChart(container, {
       autoSize: true,
       localization: { locale: 'es-CO' },
@@ -48,10 +47,23 @@ export function PriceChart() {
         background: { color: 'transparent' },
         // Atribución a TradingView: la exige la licencia de Lightweight Charts. No quitar.
         attributionLogo: true,
+        fontFamily,
+        fontSize: parseFloat(fontSize),
       },
-      timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 6 },
+      // Con letra de 11 px, la separación por defecto entre las líneas de la rejilla queda corta.
+      rightPriceScale: { tickMarkDensity: 3 },
+      timeScale: { timeVisible: true, secondsVisible: false, rightOffset: RIGHT_OFFSET },
     });
     chartRef.current = chart;
+
+    // Creada sin tamaño (en celular, con otra sección abierta), la librería pierde el margen
+    // derecho. Se le devuelve cuando se ve por primera vez.
+    const timeScale = chart.timeScale();
+    const restoreMargin = () => {
+      timeScale.unsubscribeSizeChange(restoreMargin);
+      timeScale.scrollToPosition(RIGHT_OFFSET, false);
+    };
+    if (timeScale.width() === 0) timeScale.subscribeSizeChange(restoreMargin);
 
     return () => {
       chart.remove();
@@ -72,37 +84,47 @@ export function PriceChart() {
       // Mismo formato de precio que el resto de la interfaz.
       formatter: (price: number) => formatPrice(price, pricePrecision),
     };
+    // El último precio lo dibuja `createLastPrice`.
+    const seriesOptions = { priceFormat, lastValueVisible: false, priceLineVisible: false };
     const offset = new Date().getTimezoneOffset();
     const history = candleBuffer.get(symbol);
+    let colors = readColors(container);
+    const addMarks = (series: PriceSeries) => {
+      const getLast = () => candleBuffer.get(symbol).at(-1);
+      series.attachPrimitive(createLastPrice(chart, series, getLast, () => colors));
+      series.attachPrimitive(createExtremes(chart, series, () => colors));
+    };
 
     let setData: (candles: readonly Candle[]) => void;
     let update: (candle: Candle) => void;
-    let paint: (colors: ChartColors) => void;
+    let paint: () => void;
     let remove: () => void;
 
     if (chartType === 'candles') {
-      const series = chart.addSeries(CandlestickSeries, { priceFormat });
+      const series = chart.addSeries(CandlestickSeries, seriesOptions);
+      addMarks(series);
       setData = (candles) => series.setData(candles.map((candle) => toBar(candle, offset)));
       update = (candle) => series.update(toBar(candle, offset));
-      paint = (colors) => series.applyOptions(candleColors(colors));
+      paint = () => series.applyOptions(candleColors(colors));
       remove = () => chart.removeSeries(series);
     } else {
       const series = chart.addSeries(chartType === 'line' ? LineSeries : AreaSeries, {
-        priceFormat,
+        ...seriesOptions,
         lineWidth: 2,
       });
+      addMarks(series);
       setData = (candles) => series.setData(candles.map((candle) => toPoint(candle, offset)));
       update = (candle) => series.update(toPoint(candle, offset));
-      paint = (colors) =>
+      paint = () =>
         series.applyOptions(chartType === 'line' ? lineColors(colors) : areaColors(colors));
       remove = () => chart.removeSeries(series);
     }
 
     // El tema cambia los colores de la misma gráfica: quedan el zoom y las velas.
     const repaint = () => {
-      const colors = readColors(container);
+      colors = readColors(container);
       chart.applyOptions(layoutColors(colors));
-      paint(colors);
+      paint();
     };
     repaint();
     const unsubscribeTheme = useThemeStore.subscribe(repaint);
@@ -163,7 +185,7 @@ export function PriceChart() {
     <div className="relative h-full w-full">
       <div
         ref={containerRef}
-        className="absolute inset-0"
+        className="absolute inset-0 text-11"
         role="img"
         aria-label={t('chart.label', { symbol })}
         data-testid="chart"
