@@ -36,7 +36,7 @@ REST). Reportas solo al Gerente. Si tu servicio falla, nadie opera ni ve gráfic
 ### Comandos verificados (2026-12-18)
 
 - `pnpm install --frozen-lockfile` y `pnpm build:shared`: obligatorios en una carpeta nueva.
-- `pnpm --filter @coin/market-data test`: 254 tests, 27 archivos (2026-12-25). Sin Postgres se
+- `pnpm --filter @coin/market-data test`: 255 tests, 27 archivos (2026-12-25). Sin Postgres se
   saltan los de integración; con Docker abierto corren todos en bases `coin_md_test_*`.
 - `pnpm --filter @coin/market-data typecheck`, `pnpm --filter @coin/market-data build`, `pnpm lint`.
 - Prueba en vivo, tras compilar, desde `apps/market-data` (Git Bash):

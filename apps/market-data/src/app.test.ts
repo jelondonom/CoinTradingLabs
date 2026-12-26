@@ -1,4 +1,5 @@
 import {
+  CANDLE_INTERVAL_MS,
   WS_MARKET_PATH,
   candlesResponseSchema,
   healthResponseSchema,
@@ -186,7 +187,7 @@ describe('market-data', () => {
 
   it('GET /summary sale de las mismas velas de 15 min que GET /candles', async () => {
     app = await buildApp();
-    const quarter = 900_000;
+    const quarter = CANDLE_INTERVAL_MS['15m'];
     const open = Math.floor(Date.now() / quarter) * quarter;
     const tick = (last: number, ts: number): Tick => ({
       symbol: 'BTCUSD',

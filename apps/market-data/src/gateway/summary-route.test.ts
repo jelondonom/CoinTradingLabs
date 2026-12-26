@@ -1,6 +1,7 @@
 import {
   CANDLE_INTERVAL_MS,
   MARKET_SUMMARY_MAX_CLOSES,
+  SYMBOLS,
   apiErrorSchema,
   marketSummaryResponseSchema,
   type Candle,
@@ -142,19 +143,27 @@ describe('GET /summary', () => {
     const { store, clock, live, summary } = await setup([], [candle(current)]);
 
     const [first, second] = await Promise.all([summary(), summary()]);
-    expect(store.queries).toHaveLength(31);
+    expect(store.queries).toHaveLength(SYMBOLS.length);
     expect(second).toEqual(first);
 
     live[0] = candle(current, { close: 100.9 });
     clock.now += SUMMARY_CACHE_MS - 1;
     expect(await summary()).toEqual(first);
-    expect(store.queries).toHaveLength(31);
+    expect(store.queries).toHaveLength(SYMBOLS.length);
 
     clock.now += 1;
     const next = await summary();
     expect(next.ts).toBe(now + SUMMARY_CACHE_MS);
     expect(next.symbols[0]?.closes).toEqual([100.9]);
-    expect(store.queries).toHaveLength(62);
+    expect(store.queries).toHaveLength(2 * SYMBOLS.length);
+  });
+
+  it('si el reloj del servidor retrocede, vuelve a calcular', async () => {
+    const { clock, summary } = await setup([], [candle(current)]);
+    await summary();
+
+    clock.now -= 60_000;
+    expect((await summary()).ts).toBe(now - 60_000);
   });
 
   it('con la base caída responde el error del contrato y reintenta pasados 10 s', async () => {

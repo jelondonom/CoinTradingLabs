@@ -73,13 +73,19 @@ async function computeSummary(deps: CandlesRouteDeps, ts: number): Promise<Marke
  */
 export function registerSummaryRoute(server: FastifyInstance, deps: SummaryRouteDeps): void {
   const now = deps.now ?? Date.now;
-  let cached: { response: Promise<MarketSummaryResponse>; expiresAt: number } | undefined;
+  type Cached = { response: Promise<MarketSummaryResponse>; ts: number; expiresAt: number };
+  let cached: Cached | undefined;
 
   function summary(): Promise<MarketSummaryResponse> {
     const ts = now();
-    if (cached && ts < cached.expiresAt) return cached.response;
+    // `ts >= cached.ts`: si el reloj retrocede, no se queda sirviendo el cálculo viejo.
+    if (cached && ts >= cached.ts && ts < cached.expiresAt) return cached.response;
     // Mientras se calcula no vence: no hay dos cálculos a la vez.
-    const entry = { response: computeSummary(deps, ts), expiresAt: Number.POSITIVE_INFINITY };
+    const entry = {
+      response: computeSummary(deps, ts),
+      ts,
+      expiresAt: Number.POSITIVE_INFINITY,
+    };
     entry.response = entry.response
       .catch((error: unknown) => {
         server.log.error({ err: error }, 'no se pudo calcular el resumen de 24 h');
