@@ -13,7 +13,12 @@ import { parseArgs } from 'node:util';
 import { createGzip } from 'node:zlib';
 import { SYMBOLS, type InstrumentSymbol } from '@coin/shared';
 import { normalizeBookTicker } from '../normalizer/binance.js';
-import { BINANCE_MARKETS, bookTickerStream, symbolsOf } from '../normalizer/symbol-map.js';
+import {
+  BINANCE_MARKETS,
+  PRICE_STREAM_PATH,
+  bookTickerStream,
+  symbolsOf,
+} from '../normalizer/symbol-map.js';
 
 const { values } = parseArgs({
   options: {
@@ -49,7 +54,8 @@ let rejected = 0;
 
 const sockets = BINANCE_MARKETS.map((market) => {
   const streams = symbolsOf(market, SYMBOLS).map(bookTickerStream).join('/');
-  const socket = new WebSocket(`${baseUrls[market].replace(/\/+$/, '')}/stream?streams=${streams}`);
+  const base = baseUrls[market].replace(/\/+$/, '');
+  const socket = new WebSocket(`${base}${PRICE_STREAM_PATH[market]}?streams=${streams}`);
   socket.addEventListener('message', ({ data }) => {
     if (typeof data !== 'string') return;
     const now = Date.now();

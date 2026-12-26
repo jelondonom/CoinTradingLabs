@@ -1,6 +1,7 @@
 import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { SYMBOLS, type Tick } from '@coin/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadEnv } from '../env.js';
 import {
   FUTURES_KLINE,
   FUTURES_MESSAGES,
@@ -32,6 +33,7 @@ function setup(
     symbols?: readonly Tick['symbol'][];
     connectTimeoutMs?: number;
     klines?: boolean;
+    futuresUrl?: string;
   } = {},
 ) {
   const sockets: FakeSocket[] = [];
@@ -87,8 +89,20 @@ describe('BinanceFeedAdapter', () => {
     await feed.start(handlers);
     expect(sockets.map((socket) => socket.url)).toEqual([
       'wss://spot.test/stream?streams=btcusdt@bookTicker/ethusdt@bookTicker/eurusdt@bookTicker',
-      'wss://futures.test/stream?streams=aaplusdt@bookTicker/nvdausdt@bookTicker/xauusdt@bookTicker',
+      'wss://futures.test/public/stream?streams=aaplusdt@bookTicker/nvdausdt@bookTicker/xauusdt@bookTicker',
     ]);
+    await feed.stop();
+  });
+
+  it('con la URL por defecto, futuros no vuelve a la ruta antigua sin /public', async () => {
+    const { binanceFuturesWsUrl } = loadEnv({});
+    const { feed, handlers, sockets } = setup({ klines: true, futuresUrl: binanceFuturesWsUrl });
+    await feed.start(handlers);
+    const paths = sockets
+      .map((socket) => new URL(socket.url))
+      .filter((url) => url.host === 'fstream.binance.com')
+      .map((url) => url.pathname);
+    expect(paths).toEqual(['/public/stream', '/market/stream']);
     await feed.stop();
   });
 
@@ -324,7 +338,7 @@ describe('BinanceFeedAdapter', () => {
       await feed.start(handlers);
       expect(sockets.map((socket) => socket.url)).toEqual([
         'wss://spot.test/stream?streams=btcusdt@bookTicker/btcusdt@kline_1m',
-        'wss://futures.test/stream?streams=xauusdt@bookTicker',
+        'wss://futures.test/public/stream?streams=xauusdt@bookTicker',
         'wss://futures.test/market/stream?streams=xauusdt@kline_1m',
       ]);
       await feed.stop();

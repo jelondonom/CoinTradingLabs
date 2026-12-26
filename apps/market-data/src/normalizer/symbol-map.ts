@@ -4,6 +4,15 @@ import { SYMBOLS, type InstrumentSymbol } from '@coin/shared';
 export type BinanceMarket = 'spot' | 'futures';
 export const BINANCE_MARKETS: readonly BinanceMarket[] = ['spot', 'futures'];
 
+/**
+ * Ruta del WebSocket combinado de precios de cada mercado. En futuros lleva `/public`: la ruta sin
+ * prefijo es la antigua, que Binance anunció retirada desde el 2026-04-23.
+ */
+export const PRICE_STREAM_PATH: Record<BinanceMarket, string> = {
+  spot: '/stream',
+  futures: '/public/stream',
+};
+
 type BinanceSource = { market: BinanceMarket; symbol: string };
 
 const spot = (symbol: string): BinanceSource => ({ market: 'spot', symbol });
