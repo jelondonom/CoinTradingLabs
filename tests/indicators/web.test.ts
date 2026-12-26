@@ -5,25 +5,31 @@
 import { CANDLES_MAX_LIMIT } from '@coin/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { INDICATORS, calculate } from '../../apps/web/src/lib/indicators/catalog.js';
+import {
+  INDICATORS,
+  calculate,
+  type IndicatorId,
+} from '../../apps/web/src/lib/indicators/catalog.js';
 import {
   RUNS,
   candlesArb,
+  checkAdx,
   checkBollinger,
   checkEma,
   checkMacd,
   checkRsi,
   checkSma,
+  checkSqueeze,
   expectLines,
   fromCloses,
   macdArb,
   periodArb,
+  squeezeArb,
   type Lines,
 } from './checks.js';
 import * as control from './control.js';
 import { readTaLib, type Line } from './ta-lib.js';
 
-type Id = 'sma' | 'ema' | 'bollinger' | 'rsi' | 'macd';
 type Params = Record<string, number>;
 type Points = ReturnType<typeof calculate>;
 
@@ -43,6 +49,18 @@ const macdOf = (points: Points) => ({
   histogram: lineOf(points, 'histogram'),
 });
 
+const adxOf = (points: Points) => ({
+  adx: lineOf(points, 'adx'),
+  plusDi: lineOf(points, 'plusDi'),
+  minusDi: lineOf(points, 'minusDi'),
+});
+
+const squeezeOf = (points: Points) => ({
+  momentum: lineOf(points, 'momentum'),
+  // La web separa "no hay compresión" (−1) de "los dos canales miden lo mismo" (0).
+  on: lineOf(points, 'squeeze').map((state) => (state === -1 ? 0 : state)),
+});
+
 checkSma('web', (candles, { period }) => ({
   sma: lineOf(calculate('sma', { period }, candles), 'value'),
 }));
@@ -56,11 +74,20 @@ checkRsi('web', (candles, { period }) => ({
   rsi: lineOf(calculate('rsi', { period }, candles), 'value'),
 }));
 checkMacd('web', (candles, params) => macdOf(calculate('macd', params, candles)));
+checkAdx('web', (candles, params) => adxOf(calculate('adx', params, candles)));
+checkSqueeze('web', (candles, params) => squeezeOf(calculate('squeeze', params, candles)));
 
 const { candles: ibm } = readTaLib('sma');
+const volumes = ibm.map((candle) => candle.volume);
+
+describe('Volumen: web', () => {
+  it('es el de cada vela', () => {
+    expect(lineOf(calculate('volume', {}, ibm), 'value')).toEqual(volumes);
+  });
+});
 
 /** Los valores cuando faltan las primeras `cut` velas, como con el historial que da el servidor. */
-function truncated(id: Id, params: Params, cut: number, candles = ibm): Points {
+function truncated(id: IndicatorId, params: Params, cut: number, candles = ibm): Points {
   const calculator = INDICATORS[id].create(params, { truncated: true });
   return candles.map((candle, i) => (i < cut ? null : calculator.next(candle)));
 }
@@ -82,27 +109,47 @@ const cutArb = fc.record({
 const optionsArb = fc.record({ truncated: fc.boolean() });
 
 describe('lo que solo hace la web', () => {
-  it.each<[Id, Params]>([
+  it.each<[IndicatorId, Params]>([
     ['bollinger', { period: 20, multiplier: 2 }],
     ['rsi', { period: 14 }],
     ['macd', { fast: 12, slow: 26, signal: 9 }],
+    ['adx', { period: 14 }],
+    ['squeeze', { period: 20, bands: 2, channel: 1.5 }],
   ])('%s: sin parámetros es %o', (id, params) => {
     expect(calculate(id, {}, ibm)).toEqual(calculate(id, params, ibm));
   });
 
-  it.each<[Id, fc.Arbitrary<Params>]>([
+  it('Squeeze: 1 es compresión, −1 es que no la hay y 0 es que los dos canales miden lo mismo', () => {
+    // TA-Lib da el nivel: desde 2, Bollinger cabe dentro de Keltner 1,5.
+    const levels = readTaLib('sqzmom').output('outSqueeze');
+    expect(lineOf(calculate('squeeze', {}, ibm), 'squeeze')).toEqual(
+      levels.map((level) => (level === null ? null : level >= 2 ? 1 : -1)),
+    );
+    const still = fromCloses(Array.from({ length: 39 }, () => 0.1));
+    expect(lineOf(calculate('squeeze', {}, still), 'squeeze').at(-1)).toBe(0);
+  });
+
+  it.each<[IndicatorId, fc.Arbitrary<Params>]>([
     ['sma', periodArb],
     ['ema', periodArb],
     ['bollinger', periodArb],
     ['rsi', periodArb],
     ['macd', macdArb],
+    ['adx', periodArb],
+    ['squeeze', squeezeArb],
+    ['volume', fc.constant({})],
   ])('%s: la vela en curso da lo mismo que al cerrarse y no deja rastro', (id, paramsArb) => {
     fc.assert(
       fc.property(candlesArb, paramsArb, optionsArb, (candles, params, options) => {
         const live = INDICATORS[id].create(params, options);
         const history = INDICATORS[id].create(params, options);
         for (const candle of candles) {
-          live.peek({ ...candle, close: candle.close * 3 });
+          live.peek({
+            high: candle.high * 3,
+            low: candle.low / 3,
+            close: candle.close * 3,
+            volume: candle.volume + 9,
+          });
           const current = live.peek(candle);
           expect(live.next(candle)).toEqual(current);
           expect(history.next(candle)).toEqual(current);
@@ -112,23 +159,34 @@ describe('lo que solo hace la web', () => {
     );
   });
 
-  it('con el historial recortado, SMA y Bollinger dan lo mismo que con la serie completa', () => {
+  it('con el historial recortado, los que no arrastran su pasado dan lo mismo que con la serie completa', () => {
     fc.assert(
       fc.property(cutArb, ({ cut, period }) => {
-        /** La línea completa, sin las velas que faltan ni las que todavía no juntan `period`. */
-        const rest = (line: Line): Line =>
-          line.map((value, i) => (i < cut + period - 1 ? null : value));
-        const sma = control.sma(ibm, { period }).sma;
+        /** Las líneas completas, vacías hasta que pasan `wait` velas de las que sí llegaron. */
+        const after = (wait: number, whole: Lines): Lines =>
+          Object.fromEntries(
+            Object.entries(whole).map(([name, line]) => [
+              name,
+              line.map((value, i) => (i < cut + wait ? null : value)),
+            ]),
+          );
         expectLines(
           { sma: lineOf(truncated('sma', { period }, cut), 'value') },
-          { sma: rest(sma) },
+          after(period - 1, control.sma(ibm, { period })),
         );
-        const bands = control.bollinger(ibm, { period, width: 2 });
-        expectLines(bandsOf(truncated('bollinger', { period }, cut)), {
-          upper: rest(bands.upper),
-          middle: rest(bands.middle),
-          lower: rest(bands.lower),
-        });
+        expectLines(
+          bandsOf(truncated('bollinger', { period }, cut)),
+          after(period - 1, control.bollinger(ibm, { period, width: 2 })),
+        );
+        const squeeze = { period, bands: 2, channel: 1.5 };
+        expectLines(
+          squeezeOf(truncated('squeeze', squeeze, cut)),
+          after(2 * period - 2, control.squeeze(ibm, squeeze)),
+        );
+        expectLines(
+          { volume: lineOf(truncated('volume', {}, cut), 'value') },
+          after(0, { volume: volumes }),
+        );
       }),
       RUNS,
     );
@@ -187,7 +245,27 @@ describe('lo que solo hace la web', () => {
     );
   });
 
-  it('con el historial recortado, lo que se ve del RSI y del MACD es lo de la serie completa', () => {
+  it('con el historial recortado, el ADX solo se ve cuando su arranque pesa menos del 0,1 %', () => {
+    const { min, max } = INDICATORS.adx.params.period!;
+    for (let period = min; period <= max; period += 1) {
+      // Al arrancar, el precio sube y baja con la misma fuerza; después solo baja, siempre lo mismo.
+      // Con toda la historia el ADX sería 100: lo que le falta es, en %, lo que aún pesa el arranque.
+      const step = (2 * (period - 1)) / period;
+      const closes = Array.from({ length: CANDLES_MAX_LIMIT }, (_, i) => {
+        const rise = i === 0 ? 0 : period;
+        const fall = i < period ? 0 : period - 1 + step * (i - period);
+        return 2 * CANDLES_MAX_LIMIT + rise - fall;
+      });
+      const always = (value: number): Line => closes.map(() => value);
+      expectShown(
+        adxOf(truncated('adx', { period }, 0, fromCloses(closes))),
+        { adx: always(100), plusDi: always(0), minusDi: always(100) },
+        0.1,
+      );
+    }
+  });
+
+  it('con el historial recortado, lo que se ve de RSI, MACD y ADX es lo de la serie completa', () => {
     const caseArb = fc.record({
       cut: fc.integer({ min: 1, max: 40 }),
       period: fc.integer({ min: 2, max: 20 }),
@@ -195,9 +273,10 @@ describe('lo que solo hace la web', () => {
     });
     fc.assert(
       fc.property(caseArb, ({ cut, period, params }) => {
-        // Con un margen que no se nota: el 1 % de la altura del panel. El RSI va de 0 a 100.
+        // Con un margen que no se nota: el 1 % de la altura del panel. RSI y ADX van de 0 a 100.
         const rsi = lineOf(truncated('rsi', { period }, cut), 'value');
         expectShown({ rsi }, control.rsi(ibm, { period }), 1);
+        expectShown(adxOf(truncated('adx', { period }, cut)), control.adx(ibm, { period }), 1);
 
         const whole = control.macd(ibm, params);
         const values = Object.values(whole)
