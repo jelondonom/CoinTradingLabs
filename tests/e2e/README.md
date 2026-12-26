@@ -16,7 +16,7 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 |                        | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
 | `symbols.spec.ts`      | Buscar y elegir otro símbolo: la cabecera, la gráfica, el ticket y la orden pasan a él                                             |
 | `screen-rules.spec.ts` | Ancho, contraste, tamaño para tocar, foco, Esc y logo de TradingView en cada pantalla (ver "Reglas de pantalla")                   |
-|                        | Los defectos abiertos de la pantalla, cada uno con `test.fail` (`docs/qa/defectos.md`)                                             |
+|                        | Los tres defectos ya corregidos, DEF-009 a DEF-011, para que no vuelvan                                                            |
 
 La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed").
 

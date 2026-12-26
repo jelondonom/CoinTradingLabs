@@ -15,9 +15,9 @@
 | DEF-006 | Alta                            | API         | Cerrado (2026-12-12)                  | Bajo carga, una parte de las órdenes responde 500: Prisma no inicia la transacción a tiempo |
 | DEF-007 | Baja                            | API         | Cerrado (2026-12-17)                  | `GET /leaderboard` y `GET /account` no mandan `Cache-Control: private, no-store`            |
 | DEF-008 | Media                           | Market-data | Cerrado (2026-12-18)                  | Si Binance acepta la conexión y no contesta, market-data tarda unos 5 min en reintentar     |
-| DEF-009 | Baja                            | Web         | Abierto (2026-12-23)                  | Esc no cierra la confirmación si antes se toca su texto                                     |
-| DEF-010 | Baja                            | Web         | Abierto (2026-12-23)                  | En celular, el botón del símbolo en Posiciones mide menos de 44 px de ancho                 |
-| DEF-011 | Baja                            | Web         | Abierto (2026-12-23)                  | En el tema claro, el texto de ejemplo de los campos se lee poco                             |
+| DEF-009 | Baja                            | Web         | Cerrado (2026-12-25)                  | Esc no cierra la confirmación si antes se toca su texto                                     |
+| DEF-010 | Baja                            | Web         | Cerrado (2026-12-25)                  | En celular, el botón del símbolo en Posiciones mide menos de 44 px de ancho                 |
+| DEF-011 | Baja                            | Web         | Cerrado (2026-12-25)                  | En el tema claro, el texto de ejemplo de los campos se lee poco                             |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -29,6 +29,13 @@ DEF-003 y DEF-004 se probaron el 2026-11-21 sobre `main` en `4d12094`. DEF-003 s
 el mismo día sobre `main` en `268bf1e`, ya con la corrección del PR #21, y se cierra. DEF-004 se
 volvió a probar el 2026-11-24 sobre `main` en `7870ec2`, ya con la corrección del PR #34, y se
 cierra.
+
+DEF-009, DEF-010 y DEF-011 se volvieron a probar el 2026-12-25 sobre `main` en `6ccf5f0`, ya con la
+corrección del PR #140, y se cierran. QA usó la web compilada, con la API y el mercado simulados en
+local. Los tres casos de `tests/e2e/screen-rules.spec.ts` dan verde en `main` y rojo contra la web
+anterior (`37e6a22`); el de DEF-010, solo en celular, que es donde aplica. El CI de `main` en
+`6ccf5f0` está en verde, con el E2E. En `tests/`, el PR #140 solo borró las tres líneas
+`test.fail(…)` (D-21).
 
 ## DEF-001: el redondeo a centavos por orden crea dinero
 
@@ -388,6 +395,17 @@ cierre de una posición usa la misma ventana y se comportó igual al probarlo a 
 
 **Para cerrarlo**: quien lo corrija borra la línea `test.fail(…)` de ese caso en su PR (D-21).
 
+**Cierre** (2026-12-25)
+
+- Corrección de Frontend Terminal en el PR #140: al tocar un texto, el foco se queda en la ventana y
+  Esc le llega.
+- Pasos repetidos con un guion aparte, a 360×740 y a 1280×800, al comprar y al cerrar una posición,
+  tocando el título y los datos: Esc cierra, el foco vuelve al botón que la abrió y no se envía nada.
+- A 360×740, Tab y Shift+Tab ya no salen de la hoja.
+- El PR arregla además un caso que el defecto no nombraba: si se cae la conexión con la ventana
+  abierta, "Confirmar" se desactiva, el foco pasa a "Cancelar" y Esc cierra. Probado al cerrar una
+  posición; antes, en celular, seguía abierta.
+
 ## DEF-010: en celular, el botón del símbolo en Posiciones mide menos de 44 px de ancho
 
 - **Severidad**: Baja (Gerente, 2026-12-23). Es la forma de ir de una posición a su gráfica; se
@@ -412,6 +430,12 @@ de la letra de cada equipo, pero `LLY` queda por debajo en todas las que se prob
 
 **Para cerrarlo**: quien lo corrija borra la línea `test.fail(…)` de ese caso en su PR (D-21).
 
+**Cierre** (2026-12-25)
+
+- Corrección de Frontend Terminal en el PR #140: el botón tiene ancho mínimo de 44 px en celular.
+- Medido a 360×740 con una posición en cada uno de los 31 símbolos: ninguno baja de 44×44 px. `LLY` y
+  `AAPL` miden 44×44. Antes, 10 de los 31 quedaban por debajo.
+
 ## DEF-011: en el tema claro, el texto de ejemplo de los campos se lee poco
 
 - **Severidad**: Baja (Gerente, 2026-12-23). El campo funciona igual; solo cuesta leer su ejemplo.
@@ -435,3 +459,14 @@ pasan.
 **Evidencia**: `tests/e2e/screen-rules.spec.ts`, caso `DEF-011` con `test.fail`.
 
 **Para cerrarlo**: quien lo corrija borra la línea `test.fail(…)` de ese caso en su PR (D-21).
+
+**Cierre** (2026-12-25)
+
+- Corrección de Frontend Terminal en el PR #140: el texto de ejemplo usa el gris de los textos
+  secundarios (`--muted`).
+- Medido en los dos tamaños, con el mismo resultado:
+
+| Campo             | Claro, antes | Claro, ahora | Oscuro, ahora |
+| ----------------- | ------------ | ------------ | ------------- |
+| Buscador          | 3,34:1       | 5,83:1       | 7,45:1        |
+| Código de ingreso | 3,41:1       | 6,36:1       | 6,78:1        |

@@ -90,8 +90,6 @@ las capturas base.
 
 ## Pendientes
 
-- **DEF-009, DEF-010 y DEF-011** ([`defectos.md`](defectos.md)): QA vuelve a probar y los cierra cuando su
-  corrección esté en `main`.
 - **Nombres que faltan.** El boceto de la terminal puede traer piezas que esta lista no cubre, como
   ocultar o ajustar un indicador, ampliar un panel o cambiar de tema. QA los propone al Gerente cuando el
   boceto esté aprobado.
