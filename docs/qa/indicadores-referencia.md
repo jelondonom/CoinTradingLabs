@@ -146,7 +146,15 @@ Cada línea tiene un valor por vela. Lo que revisan:
 - una vela nueva no cambia los valores anteriores;
 - con precios mil veces más altos o más bajos, el dibujo es el mismo.
 
-QA corre estas pruebas contra las funciones de `apps/web` después de cada PR de indicadores.
+**Estado.** QA corre estas pruebas contra las funciones de `apps/web` en `tests/indicators/web.test.ts`, y
+agrega cada indicador cuando entra a `main`. SMA, EMA y Bollinger coinciden con TA-Lib (2026-12-25).
+Faltan RSI, MACD, ADX y Squeeze.
+
+Ahí se revisa además lo que solo hace la web:
+
+- la vela en curso da lo mismo que al cerrarse, y sus precios de paso no dejan rastro;
+- con el historial recortado, SMA y Bollinger dan lo mismo que con la serie completa, y la EMA queda
+  vacía hasta que el arranque pesa menos del 0,1 %.
 
 ## Límites
 
