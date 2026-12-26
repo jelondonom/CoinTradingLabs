@@ -1,14 +1,14 @@
 /**
  * Pruebas que pasa cualquier versión correcta de cada indicador (D-40). Cada función recibe quién
- * lo calcula: hoy, las fórmulas de control; las de `apps/web` se prueban con las mismas
- * (`docs/qa/indicadores-referencia.md`, "Cómo compararse").
+ * lo calcula: las fórmulas de control (`control.test.ts`) y las de `apps/web` (`web.test.ts`). Cómo
+ * usarla: `docs/qa/indicadores-referencia.md`, "Cómo compararse".
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type * as control from './control.js';
 import { readTaLib, type Line, type ReferenceCandle } from './ta-lib.js';
 
-const RUNS = { seed: 20270101, numRuns: 200 } as const;
+export const RUNS = { seed: 20270101, numRuns: 200 } as const;
 
 type Lines = Record<string, Line>;
 
@@ -48,7 +48,7 @@ const fromHighLowClose = (prices: [number, number, number][]): ReferenceCandle[]
   }));
 
 /** Velas al azar con precios en centavos: tramos quietos, tendencias, saltos y ruido. */
-const candlesArb: fc.Arbitrary<ReferenceCandle[]> = fc
+export const candlesArb: fc.Arbitrary<ReferenceCandle[]> = fc
   .record({
     start: fc.integer({ min: 100, max: 10_000_000 }),
     legs: fc.array(

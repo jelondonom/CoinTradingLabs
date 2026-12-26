@@ -8,13 +8,13 @@ que un cambio visual no buscado se vea en el PR.
 
 ## Pasos
 
-| Paso | Qué                                                                   | Depende de                     | Estado          |
-| ---- | --------------------------------------------------------------------- | ------------------------------ | --------------- |
-| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)    |
-| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho           |
-| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | En su propio PR |
-| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | Pendiente       |
-| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente       |
+| Paso | Qué                                                                   | Depende de                     | Estado                                                       |
+| ---- | --------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------ |
+| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)                                                 |
+| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho (#142)                                                 |
+| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | Hecho (#143)                                                 |
+| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | SMA, EMA y Bollinger hechos. Faltan RSI, MACD, ADX y Squeeze |
+| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente                                                    |
 
 ## Lo que el rediseño no puede romper
 
@@ -29,9 +29,11 @@ que un cambio visual no buscado se vea en el PR.
 ## Paso 4 — Indicadores
 
 Después de cada PR de indicadores, QA corre contra las funciones de la web las mismas pruebas que pasan
-sus fórmulas de control, y las deja en el CI. Revisa además que la vela en curso dé lo mismo que al
-cerrarse, y que en pantalla `indicator-value-…` muestre el número calculado. Esto último va con velas
-simuladas en el navegador, porque el feed simulado del E2E no tiene historial.
+sus fórmulas de control, y las deja en el CI (`tests/indicators/web.test.ts`). Revisa además que la vela
+en curso dé lo mismo que al cerrarse y que el historial recortado no muestre valores falsos.
+
+Falta comprobar que en pantalla `indicator-value-…` muestre el número calculado, cuando la gráfica pinte
+indicadores. Va con velas simuladas en el navegador, porque el feed simulado del E2E no tiene historial.
 
 El volumen no se calcula: se comprueba que una vela grande sume lo mismo que sus minutos.
 
