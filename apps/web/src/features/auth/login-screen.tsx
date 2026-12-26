@@ -1,5 +1,6 @@
 import { INITIAL_BALANCE_USD } from '@coin/shared';
 import { useId, useState, type FormEvent } from 'react';
+import { Logo } from '../../components/ui/logo.js';
 import { t } from '../../i18n/index.js';
 import type { ApiFailure } from '../../lib/api/api-client.js';
 import { errorCodeAttribute, errorMessage } from '../../lib/api/error-message.js';
@@ -43,10 +44,8 @@ export function LoginScreen({ isDesktop }: { isDesktop: boolean }) {
 
   return (
     <div className="flex h-dvh flex-col bg-bg text-text">
-      <header className="flex h-12 flex-none items-center border-b border-line bg-surface px-3">
-        <span className="font-extrabold tracking-wide">
-          {isDesktop ? t('app.name') : t('app.shortName')}
-        </span>
+      <header className="flex h-12 flex-none items-center border-b border-line bg-surface px-3 lg:h-14 lg:px-4">
+        <Logo full={isDesktop} className="h-7.5 lg:h-8.5" />
       </header>
       {notice === 'expired' && (
         <p

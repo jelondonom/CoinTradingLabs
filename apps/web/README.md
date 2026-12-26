@@ -14,7 +14,8 @@ agente necesita un cambio en lo de otro, lo pide por el Gerente; no lo edita dir
 | `src/features/symbols/`      | Lista de símbolos con búsqueda y filtros.                                   |
 | `src/features/order-ticket/` | Ticket de orden simple y avanzado.                                          |
 | `src/features/positions/`    | Posiciones, órdenes e historial.                                            |
-| `src/features/leaderboard/`  | Ranking en vivo.                                                            |
+| `src/features/leaderboard/`  | Ranking en vivo y puesto propio.                                            |
+| `src/features/account/`      | Cifras de la cuenta: en la barra superior y, en celular, en "Cuenta".       |
 | `src/features/onboarding/`   | Recorrido guiado y glosario.                                                |
 | `src/features/auth/`         | Ingreso.                                                                    |
 | `src/components/`            | Componentes de interfaz reutilizables.                                      |
@@ -51,6 +52,11 @@ las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
 - Se entra en oscuro, sin mirar el tema del sistema operativo. El botón de tema guarda la elección en
   `localStorage` (`coin.theme`); al volver, `index.html` la pone en `<html data-theme>` antes de pintar.
 - El cliente muestra saldo, P&L y ranking tal como los envía el servidor; no los calcula.
+- El cambio de 24 h sí lo calcula la web, para que se mueva con cada precio: el último precio contra
+  `open24h` de `GET /market/summary` (ADR-0007). Si falta uno de los dos sale una raya, nunca un 0.
+- Lo que el servidor no empuja se pide una vez por minuto, con hasta 5 s al azar para que no pidan todas
+  las pantallas a la vez (`lib/refresh-each-minute.ts`): el resumen de 24 h, y el ranking mientras se vea
+  el puesto propio.
 - Una orden market nunca envía precio.
 - La atribución a TradingView de Lightweight Charts no se quita: ni el logo de la gráfica ni el aviso
   al final del ticket (`app.chartNotice`).

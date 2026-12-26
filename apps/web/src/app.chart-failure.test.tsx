@@ -64,11 +64,13 @@ describe('AppView: una falla de la gráfica no deja la página en blanco', () =>
     });
   }
 
-  it('si fallan los controles, el ticket también sigue', async () => {
+  it('si fallan los controles, siguen la gráfica, el precio y el ticket', async () => {
     Object.assign(chart, { fails: false, toolbarFails: true });
     page = await mount(<AppView isDesktop />);
-    expect(page.text()).toContain(t('errors.chartFailed'));
-    expect(page.byTestId('ticket-buy')).toBeDefined();
+    expect(page.text()).toContain(t('errors.chartControlsFailed'));
+    for (const testId of ['chart', 'header-price', 'ticket-buy']) {
+      expect(page.byTestId(testId), testId).toBeDefined();
+    }
   });
 
   it('"Reintentar" vuelve a montar la gráfica y el foco pasa a su sección', async () => {

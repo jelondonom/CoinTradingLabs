@@ -1,7 +1,5 @@
 /** Textos de la terminal: todo lo que no es de `chart.ts` ni de `ui.ts`. Dueño: Frontend Terminal. */
 export const terminal = {
-  'app.name': 'COIN Trading Labs',
-  'app.shortName': 'COIN',
   // Texto del archivo NOTICE de lightweight-charts 5.3.0: su licencia pide mostrarlo. El paquete de
   // npm no lo trae; al actualizar la librería se compara con el de su repositorio en GitHub.
   'app.chartNotice':
@@ -11,6 +9,7 @@ export const terminal = {
   'account.balance': 'Disponible',
   'account.equity': 'Patrimonio',
   'account.realizedPnl': 'P&L realizado',
+  'account.sinceStart': 'Desde el saldo inicial',
   'account.updating': 'actualizando',
   'account.noSession': 'Ingresa con tu código para ver tu cuenta.',
   'connection.connecting': 'Conectando…',
@@ -41,6 +40,7 @@ export const terminal = {
   'symbols.stale': 'Sin datos recientes',
   'symbols.unavailable': 'No disponible',
   'symbols.change': 'Cambiar símbolo',
+  'symbols.dayChange': 'Cambio en 24 h',
   'symbols.up': 'sube',
   'symbols.down': 'baja',
   'ticket.title': 'Ticket',
@@ -210,6 +210,7 @@ export const terminal = {
   'errors.timeout': 'El servidor tardó demasiado en responder. Intenta de nuevo.',
   'errors.unexpectedResponse': 'Recibimos una respuesta inesperada. Intenta de nuevo.',
   'errors.unknown': 'Algo salió mal. Intenta de nuevo.',
+  'errors.chartControlsFailed': 'No pudimos mostrar los controles de la gráfica.',
   'errors.chartFailed': 'No pudimos mostrar la gráfica. El resto de la terminal sigue funcionando.',
   'time.second': '{n} segundo',
   'time.seconds': '{n} segundos',

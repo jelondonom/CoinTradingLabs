@@ -37,12 +37,12 @@ export function formatMoney(value: number, decimals: 0 | 2 = 2): string {
   return `${sign}${digits}${NO_BREAK_SPACE}${CURRENCY}`;
 }
 
-/** Resultado con flecha y signo, nunca solo color: `▲ +12,50 USD`, `▼ −8,20 USD`. */
+/** Resultado con flecha y signo, nunca solo color: `▲ +12,50 USD`, `▼ −8,20 USD`. En cero, gris. */
 export function formatPnl(value: number): { text: string; arrow: string; tone: string } {
   const text = formatMoney(value);
   if (text.startsWith('−')) return { text, arrow: '▼', tone: 'text-down' };
   if (/[1-9]/.test(text)) return { text: `+${text}`, arrow: '▲', tone: 'text-up' };
-  return { text, arrow: '', tone: '' };
+  return { text, arrow: '', tone: 'text-muted' };
 }
 
 /** Variación en %, con signo y dos decimales: `+1,27 %`, `−0,59 %`. */
@@ -56,6 +56,21 @@ export function formatPercent(value: number): string {
 export function formatPnlText(value: number): string {
   const { text, arrow } = formatPnl(value);
   return arrow ? `${arrow} ${text}` : text;
+}
+
+/**
+ * Cambio de un precio en %, con flecha y signo, nunca solo color: `▲ +0,85 %`, `▼ −1,18 %`. Sin cambio,
+ * `0,00 %` en gris y sin flecha. Sin dato, una raya.
+ */
+export function formatChange(value: number | undefined): {
+  text: string;
+  arrow: string;
+  tone: string;
+} {
+  const text = value === undefined ? '—' : formatPercent(value);
+  if (text.startsWith('−')) return { text, arrow: '▼', tone: 'text-down' };
+  if (text.startsWith('+')) return { text, arrow: '▲', tone: 'text-up' };
+  return { text, arrow: '', tone: 'text-muted' };
 }
 
 export function formatQuantity(value: number, decimals: number): string {

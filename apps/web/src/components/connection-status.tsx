@@ -1,6 +1,7 @@
 import { t } from '../i18n/index.js';
 import { cx } from '../lib/cx.js';
 import { useMarketStore, type ConnectionStatus } from '../stores/market-store.js';
+import { WarningStrip } from './warning-strip.js';
 
 const LABEL: Record<ConnectionStatus, string> = {
   connecting: t('connection.connecting'),
@@ -8,8 +9,12 @@ const LABEL: Record<ConnectionStatus, string> = {
   reconnecting: t('connection.reconnecting'),
 };
 
-/** Indicador fijo de la barra superior: icono y texto, no solo color. */
-export function ConnectionPill() {
+/**
+ * Conexión con el mercado, en la barra superior: un punto y su texto. El punto está lleno solo con
+ * conexión, para no decirlo solo con el color. En celular no cabe "Reconectando…": queda para el
+ * lector de pantalla, y a la vista lo dice `ConnectionBanner`.
+ */
+export function ConnectionIndicator() {
   const connection = useMarketStore((state) => state.connection);
   const live = connection === 'live';
   return (
@@ -18,12 +23,17 @@ export function ConnectionPill() {
       data-testid="connection-status"
       data-state={connection}
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap',
-        live ? 'border-up text-up' : 'border-dashed border-warn-text bg-warn-bg text-warn-text',
+        'inline-flex items-center gap-1.5 text-xs whitespace-nowrap',
+        live ? 'text-muted' : 'text-warn-text',
       )}
     >
-      <span aria-hidden="true">{live ? '●' : '◌'}</span>
-      {LABEL[connection]}
+      <span
+        aria-hidden="true"
+        className={cx('size-1.75 rounded-full', live ? 'bg-text' : 'border border-current')}
+      />
+      <span className={connection === 'reconnecting' ? 'max-lg:sr-only' : undefined}>
+        {LABEL[connection]}
+      </span>
     </span>
   );
 }
@@ -33,12 +43,8 @@ export function ConnectionBanner() {
   const reconnecting = useMarketStore((state) => state.connection === 'reconnecting');
   if (!reconnecting) return null;
   return (
-    <p
-      role="alert"
-      data-testid="connection-banner"
-      className="flex-none bg-warn-bg px-3 py-2 text-center text-sm text-warn-text"
-    >
+    <WarningStrip role="alert" data-testid="connection-banner">
       {t('connection.banner')}
-    </p>
+    </WarningStrip>
   );
 }
