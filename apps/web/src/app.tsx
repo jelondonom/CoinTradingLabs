@@ -1,17 +1,12 @@
-import { INITIAL_BALANCE_USD, getInstrument } from '@coin/shared';
-import { useEffect } from 'react';
-import { ConnectionBanner, ConnectionPill } from './components/connection-status.js';
+import { useEffect, type ReactNode } from 'react';
+import { ConnectionBanner } from './components/connection-status.js';
 import { ErrorBoundary } from './components/error-boundary.js';
 import { PanelTabs } from './components/panel-tabs.js';
-import { PriceMove } from './components/price-move.js';
 import { RetryLine } from './components/retry-line.js';
 import { SkipLink, TICKET_SECTION_ID } from './components/skip-link.js';
-import { ThemeToggle } from './components/theme-toggle.js';
-import {
-  ACCOUNT_TAB_FIGURES,
-  AccountFigures,
-  barFigures,
-} from './features/account/account-figures.js';
+import { TopBar } from './components/top-bar.js';
+import { WarningStrip } from './components/warning-strip.js';
+import { AccountTab } from './features/account/account-tab.js';
 import { LoginScreen } from './features/auth/login-screen.js';
 import { redirectFor } from './features/auth/session-redirect.js';
 import { session } from './features/auth/session.js';
@@ -20,12 +15,12 @@ import { PriceChart } from './features/chart/price-chart.js';
 import { OrderTicket } from './features/order-ticket/order-ticket.js';
 import { RankingControls, RankingView } from './features/leaderboard/ranking-view.js';
 import { PositionsPanel } from './features/positions/positions-panel.js';
+import { SymbolHeader } from './features/symbols/symbol-header.js';
 import { SymbolList } from './features/symbols/symbol-list.js';
-import { t } from './i18n/index.js';
+import { useMarketSummary } from './features/symbols/use-market-summary.js';
+import { t, type MessageKey } from './i18n/index.js';
 import { cx } from './lib/cx.js';
-import { dataValue } from './lib/data-value.js';
 import { focusById } from './lib/focus.js';
-import { formatMoney, formatPrice } from './lib/format.js';
 import { navigate, useRoute, type Route } from './lib/router.js';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/use-media-query.js';
 import { startAccountFeed } from './lib/ws/account-feed.js';
@@ -34,8 +29,7 @@ import { useAccountStore } from './stores/account-store.js';
 import { useChartStore } from './stores/chart-store.js';
 import { useHistoryStore } from './stores/history-store.js';
 import { useLeaderboardStore } from './stores/leaderboard-store.js';
-import { useMarketStore } from './stores/market-store.js';
-import { useSessionStore, type SessionStatus } from './stores/session-store.js';
+import { useSessionStore } from './stores/session-store.js';
 import { useUiStore, type NavSection } from './stores/ui-store.js';
 
 const NAV: readonly NavSection[] = ['terminal', 'markets', 'ranking', 'account'];
@@ -43,133 +37,53 @@ const NAV: readonly NavSection[] = ['terminal', 'markets', 'ranking', 'account']
 /** `id` de la sección de la gráfica: recibe el foco cuando se quita "Reintentar". */
 const CHART_SECTION_ID = 'chart-section';
 
-function TopBar({ isDesktop }: { isDesktop: boolean }) {
-  const authenticated = useSessionStore((state) => state.status === 'authenticated');
-  return (
-    <header className="flex h-12 flex-none items-center gap-2 border-b border-line bg-surface px-3">
-      <h1 className="font-extrabold tracking-wide">
-        <span className="lg:hidden">{t('app.shortName')}</span>
-        <span className="hidden lg:inline">{t('app.name')}</span>
-      </h1>
-      <ConnectionPill />
-      <span className="flex-1" />
-      {authenticated ? (
-        // Con sesión, las cifras del servidor (P3). En celular solo cabe el patrimonio; el resto
-        // está en la pestaña "Cuenta" (Gerente, 2026-12-06).
-        <span className="flex gap-4 lg:gap-6">
-          <AccountFigures layout="bar" figures={barFigures(isDesktop)} />
-        </span>
-      ) : (
-        <span className="text-right leading-tight">
-          <span className="block text-[11px] text-muted">{t('account.initialBalance')}</span>
-          <span className="block text-sm font-bold tabular-nums">
-            {formatMoney(INITIAL_BALANCE_USD)}
-          </span>
-        </span>
-      )}
-      {isDesktop && <ThemeToggle />}
-      {authenticated && (
-        <button
-          type="button"
-          data-testid="logout"
-          onClick={() => void session.logout()}
-          className="min-h-11 min-w-11 px-1 text-sm font-semibold underline underline-offset-4"
-        >
-          {t('session.logout')}
-        </button>
-      )}
-    </header>
-  );
-}
-
 /** Sin red o con el servidor caído no se sabe si hay sesión: se avisa y se reintenta solo. */
 function SessionBanner() {
   const unknown = useSessionStore((state) => state.status === 'unknown');
   if (!unknown) return null;
-  return (
-    <p role="status" className="flex-none bg-warn-bg px-3 py-2 text-center text-sm text-warn-text">
-      {t('session.unknown')}
-    </p>
-  );
+  return <WarningStrip role="status">{t('session.unknown')}</WarningStrip>;
 }
 
 /**
- * Símbolo activo y su precio. En celular, tocar el símbolo abre la lista de mercados; en escritorio
- * la lista ya está a la vista y el símbolo es solo texto. Se dibuja una sola de las dos formas.
- */
-function SymbolHeader({ isDesktop }: { isDesktop: boolean }) {
-  const symbol = useUiStore((state) => state.symbol);
-  const setNav = useUiStore((state) => state.setNav);
-  const last = useMarketStore((state) => state.ticks[symbol]?.last);
-  const direction = useMarketStore((state) => state.directions[symbol] ?? 0);
-  const stale = useMarketStore((state) => state.stale[symbol] === true);
-  const instrument = getInstrument(symbol);
-
-  return (
-    <div className="flex min-h-12 flex-none items-center gap-2 border-b border-line px-3">
-      {isDesktop ? (
-        <span data-testid="header-symbol" className="text-base font-bold">
-          {symbol}
-        </span>
-      ) : (
-        <button
-          type="button"
-          data-testid="header-symbol"
-          onClick={() => setNav('markets')}
-          aria-label={`${t('symbols.change')}: ${symbol}`}
-          className="flex min-h-11 items-center gap-1 text-base font-bold"
-        >
-          {symbol}
-          <span aria-hidden="true">▾</span>
-        </button>
-      )}
-      <span className="min-w-0 flex-1 truncate text-sm text-muted">{instrument.name}</span>
-      {stale && (
-        <span className="rounded-full border border-dashed border-muted px-2 py-0.5 text-xs text-muted">
-          ⚠ {t('symbols.stale')}
-        </span>
-      )}
-      <span
-        data-testid="header-price"
-        data-value={dataValue(last)}
-        className="text-base font-bold tabular-nums"
-      >
-        {formatPrice(last, instrument.pricePrecision)}
-      </span>
-      <PriceMove direction={direction} className="text-sm" />
-    </div>
-  );
-}
-
-/**
- * Los controles y la gráfica, aislados del resto: si fallan, aquí sale un aviso y el ticket sigue. La
- * gráfica tiene su propio límite para que queden las temporalidades: con otra puede funcionar.
+ * Aísla una parte de la gráfica del resto: si falla, en su lugar sale un aviso y la terminal sigue.
  * Cambiar de símbolo o tocar un control vuelve a intentar solo.
  */
-function ChartArea() {
+function ChartBoundary({ message, children }: { message: MessageKey; children: ReactNode }) {
   const symbol = useUiStore((state) => state.symbol);
   const controls = useChartStore();
-  const boundary = {
-    retryOn: [symbol, controls],
-    fallback: (retry: () => void) => (
-      <RetryLine
-        message={t('errors.chartFailed')}
-        onRetry={() => {
-          focusById(CHART_SECTION_ID);
-          retry();
-        }}
-      />
-    ),
-  };
   return (
-    <ErrorBoundary {...boundary}>
-      <ChartToolbar />
-      <div className="min-h-0 flex-1">
-        <ErrorBoundary {...boundary}>
-          <PriceChart />
-        </ErrorBoundary>
-      </div>
+    <ErrorBoundary
+      retryOn={[symbol, controls]}
+      fallback={(retry) => (
+        <RetryLine
+          message={t(message)}
+          onRetry={() => {
+            focusById(CHART_SECTION_ID);
+            retry();
+          }}
+        />
+      )}
+    >
+      {children}
     </ErrorBoundary>
+  );
+}
+
+/**
+ * El símbolo y los controles de la gráfica: en escritorio, en una sola fila si caben; en celular, uno
+ * debajo del otro. El ancho base del símbolo es fijo para que la fila no se parta y se vuelva a unir
+ * con cada precio.
+ */
+function ChartHeader({ isDesktop }: { isDesktop: boolean }) {
+  return (
+    <div className="flex-none lg:flex lg:flex-wrap">
+      <SymbolHeader isDesktop={isDesktop} className="lg:grow-[999] lg:basis-80" />
+      <div className="lg:grid lg:grow">
+        <ChartBoundary message="errors.chartControlsFailed">
+          <ChartToolbar />
+        </ChartBoundary>
+      </div>
+    </div>
   );
 }
 
@@ -197,27 +111,6 @@ function BottomNav() {
         </button>
       ))}
     </nav>
-  );
-}
-
-/**
- * Pestaña "Cuenta" de celular. El tema se cambia haya sesión o no. Solo se pide ingresar si el
- * servidor dijo que no hay sesión; si no se pudo comprobar, avisa `SessionBanner`.
- */
-export function AccountTab({ status }: { status: SessionStatus }) {
-  return (
-    <section className="flex-1 overflow-y-auto bg-surface px-4 py-3">
-      {status === 'authenticated' && (
-        <>
-          <h2 className="mb-1 text-base font-bold">{t('account.title')}</h2>
-          <AccountFigures layout="list" figures={ACCOUNT_TAB_FIGURES} />
-        </>
-      )}
-      {status === 'anonymous' && (
-        <p className="py-3 text-sm text-muted">{t('account.noSession')}</p>
-      )}
-      <ThemeToggle className="-ml-1" />
-    </section>
   );
 }
 
@@ -259,8 +152,12 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
           )}
         >
           <h2 className="sr-only">{t('chart.title')}</h2>
-          <SymbolHeader isDesktop={isDesktop} />
-          <ChartArea />
+          <ChartHeader isDesktop={isDesktop} />
+          <div className="min-h-0 flex-1">
+            <ChartBoundary message="errors.chartFailed">
+              <PriceChart />
+            </ChartBoundary>
+          </div>
         </section>
 
         {!isDesktop && <PanelTabs isDesktop={false} visible={onTerminal} />}
@@ -330,15 +227,17 @@ export function RouteView({ route, isDesktop }: { route: Route; isDesktop: boole
 
 /**
  * WS de cuenta solo con sesión: abre al quedar `authenticated` y cierra con Salir o al vencer la
- * sesión (4401). Sin sesión, el store de cuenta queda vacío.
+ * sesión (4401). Sin sesión, los datos de la cuenta quedan vacíos y la sección vuelve a ser la
+ * terminal: en celular se sale desde "Cuenta", y quien entre después tiene que ver el ticket.
  */
-function useAccountFeed() {
+export function useAccountFeed(): void {
   const authenticated = useSessionStore((state) => state.status === 'authenticated');
   useEffect(() => {
     if (!authenticated) {
       useAccountStore.getState().reset();
       useHistoryStore.getState().reset();
       useLeaderboardStore.getState().reset();
+      useUiStore.getState().setNav('terminal');
       return;
     }
     return startAccountFeed();
@@ -360,6 +259,7 @@ export function App() {
   const route = useRoute();
 
   useEffect(() => startMarketFeed(), []);
+  useMarketSummary();
   useEffect(() => session.start(), []);
   useAccountFeed();
   useSessionRedirect(route);

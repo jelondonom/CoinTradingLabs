@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatChange,
   formatMoney,
   formatPercent,
   formatPnlText,
@@ -54,6 +55,20 @@ describe('formatPercent y formatPnlText', () => {
     expect(formatPnlText(12.68)).toBe('▲ +12,68\u00a0USD');
     expect(formatPnlText(-8.2)).toBe('▼ −8,20\u00a0USD');
     expect(formatPnlText(0)).toBe('0,00\u00a0USD');
+  });
+});
+
+describe('formatChange', () => {
+  it('lleva flecha, signo y color', () => {
+    expect(formatChange(0.854)).toEqual({ text: '+0,85\u00a0%', arrow: '▲', tone: 'text-up' });
+    expect(formatChange(-1.18)).toEqual({ text: '−1,18\u00a0%', arrow: '▼', tone: 'text-down' });
+  });
+
+  it('si redondea a cero no lleva flecha ni signo, y sin dato es una raya', () => {
+    for (const zero of [0, 0.004, -0.004]) {
+      expect(formatChange(zero)).toEqual({ text: '0,00\u00a0%', arrow: '', tone: 'text-muted' });
+    }
+    expect(formatChange(undefined)).toEqual({ text: '—', arrow: '', tone: 'text-muted' });
   });
 });
 

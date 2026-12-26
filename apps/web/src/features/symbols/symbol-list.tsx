@@ -1,14 +1,14 @@
 import { INSTRUMENTS, type AssetClass, type Instrument } from '@coin/shared';
 import { memo, useMemo, useState } from 'react';
 import { PriceMove } from '../../components/price-move.js';
-import { t, type MessageKey } from '../../i18n/index.js';
+import { t } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
 import { dataValue } from '../../lib/data-value.js';
 import { formatPrice } from '../../lib/format.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
 import { filterInstruments, type AssetFilter } from './filter-instruments.js';
-import { symbolState, type SymbolState } from './symbol-state.js';
+import { STATE_NOTICE, symbolState } from './symbol-state.js';
 
 const FILTERS: readonly AssetFilter[] = ['all', 'crypto', 'stock', 'commodity', 'forex'];
 
@@ -19,14 +19,6 @@ const FILTER_LABEL: Record<AssetFilter, string> = {
   commodity: t('symbols.commodity'),
   forex: t('symbols.forex'),
 } satisfies Record<AssetClass | 'all', string>;
-
-/** Aviso visible de cada estado; `live` y `no-price` no llevan aviso. */
-const STATE_NOTICE: Record<SymbolState, MessageKey | null> = {
-  live: null,
-  'no-price': null,
-  stale: 'symbols.stale',
-  unavailable: 'symbols.unavailable',
-};
 
 const SymbolRow = memo(function SymbolRow({ instrument }: { instrument: Instrument }) {
   const { symbol } = instrument;

@@ -1,7 +1,16 @@
 import { staleAfterMs, type InstrumentSymbol } from '@coin/shared';
+import type { MessageKey } from '../../i18n/index.js';
 
 /** Estado de un símbolo en `data-state` (D-05; `docs/qa/data-testid.md`). */
 export type SymbolState = 'live' | 'stale' | 'no-price' | 'unavailable';
+
+/** Aviso visible de cada estado; `live` y `no-price` no llevan aviso. */
+export const STATE_NOTICE: Record<SymbolState, MessageKey | null> = {
+  live: null,
+  'no-price': null,
+  stale: 'symbols.stale',
+  unavailable: 'symbols.unavailable',
+};
 
 export type SymbolStateInput = {
   symbol: InstrumentSymbol;

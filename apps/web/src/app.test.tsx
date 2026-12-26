@@ -1,7 +1,7 @@
 import { CANDLE_INTERVALS, SYMBOLS } from '@coin/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AccountTab, AppView } from './app.js';
+import { AppView } from './app.js';
 import { panelTabId } from './components/panel-tabs.js';
 import { TICKET_SECTION_ID } from './components/skip-link.js';
 import { t } from './i18n/index.js';
@@ -35,6 +35,7 @@ const render = (isDesktop: boolean) => renderToStaticMarkup(<AppView isDesktop={
 /** Nombres de `docs/qa/data-testid.md` que existen hoy en los dos anchos (tarea F1). */
 const BOTH_WIDTHS = [
   'connection-status',
+  'theme-toggle',
   'symbols-search',
   ...SYMBOLS.flatMap((symbol) => [
     `symbol-row-${symbol}`,
@@ -43,6 +44,7 @@ const BOTH_WIDTHS = [
   ]),
   'header-symbol',
   'header-price',
+  'header-change',
   'chart',
   ...CANDLE_INTERVALS.map((interval) => `chart-interval-${interval}`),
   'ticket-amount',
@@ -67,11 +69,7 @@ const BOTH_WIDTHS = [
 
 const WIDTHS = [
   { name: 'celular', isDesktop: false, expected: [...BOTH_WIDTHS, 'tab-trade'] },
-  {
-    name: 'escritorio',
-    isDesktop: true,
-    expected: [...BOTH_WIDTHS, 'tab-ranking', 'theme-toggle'],
-  },
+  { name: 'escritorio', isDesktop: true, expected: [...BOTH_WIDTHS, 'tab-ranking'] },
 ];
 
 describe('AppView: una sola copia de cada pieza que cambia con el ancho', () => {
@@ -144,6 +142,7 @@ describe('AppView: estados de arranque en data-state y data-value', () => {
       expect(attribute(html, 'symbol-status-BTCUSD', 'data-state')).toBe('no-price');
       expect(attribute(html, 'symbol-price-BTCUSD', 'data-value')).toBeUndefined();
       expect(attribute(html, 'header-price', 'data-value')).toBeUndefined();
+      expect(attribute(html, 'header-change', 'data-value')).toBeUndefined();
       expect(attribute(html, 'ticket-estimate', 'data-value')).toBeUndefined();
       expect(attribute(html, 'chart', 'data-state')).toBe('building');
       expect(attribute(html, 'chart', 'data-interval')).toBe('1m');
@@ -153,25 +152,13 @@ describe('AppView: estados de arranque en data-state y data-value', () => {
 });
 
 describe('Botón de tema', () => {
-  it('en escritorio va en la barra superior; en celular no', () => {
-    const topBar = (isDesktop: boolean) => /<header.*?<\/header>/s.exec(render(isDesktop))![0];
-    expect(testIds(topBar(true))).toContain('theme-toggle');
-    expect(testIds(topBar(false))).not.toContain('theme-toggle');
-  });
-
-  it('en celular va en "Cuenta", haya sesión o no', () => {
-    for (const status of ['authenticated', 'anonymous', 'unknown', 'checking'] as const) {
-      const html = renderToStaticMarkup(<AccountTab status={status} />);
-      expect(testIds(html).filter((id) => id === 'theme-toggle')).toHaveLength(1);
-      // Sin red no es "sin sesión": solo se pide ingresar si el servidor dijo que no hay.
-      expect(html.includes(t('account.noSession')), status).toBe(status === 'anonymous');
+  it('se entra en oscuro y el botón, que solo tiene ícono, dice que pasa a claro', () => {
+    for (const { isDesktop } of WIDTHS) {
+      const html = render(isDesktop);
+      expect(attribute(html, 'theme-toggle', 'data-state')).toBe('dark');
+      expect(attribute(html, 'theme-toggle', 'aria-label')).toBe(t('theme.toLight'));
+      expect(attribute(html, 'theme-toggle', 'title')).toBe(t('theme.toLight'));
     }
-  });
-
-  it('se entra en oscuro y el botón ofrece el claro', () => {
-    const html = render(true);
-    expect(attribute(html, 'theme-toggle', 'data-state')).toBe('dark');
-    expect(html).toContain(`>${t('theme.toLight')}</button>`);
   });
 });
 

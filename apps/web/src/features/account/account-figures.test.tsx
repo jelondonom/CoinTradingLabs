@@ -35,9 +35,9 @@ function render(
   );
 }
 
-/** El elemento con ese `data-testid`, completo: en `bar` lo cierra también su envoltura. */
+/** El elemento con ese `data-testid`, completo. */
 function element(html: string, testId: string): string {
-  const match = new RegExp(`<span[^>]*data-testid="${testId}"[^>]*>.*?</span></span>`).exec(html);
+  const match = new RegExp(`<dd[^>]*data-testid="${testId}"[^>]*>.*?</dd>`).exec(html);
   if (!match) throw new Error(`No hay data-testid="${testId}"`);
   return match[0];
 }
@@ -87,9 +87,10 @@ describe('AccountFiguresView', () => {
     expect(live).not.toContain(t('account.updating'));
   });
 
-  it('cada testid sale una sola vez por ancho: barra más pestaña "Cuenta"', () => {
+  it('en celular, la barra y "Cuenta" suman todas las cifras, cada una una sola vez', () => {
     expect(barFigures(true)).toEqual(ALL);
     const mobile = [...barFigures(false), ...ACCOUNT_TAB_FIGURES];
-    expect([...mobile].sort()).toEqual([...ALL].sort());
+    expect(mobile).toEqual(expect.arrayContaining(ALL));
+    expect(new Set(mobile).size).toBe(mobile.length);
   });
 });

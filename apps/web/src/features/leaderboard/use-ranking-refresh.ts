@@ -26,7 +26,7 @@ export function useRankingRefresh(active: boolean, cutoff: LeaderboardCutoff): v
     };
 
     const entry = useLeaderboardStore.getState().entries[cutoff];
-    const delay = delayOnOpen(cutoff, entry, Date.now(), Math.random());
+    const delay = delayOnOpen(cutoff, entry, Date.now());
     if (delay !== null) schedule(delay);
 
     return () => {

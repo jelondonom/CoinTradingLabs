@@ -104,6 +104,8 @@ export async function mount(element: ReactNode) {
   return {
     render,
     text: () => page.root.textContent,
+    /** Todos los `data-testid`, en orden. */
+    testIds: () => page.root.all().flatMap((node) => node.attributes.get('data-testid') ?? []),
     byTestId: (testId: string) =>
       page.root.all().find((node) => node.attributes.get('data-testid') === testId),
     focusedId: () => page.activeElement?.attributes.get('id'),
