@@ -1,4 +1,4 @@
-import { getInstrument, type Candle } from '@coin/shared';
+import { CANDLES_MAX_LIMIT, getInstrument, type Candle } from '@coin/shared';
 import {
   AreaSeries,
   CandlestickSeries,
@@ -6,19 +6,25 @@ import {
   createChart,
   type IChartApi,
 } from 'lightweight-charts';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n/index.js';
 import { api } from '../../lib/api/index.js';
 import { formatPrice } from '../../lib/format.js';
+import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
 import { candleBuffer, setChartSubscription } from '../../lib/ws/market-feed.js';
 import { useChartStore } from '../../stores/chart-store.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useThemeStore } from '../../stores/theme-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
+import { cachedFormat } from './cached-format.js';
 import { toBar, toPoint } from './candle-data.js';
 import { areaColors, candleColors, layoutColors, lineColors, readColors } from './chart-colors.js';
+import { ChartPanes } from './chart-panes.js';
+import { createIndicatorLayer, type IndicatorLayer } from './indicator-layer.js';
 import { createHistoryLoader, isReconnect } from './load-history.js';
+import { placeIndicators } from './placed-indicator.js';
 import { createExtremes, createLastPrice, type PriceSeries } from './price-marks.js';
+import { createReadings } from './readings.js';
 
 /** Velas de margen entre la última y el eje. */
 const RIGHT_OFFSET = 6;
@@ -28,11 +34,23 @@ export function PriceChart() {
   const symbol = useUiStore((state) => state.symbol);
   const interval = useChartStore((state) => state.interval);
   const chartType = useChartStore((state) => state.chartType);
+  const saved = useChartStore((state) => state.indicators);
+  // En celular no caben los paneles: salen con la gráfica ampliada (R4).
+  const withPanes = useMediaQuery(DESKTOP_QUERY);
+  const indicators = useMemo(() => placeIndicators(saved, withPanes), [saved, withPanes]);
+  const [readings] = useState(createReadings);
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const layerRef = useRef<IndicatorLayer | null>(null);
+  const priceLegendRef = useRef<HTMLUListElement>(null);
+  const [axes, setAxes] = useState({ paneWidth: 0, timeAxis: 0 });
   const [hasHistory, setHasHistory] = useState(false);
   /** Símbolo y temporalidad con el historial completo en el buffer: cambiar el tipo no lo repide. */
   const loadedRef = useRef<string | null>(null);
+
+  const resizePanes = useCallback((weights: readonly number[]) => {
+    chartRef.current?.panes().forEach((pane, i) => pane.setStretchFactor(weights[i] ?? 1));
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -49,12 +67,18 @@ export function PriceChart() {
         attributionLogo: true,
         fontFamily,
         fontSize: parseFloat(fontSize),
+        // El divisor es propio: el de la librería no sirve con el dedo ni con el teclado.
+        panes: { enableResize: false },
       },
+      grid: { vertLines: { visible: false } },
       // Con letra de 11 px, la separación por defecto entre las líneas de la rejilla queda corta.
       rightPriceScale: { tickMarkDensity: 3 },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: RIGHT_OFFSET },
     });
     chartRef.current = chart;
+    // Al cambiar de símbolo se quita la serie del precio. Sin esto se iría también su panel, y el de
+    // un indicador quedaría de primero.
+    chart.panes()[0]?.setPreserveEmptyPane(true);
 
     // Creada sin tamaño (en celular, con otra sección abierta), la librería pierde el margen
     // derecho. Se le devuelve cuando se ve por primera vez.
@@ -64,6 +88,10 @@ export function PriceChart() {
       timeScale.scrollToPosition(RIGHT_OFFSET, false);
     };
     if (timeScale.width() === 0) timeScale.subscribeSizeChange(restoreMargin);
+
+    const measure = () => setAxes({ paneWidth: timeScale.width(), timeAxis: timeScale.height() });
+    measure();
+    timeScale.subscribeSizeChange(measure);
 
     return () => {
       chart.remove();
@@ -82,7 +110,7 @@ export function PriceChart() {
       type: 'custom' as const,
       minMove: 1 / 10 ** pricePrecision,
       // Mismo formato de precio que el resto de la interfaz.
-      formatter: (price: number) => formatPrice(price, pricePrecision),
+      formatter: cachedFormat((price) => formatPrice(price, pricePrecision)),
     };
     // El último precio lo dibuja `createLastPrice`.
     const seriesOptions = { priceFormat, lastValueVisible: false, priceLineVisible: false };
@@ -92,7 +120,8 @@ export function PriceChart() {
     const addMarks = (series: PriceSeries) => {
       const getLast = () => candleBuffer.get(symbol).at(-1);
       series.attachPrimitive(createLastPrice(chart, series, getLast, () => colors));
-      series.attachPrimitive(createExtremes(chart, series, () => colors));
+      const getLegendHeight = () => priceLegendRef.current?.offsetHeight ?? 0;
+      series.attachPrimitive(createExtremes(chart, series, () => colors, getLegendHeight));
     };
 
     let setData: (candles: readonly Candle[]) => void;
@@ -157,7 +186,9 @@ export function PriceChart() {
       onHistory: (candles) => {
         candleBuffer.replaceHistory(symbol, candles);
         loadedRef.current = key;
-        setData(candleBuffer.get(symbol));
+        const all = candleBuffer.get(symbol);
+        setData(all);
+        layerRef.current?.setHistory(all, all.length >= CANDLES_MAX_LIMIT);
         refreshShown();
       },
     });
@@ -181,22 +212,56 @@ export function PriceChart() {
     };
   }, [symbol, interval, chartType]);
 
+  // Va después del precio y con él: así sus líneas quedan encima de las velas.
+  useEffect(() => {
+    const chart = chartRef.current;
+    const container = containerRef.current;
+    if (!chart || !container) return;
+
+    const getColors = () => readColors(container);
+    const layer = createIndicatorLayer({ chart, indicators, symbol, readings, getColors });
+    layerRef.current = layer;
+    resizePanes(useChartStore.getState().paneWeights);
+    const candles = candleBuffer.get(symbol);
+    // Mientras no llegue el historial faltan velas: los valores que dependen de ellas serían falsos.
+    const loaded = loadedRef.current === `${symbol}:${interval}`;
+    layer.setHistory(candles, !loaded || candles.length >= CANDLES_MAX_LIMIT);
+
+    const unsubscribeTheme = useThemeStore.subscribe(layer.repaint);
+    const unsubscribe = candleBuffer.subscribe((candle) => {
+      if (candle.symbol === symbol) layer.update(candle);
+    });
+    return () => {
+      unsubscribeTheme();
+      unsubscribe();
+      layerRef.current = null;
+      if (chartRef.current === chart) layer.remove();
+    };
+  }, [symbol, interval, chartType, indicators, readings, resizePanes]);
+
   return (
-    <div className="relative h-full w-full">
+    // `isolate`: el `z-index` del divisor no sale de aquí, y no tapa un menú abierto encima.
+    <div className="relative isolate h-full w-full">
       <div
         ref={containerRef}
-        className="absolute inset-0 text-11"
+        // `isolate`: los lienzos de la librería llevan `z-index` y taparían la leyenda.
+        className="absolute inset-0 isolate text-11"
         role="img"
         aria-label={t('chart.label', { symbol })}
         data-testid="chart"
         data-state={hasHistory ? 'ready' : 'building'}
         data-interval={interval}
       />
-      {!hasHistory && (
-        <p className="pointer-events-none absolute inset-x-4 top-3 text-center text-xs text-muted">
-          {t('chart.building')}
-        </p>
-      )}
+      <ChartPanes
+        indicators={indicators}
+        symbol={symbol}
+        readings={readings}
+        axes={axes}
+        priceLegendRef={priceLegendRef}
+        onResize={resizePanes}
+      >
+        {!hasHistory && <p className="mx-4 mt-3 text-center text-muted">{t('chart.building')}</p>}
+      </ChartPanes>
     </div>
   );
 }

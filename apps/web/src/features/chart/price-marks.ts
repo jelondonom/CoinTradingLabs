@@ -1,21 +1,11 @@
 import type { Candle } from '@coin/shared';
-import type {
-  IChartApi,
-  IPrimitivePaneRenderer,
-  IPrimitivePaneView,
-  ISeriesApi,
-  ISeriesPrimitive,
-  Logical,
-  Time,
-} from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, ISeriesPrimitive, Logical, Time } from 'lightweight-charts';
 import type { ChartColors } from './chart-colors.js';
+import { HALF_DIGIT, drawAxisLabel, fontOf, hairline, viewsOf } from './draw.js';
+import { DIVIDER_COVER } from './pane-heights.js';
 
 /** La serie del precio, en cualquiera de sus tres tipos. */
 export type PriceSeries = ISeriesApi<'Candlestick' | 'Line' | 'Area'>;
-
-type Draw = Parameters<
-  Parameters<IPrimitivePaneRenderer['draw']>[0]['useBitmapCoordinateSpace']
->[0];
 
 /** Largo de la línea que une un número con su vela, y espacio entre los dos. */
 const LEADER = 20;
@@ -23,22 +13,6 @@ const GAP = 4;
 
 /** Alto que ocupa el logo de TradingView, abajo a la izquierda, contando su margen. */
 const LOGO_HEIGHT = 29;
-
-/** Las cifras miden 0,7 veces la letra: con la base a la mitad de eso quedan centradas. */
-const HALF_DIGIT = 0.35;
-
-/** Se dibuja en píxeles reales del lienzo: así los bordes salen nítidos con cualquier zoom. */
-function viewsOf(draw: Draw): readonly IPrimitivePaneView[] {
-  return [{ renderer: () => ({ draw: (target) => target.useBitmapCoordinateSpace(draw) }) }];
-}
-
-/** Grosor de una línea de 1 px, en píxeles enteros del lienzo. */
-const hairline = (ratio: number) => Math.max(1, Math.floor(ratio));
-
-function boldFont(chart: IChartApi, ratio: number): string {
-  const { fontSize, fontFamily } = chart.options().layout;
-  return `600 ${fontSize * ratio}px ${fontFamily}`;
-}
 
 /**
  * El último precio: una línea punteada y su etiqueta en el eje. Las de la librería no sirven. La
@@ -75,24 +49,18 @@ export function createLastPrice(
     context.stroke();
   });
 
-  const label = viewsOf(({ context, mediaSize, bitmapSize, ...ratio }) => {
-    const last = place(mediaSize.height);
+  const label = viewsOf((scope) => {
+    const axisHeight = scope.mediaSize.height;
+    const last = place(axisHeight);
     if (!last) return;
-    const { horizontalPixelRatio, verticalPixelRatio } = ratio;
-    const { fontSize } = chart.options().layout;
-    const height = fontSize + 7;
-    const y = Math.min(Math.max(last.y, height / 2), mediaSize.height - height / 2);
-    const top = Math.round((y - height / 2) * verticalPixelRatio);
-    context.fillStyle = last.color;
-    context.fillRect(0, top, bitmapSize.width, Math.round(height * verticalPixelRatio));
-
-    context.font = boldFont(chart, verticalPixelRatio);
-    context.fillStyle = getColors().surface;
-    context.textAlign = 'left';
-    // Empieza donde los números del eje: 5 px de raya y 5/12 de la letra.
-    const x = Math.round(5 + (fontSize * 5) / 12) * horizontalPixelRatio;
-    const base = Math.round((y + fontSize * HALF_DIGIT) * verticalPixelRatio);
-    context.fillText(series.priceFormatter().format(last.price), x, base);
+    const height = chart.options().layout.fontSize + 7;
+    drawAxisLabel(scope, chart, {
+      y: Math.min(Math.max(last.y, height / 2), axisHeight - height / 2),
+      height,
+      text: series.priceFormatter().format(last.price),
+      background: last.color,
+      color: getColors().surface,
+    });
   });
 
   return { paneViews: () => line, priceAxisPaneViews: () => label };
@@ -128,6 +96,8 @@ export function createExtremes(
   chart: IChartApi,
   series: PriceSeries,
   getColors: () => ChartColors,
+  /** Alto de la leyenda que hay sobre el precio. */
+  getLegendHeight: () => number,
 ): ISeriesPrimitive<Time> {
   const views = viewsOf((scope) => {
     const extremes = findExtremes(chart, series);
@@ -143,7 +113,7 @@ export function createExtremes(
     const { context, mediaSize, horizontalPixelRatio, verticalPixelRatio } = scope;
     const { fontSize } = chart.options().layout;
     const { text, surface } = getColors();
-    context.font = boldFont(chart, verticalPixelRatio);
+    context.font = fontOf(chart, verticalPixelRatio);
     context.fillStyle = text;
     // Borde del color del fondo: el número se lee aunque quede encima de una vela.
     context.strokeStyle = surface;
@@ -166,16 +136,25 @@ export function createExtremes(
       context.strokeText(mark.text, x, base);
       context.fillText(mark.text, x, base);
     }
-  });
+    // Encima de las líneas de los indicadores, que van sobre las velas.
+  }, 'top');
   return {
     paneViews: () => views,
-    // En una gráfica baja, el mínimo caería debajo del logo de TradingView: se le deja su franja.
+    // Deja libre la franja de la leyenda, arriba, y la del logo de TradingView, abajo: ahí los
+    // números quedarían tapados. Con más paneles, la librería pone el logo en el último.
     autoscaleInfo: () => {
       const { scaleMargins } = series.priceScale().options();
       const { height } = chart.paneSize();
-      const needed = LOGO_HEIGHT + chart.options().layout.fontSize / 2 + 2;
-      const below = Math.max(0, needed - scaleMargins.bottom * height);
-      return { priceRange: null, margins: { above: 0, below } };
+      const halfNumber = chart.options().layout.fontSize / 2 + 2;
+      const bottom = chart.panes().length > 1 ? DIVIDER_COVER : LOGO_HEIGHT;
+      // Con una leyenda larga en una gráfica baja, las velas conservan la mitad.
+      const legend = Math.min(getLegendHeight() + halfNumber, height / 2);
+      const above = legend - scaleMargins.top * height;
+      const below = bottom + halfNumber - scaleMargins.bottom * height;
+      return {
+        priceRange: null,
+        margins: { above: Math.max(0, above), below: Math.max(0, below) },
+      };
     },
   };
 }

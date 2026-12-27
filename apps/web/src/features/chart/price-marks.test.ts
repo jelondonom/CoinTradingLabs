@@ -11,9 +11,10 @@ const colors = { up: 'verde', down: 'rojo', text: 'texto', surface: 'fondo' } as
 const getColors = () => colors;
 
 /** Una gráfica con velas cada 10 px y el precio 0 abajo: un punto del precio es un píxel. */
-function chartWith(bars: object[], { from = 0, to = 39, height = PANE.height } = {}) {
+function chartWith(bars: object[], { from = 0, to = 39, height = PANE.height, panes = 1 } = {}) {
   const chart = {
     options: () => ({ layout: { fontSize: 11, fontFamily: 'sistema' } }),
+    panes: () => Array(panes),
     paneSize: () => ({ ...PANE, height }),
     timeScale: () => ({
       getVisibleLogicalRange: () => ({ from, to }),
@@ -91,7 +92,7 @@ describe('máximo y mínimo', () => {
 
   function drawExtremes(bars: object[], view?: { from: number; to: number }) {
     const { chart, series } = chartWith(bars, view);
-    return drawOn(PANE, createExtremes(chart, series, getColors).paneViews?.());
+    return drawOn(PANE, createExtremes(chart, series, getColors, () => 0).paneViews?.());
   }
   /** Solo los números escritos: primero el máximo. */
   const numbers = (...args: Parameters<typeof drawExtremes>) =>
@@ -143,13 +144,37 @@ describe('máximo y mínimo', () => {
     expect(numbers([bar(100, 50)], { from: -20, to: 5 })).toEqual(['$100', '$50']);
   });
 
+  it('va encima de las líneas de los indicadores', () => {
+    const { chart, series } = chartWith([]);
+    const views = createExtremes(chart, series, getColors, () => 0).paneViews?.();
+    expect(views?.map((view) => view.zOrder?.())).toEqual(['top']);
+  });
+
+  /** Lo que la escala deja libre, además de su 20 % de arriba y su 10 % de abajo. */
+  function margins({ legend = 0, ...size }: { height: number; panes?: number; legend?: number }) {
+    const { chart, series } = chartWith([], size);
+    const primitive = createExtremes(chart, series, getColors, () => legend);
+    return primitive.autoscaleInfo?.(0 as never, 9 as never);
+  }
+
   it('en una gráfica baja deja libre la franja del logo de TradingView', () => {
-    const marginBelow = (height: number) => {
-      const { chart, series } = chartWith([], { height });
-      return createExtremes(chart, series, getColors).autoscaleInfo?.(0 as never, 9 as never);
-    };
-    // 29 px del logo y 7,5 del número, menos el 10 % que la escala ya deja libre.
-    expect(marginBelow(200)).toEqual({ priceRange: null, margins: { above: 0, below: 16.5 } });
-    expect(marginBelow(500)).toEqual({ priceRange: null, margins: { above: 0, below: 0 } });
+    // 29 px del logo y 7,5 del número, menos el 10 %.
+    expect(margins({ height: 200 })).toEqual({
+      priceRange: null,
+      margins: { above: 0, below: 16.5 },
+    });
+    expect(margins({ height: 500 })?.margins).toEqual({ above: 0, below: 0 });
+  });
+
+  it('con más paneles el logo está en el último: aquí solo estorba el divisor', () => {
+    expect(margins({ height: 80, panes: 2 })?.margins?.below).toBe(3.5);
+    expect(margins({ height: 200, panes: 2 })?.margins?.below).toBe(0);
+  });
+
+  it('deja libre la franja de la leyenda, sin quitarles a las velas más de la mitad', () => {
+    // 52 px de la leyenda y 7,5 del número, menos el 20 %.
+    expect(margins({ height: 200, legend: 52 })?.margins?.above).toBe(19.5);
+    expect(margins({ height: 200, legend: 150 })?.margins?.above).toBe(60);
+    expect(margins({ height: 500, legend: 52 })?.margins?.above).toBe(0);
   });
 });

@@ -6,6 +6,7 @@ type Point = [x: number, y: number];
 export type Drawn =
   | { shape: 'rect'; color: string; at: Point; size: Point }
   | { shape: 'line'; color: string; from: Point; to: Point; width: number }
+  | { shape: 'circle'; color: string; at: Point; radius: number }
   | { shape: 'outline'; color: string; text: string; at: Point }
   | { shape: 'text'; color: string; text: string; at: Point; align: string; font: string };
 
@@ -16,6 +17,7 @@ export function drawOn(
 ): Drawn[] {
   const drawn: Drawn[] = [];
   let path: Point[] = [];
+  let circles: { at: Point; radius: number }[] = [];
   const context = {
     fillStyle: '',
     strokeStyle: '',
@@ -24,9 +26,18 @@ export function drawOn(
     lineWidth: 1,
     lineJoin: '',
     setLineDash: () => undefined,
-    beginPath: () => (path = []),
+    beginPath: () => {
+      path = [];
+      circles = [];
+    },
     moveTo: (...point: Point) => path.push(point),
     lineTo: (...point: Point) => path.push(point),
+    arc: (x: number, y: number, radius: number) => circles.push({ at: [x, y], radius }),
+    fill() {
+      for (const circle of circles) {
+        drawn.push({ shape: 'circle', color: this.fillStyle, ...circle });
+      }
+    },
     stroke() {
       const [from, to] = path as [Point, Point];
       drawn.push({ shape: 'line', color: this.strokeStyle, from, to, width: this.lineWidth });
