@@ -140,7 +140,11 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
     setSendingSide(intent.side);
     const outcome = await sender.send(intent);
     setSendingSide(null);
-    if (outcome) setResult({ view: resultView(outcome), intent });
+    if (!outcome) return;
+    const view = resultView(outcome);
+    setResult({ view, intent });
+    // Si la columna se ocultó mientras se enviaba, vuelve: nadie puede creer que compró si no fue así.
+    if (view.state === 'error') useUiStore.setState({ sideOpen: true });
   }
 
   const blockedReason = (side: OrderSide): string | null => {

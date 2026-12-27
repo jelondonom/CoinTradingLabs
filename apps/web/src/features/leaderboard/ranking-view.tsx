@@ -5,7 +5,7 @@ import {
   type LeaderboardResponse,
   type LeaderboardRow,
 } from '@coin/shared';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { RetryLine } from '../../components/retry-line.js';
 import { Button } from '../../components/ui/button.js';
 import { Notice } from '../../components/ui/notice.js';
@@ -127,6 +127,11 @@ type RankingViewProps = {
   display: RankingDisplay;
   /** De cuándo es la lista; `updating` mientras llega la siguiente. */
   stamp: { time: string | null; updating: boolean };
+  /**
+   * Se pulsó "Reintentar" y aún no hay respuesta. Con los pedidos automáticos no va: el botón está dentro
+   * del aviso, y cada cambio suyo hace que el lector de pantalla lo lea otra vez.
+   */
+  retrying: boolean;
   onSelect: (cutoff: LeaderboardCutoff) => void;
   onRetry: () => void;
   onLogin: () => void;
@@ -134,7 +139,7 @@ type RankingViewProps = {
 
 /** El ranking según `display`. Sin efectos: los tests lo dibujan en cada estado. */
 export function RankingView(props: RankingViewProps) {
-  const { cutoff, display, stamp, onSelect, onRetry, onLogin } = props;
+  const { cutoff, display, stamp, retrying, onSelect, onRetry, onLogin } = props;
 
   function content(): ReactNode {
     switch (display.kind) {
@@ -177,18 +182,14 @@ export function RankingView(props: RankingViewProps) {
       case 'error':
         return (
           <div data-testid="ranking-empty" data-state="error">
-            <RetryLine message={display.message} onRetry={onRetry} retrying={stamp.updating} />
+            <RetryLine message={display.message} onRetry={onRetry} retrying={retrying} />
           </div>
         );
       case 'board':
         return (
           <>
             {display.failureMessage && (
-              <RetryLine
-                message={display.failureMessage}
-                onRetry={onRetry}
-                retrying={stamp.updating}
-              />
+              <RetryLine message={display.failureMessage} onRetry={onRetry} retrying={retrying} />
             )}
             {display.board.rows.length === 0 ? (
               <Notice variant="empty" data-testid="ranking-empty" data-state="empty">
@@ -248,6 +249,11 @@ export function Ranking({ visible }: { visible: boolean }) {
   const load = useLeaderboardStore((state) => state.load);
   const pageVisible = usePageVisible();
   const authenticated = status === 'authenticated';
+  const [retried, setRetried] = useState(false);
+
+  useEffect(() => {
+    if (!entry.loading) setRetried(false);
+  }, [entry.loading]);
 
   useRankingRefresh(visible && authenticated && pageVisible, selected);
 
@@ -256,8 +262,13 @@ export function Ranking({ visible }: { visible: boolean }) {
       cutoff={selected}
       display={rankingDisplay(status, entry)}
       stamp={authenticated ? rankingStamp(selected, entry) : { time: null, updating: false }}
-      onSelect={select}
+      retrying={retried && entry.loading}
+      onSelect={(cutoff) => {
+        setRetried(false);
+        select(cutoff);
+      }}
       onRetry={() => {
+        setRetried(true);
         focusById(cutoffTabId(selected));
         void load(selected, fetchLeaderboard);
       }}

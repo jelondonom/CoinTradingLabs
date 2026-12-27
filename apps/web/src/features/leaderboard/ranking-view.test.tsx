@@ -13,12 +13,18 @@ const STAMP: { time: string | null; updating: boolean } = {
   updating: false,
 };
 
-function render(display: RankingDisplay, cutoff: LeaderboardCutoff = 'live', stamp = STAMP) {
+function render(
+  display: RankingDisplay,
+  cutoff: LeaderboardCutoff = 'live',
+  stamp = STAMP,
+  retrying = false,
+) {
   return renderToStaticMarkup(
     <RankingView
       cutoff={cutoff}
       display={display}
       stamp={stamp}
+      retrying={retrying}
       onSelect={noop}
       onRetry={noop}
       onLogin={noop}
@@ -147,13 +153,18 @@ describe('RankingView: estados sin lista', () => {
     expect(testIds(html)).not.toContain('ranking-me');
   });
 
-  it('mientras reintenta, el error sigue y la carga se ve en el mismo botón', () => {
+  it('al reintentar, el error sigue y la carga se ve en el mismo botón; en un pedido automático, no', () => {
     const updating = { time: null, updating: true };
-    const failed = render({ kind: 'error', message: 'Sin red.' }, 'live', updating);
-    const withRows = { kind: 'board', board: aBoard([1], 1), failureMessage: 'Sin red.' } as const;
-    for (const html of [failed, render(withRows, 'live', updating)]) {
-      expect(text(html)).toContain('Sin red.');
-      expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>.*Cargando<\/span><\/button>/);
+    const displays: RankingDisplay[] = [
+      { kind: 'error', message: 'Sin red.' },
+      { kind: 'board', board: aBoard([1], 1), failureMessage: 'Sin red.' },
+    ];
+    const loadingButton = /<button[^>]*aria-disabled="true"[^>]*>.*Cargando<\/span><\/button>/;
+    for (const display of displays) {
+      const retried = render(display, 'live', updating, true);
+      expect(text(retried)).toContain('Sin red.');
+      expect(retried).toMatch(loadingButton);
+      expect(render(display, 'live', updating)).not.toMatch(loadingButton);
     }
   });
 

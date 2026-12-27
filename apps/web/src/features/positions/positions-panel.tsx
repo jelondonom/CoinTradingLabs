@@ -15,11 +15,12 @@ export function PositionsPanel({ isDesktop }: { isDesktop: boolean }) {
   const onTerminal = useUiStore((state) => isDesktop || state.nav === 'terminal');
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-surface">
+    // `@container` va aquí y no en lo que se desplaza: así las columnas no dependen de si hay barra de
+    // desplazamiento. En celular no va: allí la confirmación del cierre es una hoja `fixed`, y los
+    // navegadores de antes de 2025 la encerrarían en este panel.
+    <div className={cx('flex min-h-0 flex-1 flex-col bg-surface', isDesktop && '@container')}>
       {isDesktop && <PanelTabs isDesktop />}
-      {/* Sin `@container` en celular: allí la confirmación del cierre es una hoja `fixed`, y los
-          navegadores de antes de 2025 la encerrarían en este panel. */}
-      <div className={cx('min-h-0 flex-1 overflow-y-auto', isDesktop && '@container')}>
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <div className={cx(shown !== 'positions' && 'hidden')}>
           <h2 className="sr-only">{t('tabs.positions')}</h2>
           <PositionsView isDesktop={isDesktop} />
