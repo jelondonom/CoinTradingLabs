@@ -10,7 +10,7 @@ k6 es un binario aparte, no una dependencia de npm: <https://grafana.com/docs/k6
 | `ws-market-500.js` | 500 conexiones a `/ws/market` durante 2 horas, con reconexión                                                        | En local, pasa (2026-11-22, 15 min): [`docs/qa/k6-ws-local.md`](../../docs/qa/k6-ws-local.md). Falta staging |
 | `login-burst.js`   | Ráfaga de apertura del login: todas las cuentas desde una IP en 60 s, 15 % con un código inventado antes             | Corrido en local (2026-12-12): pasa; [`k6-rafagas-local.md`](../../docs/qa/k6-rafagas-local.md)              |
 | `orders-burst.js`  | Ráfagas de `POST /orders`: 20 órdenes por cuenta en un minuto con reintentos, y 10 cuentas que pasan el límite de 30 | En local pasa con el arreglo de DEF-005 (2026-12-18): p95 de 14,4 ms; falta staging                          |
-| `screen-reads.js`  | Lo que pide cada PC sin operar: 1.000 velas al entrar y al cambiar de gráfica, y el ranking una vez por minuto       | Sin correr con carga: falta la ventana del Gerente. Probado con 10 PC y servidores simulados (2026-12-26)    |
+| `screen-reads.js`  | Lo que pide cada PC sin operar: 1.000 velas al entrar y al cambiar de gráfica, y el ranking una vez por minuto       | En local pasa (2026-12-26): [`k6-lecturas-local.md`](../../docs/qa/k6-lecturas-local.md). Falta staging      |
 
 Prueba corta en local, con `pnpm dev` arriba:
 
@@ -75,4 +75,5 @@ símbolo nuevo no tiene 1.000 velas de un día.
 ## Resúmenes y reporte
 
 Los resúmenes de k6 van fuera del repo (`$env:TEMP`). El reporte de las ráfagas, con los
-números, está en `docs/qa/k6-rafagas-local.md`.
+números, está en `docs/qa/k6-rafagas-local.md`, y el de velas y ranking, en
+`docs/qa/k6-lecturas-local.md`.
