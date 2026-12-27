@@ -37,7 +37,7 @@ describe('formatReturn', () => {
   });
 
   it('cero sin flecha ni signo; un retorno apenas negativo no se muestra como cero', () => {
-    expect(formatReturn(0)).toEqual({ arrow: '', value: '0,00\u00a0%', tone: '' });
+    expect(formatReturn(0)).toEqual({ arrow: '', value: '0,00\u00a0%', tone: 'text-muted' });
     expect(shown(0.0099)).toBe('0,00\u00a0%');
     expect(shown(-0.0001)).toBe('▼ −0,01\u00a0%');
   });

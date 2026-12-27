@@ -56,8 +56,7 @@ const SymbolRow = memo(function SymbolRow({ instrument }: { instrument: Instrume
           <span className="block font-semibold">{symbol}</span>
           <span className="block truncate text-xs text-muted">{instrument.name}</span>
           {/* Siempre existe para llevar `data-state`; sin aviso queda oculto y no ocupa espacio.
-              Va en su propia línea: al lado del nombre, en la barra de escritorio (244 px) dejaba
-              el símbolo sin espacio. */}
+              Va en su propia línea: al lado del nombre dejaba el símbolo sin espacio. */}
           <span
             data-testid={`symbol-status-${symbol}`}
             data-state={state}
@@ -92,6 +91,7 @@ export function SymbolList() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-surface">
+      <h2 className="sr-only">{t('nav.markets')}</h2>
       <div className="flex-none p-3 pb-2">
         <label className="block">
           <span className="sr-only">{t('symbols.search')}</span>

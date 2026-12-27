@@ -1,17 +1,26 @@
 import { t } from '../i18n/index.js';
+import { Button } from './ui/button.js';
+import { Notice } from './ui/notice.js';
 
-/** Aviso de que algo no cargó, con "Reintentar". Lo usan el historial y el ranking. */
-export function RetryLine({ message, onRetry }: { message: string; onRetry: () => void }) {
+type RetryLineProps = {
+  message: string;
+  onRetry: () => void;
+  /** Ya se está pidiendo otra vez: lo dice el botón. */
+  retrying?: boolean;
+};
+
+/** Aviso de que algo no cargó, con "Reintentar": la gráfica, el historial y el ranking. */
+export function RetryLine({ message, onRetry, retrying = false }: RetryLineProps) {
   return (
-    <p role="status" className="flex items-center gap-3 px-3 py-2 text-sm text-down">
-      <span>{message}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="min-h-11 rounded-md border border-control px-3 font-semibold text-text lg:min-h-8"
-      >
-        {t('ticket.retry')}
-      </button>
-    </p>
+    <Notice
+      variant="error"
+      action={
+        <Button loading={retrying} loadingText={t('errors.retrying')} onClick={onRetry}>
+          {t('ticket.retry')}
+        </Button>
+      }
+    >
+      {message}
+    </Notice>
   );
 }

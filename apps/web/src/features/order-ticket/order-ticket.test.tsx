@@ -2,12 +2,13 @@ import type { Order, PlaceOrderRequest } from '@coin/shared';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand';
-import { TICKET_SECTION_ID } from '../../components/skip-link.js';
+import { TICKET_SECTION_ID } from '../../components/go-to-ticket.js';
 import { t } from '../../i18n/index.js';
 import type { ApiResult } from '../../lib/api/api-client.js';
 import { useAccountStore } from '../../stores/account-store.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
+import { useUiStore } from '../../stores/ui-store.js';
 import { aPosition } from '../../testing/a-position.js';
 import { anAccount } from '../../testing/an-account.js';
 import { mount } from '../../testing/fake-dom.js';
@@ -75,6 +76,7 @@ afterEach(async () => {
   reset(useSessionStore);
   reset(useAccountStore);
   reset(useMarketStore);
+  reset(useUiStore);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -194,6 +196,17 @@ describe('OrderTicket: el envío', () => {
     expect(secondClick()).toBe(true);
     await page.press(t('ticket.cancel'));
     expect(secondClick()).toBe(false);
+  });
+
+  it('ocultar la columna de escritorio cancela la confirmación y conserva el monto', async () => {
+    await show(true);
+    await page.press('5.000');
+    await page.press(BUY);
+    expect(page.byTestId('ticket-confirm')).toBeDefined();
+    await act(async () => useUiStore.getState().toggleSide());
+    expect(page.byTestId('ticket-confirm')).toBeUndefined();
+    expect(attribute('ticket-quick-5000', 'aria-pressed')).toBe('true');
+    expect(placeOrder).not.toHaveBeenCalled();
   });
 
   it('si al terminar Vender queda desactivado, el foco pasa al monto', async () => {

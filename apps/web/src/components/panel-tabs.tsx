@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { t } from '../i18n/index.js';
 import { cx } from '../lib/cx.js';
 import { useAccountStore } from '../stores/account-store.js';
@@ -6,25 +5,19 @@ import { useUiStore, type PanelTab } from '../stores/ui-store.js';
 
 const MOBILE_TABS: readonly PanelTab[] = ['trade', 'positions', 'history'];
 /** En escritorio el ticket siempre está a la vista: no hace falta la pestaña de operar. */
-const DESKTOP_TABS: readonly PanelTab[] = ['positions', 'history', 'ranking'];
+const DESKTOP_TABS: readonly PanelTab[] = ['positions', 'history'];
 
 /** `id` del botón de una pestaña: a donde va el foco cuando lo que lo tenía se quita (A10). */
 export function panelTabId(tab: PanelTab): string {
   return `panel-tab-${tab}`;
 }
 
-type PanelTabsProps = {
-  isDesktop: boolean;
-  /** Lo que va a la derecha de las pestañas, en la misma fila (el selector del ranking). */
-  trailing?: ReactNode;
-};
-
 /**
  * Pestañas del panel. La página tiene una sola copia: en celular van bajo la gráfica y en
  * escritorio arriba del panel inferior (regla 6 de `docs/qa/data-testid.md`). Cada forma marca su
  * propia pestaña activa: `mobileTab` en celular y `panelTab` en escritorio.
  */
-export function PanelTabs({ isDesktop, trailing }: PanelTabsProps) {
+export function PanelTabs({ isDesktop }: { isDesktop: boolean }) {
   const mobileTab = useUiStore((state) => state.mobileTab);
   const panelTab = useUiStore((state) => state.panelTab);
   const setTab = useUiStore((state) => state.setTab);
@@ -57,7 +50,6 @@ export function PanelTabs({ isDesktop, trailing }: PanelTabsProps) {
             : t(`tabs.${tab}`)}
         </button>
       ))}
-      {trailing}
     </div>
   );
 }

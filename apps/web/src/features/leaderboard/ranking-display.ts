@@ -14,7 +14,10 @@ export type RankingDisplay =
   | { kind: 'loading' }
   /** C: 404, la foto de ese corte aún no se ha tomado. No es un error y no hay "Tu puesto". */
   | { kind: 'not-taken' }
-  /** F sin datos: la falla ocupa el lugar de la lista. */
+  /**
+   * F sin datos: la falla ocupa el lugar de la lista. Sigue ahí mientras se vuelve a pedir: si se quitara
+   * y volviera con cada pedido, el lector de pantalla la repetiría cada 30 s.
+   */
   | { kind: 'error'; message: string }
   /** A, B, D y E: la lista. Si el último pedido falló, se conserva lo anterior con el aviso arriba. */
   | { kind: 'board'; board: LeaderboardResponse; failureMessage: string | null };
@@ -33,8 +36,7 @@ export function rankingDisplay(session: SessionStatus, entry: CutoffEntry): Rank
     };
   }
   if (entry.notTaken) return { kind: 'not-taken' };
-  if (entry.failure && !entry.loading)
-    return { kind: 'error', message: failureText(entry.failure) };
+  if (entry.failure) return { kind: 'error', message: failureText(entry.failure) };
   return { kind: 'loading' };
 }
 

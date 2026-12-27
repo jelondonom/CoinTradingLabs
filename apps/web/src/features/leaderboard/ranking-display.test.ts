@@ -38,6 +38,12 @@ describe('rankingDisplay', () => {
     expect(display.kind === 'error' && display.message).toContain(t('ranking.error'));
   });
 
+  it('falla sin datos: el error sigue mientras se vuelve a pedir', () => {
+    const retrying = entry({ failure: offline, loading: true });
+    expect(rankingDisplay('authenticated', retrying).kind).toBe('error');
+    expect(rankingStamp('live', retrying).updating).toBe(true);
+  });
+
   it('falla con datos: se conserva la lista y el aviso va arriba', () => {
     const board = aBoard([1, 2], 2);
     const display = rankingDisplay('authenticated', entry({ data: board, failure: offline }));

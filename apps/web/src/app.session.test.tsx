@@ -41,6 +41,14 @@ it('quien sale desde "Cuenta" vuelve a entrar en la terminal, donde está el tic
   expect(useUiStore.getState().nav).toBe('terminal');
 });
 
+it('quien entra después de otro ve la columna derecha, con la lista y el ticket', async () => {
+  await session('authenticated');
+  useUiStore.getState().setSideTab('ranking');
+  useUiStore.getState().toggleSide();
+  await session('anonymous');
+  expect(useUiStore.getState()).toMatchObject({ sideOpen: true, sideTab: 'watchlist' });
+});
+
 it('entrar no cambia la sección', async () => {
   useUiStore.getState().setNav('ranking');
   await session('authenticated');
