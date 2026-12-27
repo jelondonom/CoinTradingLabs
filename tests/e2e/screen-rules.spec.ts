@@ -51,6 +51,17 @@ async function checkScreen(page: Page, testInfo: TestInfo, screen: string): Prom
   }
 }
 
+/** Los campos vacíos cuyo texto de ejemplo no se lee, en los dos temas. */
+async function unreadablePlaceholders(page: Page): Promise<string[]> {
+  const problems: string[] = [];
+  for (const theme of THEMES) {
+    await setTheme(page, theme);
+    const found = await page.evaluate(() => window.screenRules.lowContrastPlaceholders());
+    problems.push(...found.map((problem) => `${THEME_NAMES[theme]}, ${problem}`));
+  }
+  return problems;
+}
+
 /** Entero: dentro de la pantalla sin desplazarse y sin nada encima. */
 async function expectInFullView(locator: Locator, what: string): Promise<void> {
   await expect(locator).toBeVisible();
@@ -203,6 +214,22 @@ test('teclado: el foco se ve en cada parada y Esc cancela sin perderlo', async (
   });
 });
 
+test('muestra de componentes: cada pieza cabe, se lee, se puede tocar y muestra el foco', async ({
+  page,
+}, testInfo) => {
+  // Fuera del build: solo la sirve Vite, que es con lo que corre la web del E2E.
+  await page.goto('/src/components/ui/muestra.html');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await checkScreen(page, testInfo, 'muestra');
+  expect.soft(await unreadablePlaceholders(page), 'texto de ejemplo en la muestra').toEqual([]);
+  await expectVisibleFocus(page, 'muestra', ['theme-toggle']);
+  // El nombre de un botón de ícono sale con el cursor o el teclado, nunca con el dedo.
+  if (isMobile(testInfo)) return;
+  await page.getByRole('button', { name: 'Ajustes' }).hover();
+  await expect(page.getByText('Ajustes', { exact: true })).toBeVisible();
+  await checkScreen(page, testInfo, 'muestra con el nombre de un botón a la vista');
+});
+
 test('tema: abre en oscuro, el botón lo cambia y la elección sigue al recargar', async ({
   page,
 }, testInfo) => {
@@ -265,20 +292,12 @@ test('DEF-010: en Posiciones se puede tocar el símbolo aunque su nombre sea cor
 test('DEF-011: el texto de ejemplo de los campos se lee en los dos temas', async ({
   page,
 }, testInfo) => {
-  const problems: string[] = [];
-  const measure = async () => {
-    for (const theme of THEMES) {
-      await setTheme(page, theme);
-      const found = await page.evaluate(() => window.screenRules.lowContrastPlaceholders());
-      problems.push(...found.map((problem) => `${THEME_NAMES[theme]}, ${problem}`));
-    }
-  };
   await page.goto('/ingreso');
   await expect(page.getByTestId('login-code')).toBeVisible();
-  await measure();
+  const problems = await unreadablePlaceholders(page);
   await page.getByTestId('login-guest').click();
   if (isMobile(testInfo)) await page.getByTestId('nav-markets').click();
   await expect(page.getByTestId('symbols-search')).toBeVisible();
-  await measure();
+  problems.push(...(await unreadablePlaceholders(page)));
   expect(problems).toEqual([]);
 });
