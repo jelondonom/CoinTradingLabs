@@ -38,8 +38,9 @@ dueño avisa al Gerente y espera su OK.
 | `candleBuffer` y `setChartSubscription` (`market-feed`)   | Frontend Terminal | Gráficas      |
 | Nombres `--up`, `--down`, `--accent`, `--muted`, `--line` | Diseño UI         | Gráficas      |
 | Nombres `--text`, `--raised`, `--surface`                 | Diseño UI         | Gráficas      |
+| Nombres `--chart-1` a `--chart-6`                         | Diseño UI         | Gráficas      |
 
-La gráfica lee esos ocho tokens por su nombre (`features/chart/chart-colors.ts`). Cambiar su valor
+La gráfica lee esos 14 tokens por su nombre (`features/chart/chart-colors.ts`). Cambiar su valor
 no exige aviso; cambiar su nombre, sí.
 
 ## Textos

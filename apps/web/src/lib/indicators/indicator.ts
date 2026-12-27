@@ -55,6 +55,12 @@ export function periodParam(initial: number, max = 200): ParamSpec {
   return { default: initial, min: 2, max, step: 1 };
 }
 
+/** Si `value` sirve para un parámetro: está en sus límites y, con `step: 1`, es un entero. */
+export function isAllowed({ min, max, step }: ParamSpec, value: unknown): value is number {
+  if (typeof value !== 'number' || !(value >= min && value <= max)) return false;
+  return step !== 1 || Number.isInteger(value);
+}
+
 function readParams<Param extends string>(
   specs: Record<Param, ParamSpec>,
   given: IndicatorParams,
@@ -65,8 +71,7 @@ function readParams<Param extends string>(
   for (const name of Object.keys(specs) as Param[]) {
     const { default: initial, min, max, step } = specs[name];
     const value = given[name] ?? initial;
-    const allowed = value >= min && value <= max && (step !== 1 || Number.isInteger(value));
-    if (!allowed) {
+    if (!isAllowed(specs[name], value)) {
       const kind = step === 1 ? 'un entero' : 'un número';
       throw new RangeError(`${name} debe ser ${kind} de ${min} a ${max} (vale ${value}).`);
     }

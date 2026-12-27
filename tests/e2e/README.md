@@ -17,6 +17,7 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 | `symbols.spec.ts`      | Buscar y elegir otro símbolo: la cabecera, la gráfica, el ticket y la orden pasan a él                                             |
 | `screen-rules.spec.ts` | Ancho, contraste, tamaño para tocar, foco, Esc y logo de TradingView en cada pantalla (ver "Reglas de pantalla")                   |
 |                        | Tema: abre en oscuro, el botón lo cambia, la elección sigue al recargar y el tema del sistema no cuenta                            |
+|                        | La muestra de componentes de Diseño UI (`components/ui/muestra.html`), con las mismas reglas: también lo que aún no está en la web |
 |                        | Los tres defectos ya corregidos, DEF-009 a DEF-011, para que no vuelvan                                                            |
 
 La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed").
