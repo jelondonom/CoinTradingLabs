@@ -58,11 +58,16 @@ Frontend: Lightweight Charts, Zustand y Tailwind CSS (ver `docs/adr/0003-libreri
   `git worktree add -b <rama> ../ctl-<agente>-<tarea> origin/main`. Antes de empezar, revisa
   `git worktree list` y `git status -sb`. No escribas en la carpeta de otro agente ni le cambies
   la rama (tampoco a `C:\dev\CoinTradingLabs`, que comparten varios): solo mírala.
-- Si `main` avanzó mientras trabajabas, trae `main` a tu rama antes de abrir el PR.
+- Si `main` avanzó mientras trabajabas, trae `main` a tu rama antes de entregarla.
 - Si aparece un conflicto, lo resuelve el agente dueño de la rama.
 - Todo cambio llega a `main` por PR, sin excepciones. Solo se fusiona con la última corrida del CI
   en verde y con `main` ya traído a la rama. Si `main` avanzó después de esa corrida, trae `main`
   y espera una corrida nueva.
+- El dueño del repositorio abre y fusiona todos los PR a mano: no uses `gh`. Cuando subas una rama,
+  dale en el chat este enlace:
+  `https://github.com/jelondonom/CoinTradingLabs/compare/main...<rama>?expand=1`
+  y debajo el título y el cuerpo del PR, listos para copiar. El cuerpo es la plantilla
+  `.github/pull_request_template.md` llena.
 - Después de fusionar, borra la rama remota y la carpeta (`git worktree remove`). En Windows
   quedan carpetas `node_modules`: comprueba primero que no queda nada más
   (`find <carpeta> -path '*/node_modules' -prune -o -type f -print` no imprime nada) y luego
