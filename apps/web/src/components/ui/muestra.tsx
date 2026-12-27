@@ -7,6 +7,10 @@ import { Button, IconButton } from './button.js';
 import { Field } from './field.js';
 import { Icon } from './icon.js';
 import { Logo, LogoMark } from './logo.js';
+import { Notice } from './notice.js';
+import { Panel } from './panel.js';
+import { Tab, Tabs } from './tabs.js';
+import { Toolbar } from './toolbar.js';
 
 /*
  * Página de muestra: cada pieza de `components/ui/` con sus estados, en los dos temas. Con
@@ -106,6 +110,148 @@ function AmountField() {
   );
 }
 
+/** Las pestañas funcionan: al pulsar una, queda elegida. */
+function TabsExample({
+  label,
+  options,
+  disabled,
+}: {
+  label: string;
+  options: readonly string[];
+  disabled?: string;
+}) {
+  const [selected, setSelected] = useState(options[0]);
+  return (
+    <Tabs label={label}>
+      {options.map((option) => (
+        <Tab
+          key={option}
+          aria-pressed={option === selected}
+          disabled={option === disabled}
+          onClick={() => setSelected(option)}
+        >
+          {option}
+        </Tab>
+      ))}
+    </Tabs>
+  );
+}
+
+const TOOLS = [
+  { icon: 'cursor', label: 'Cursor' },
+  { icon: 'trend', label: 'Línea de tendencia' },
+  { icon: 'horizontal', label: 'Línea horizontal' },
+  { icon: 'rectangle', label: 'Rectángulo' },
+  { icon: 'fibonacci', label: 'Retroceso de Fibonacci' },
+] as const;
+
+/** La papelera borra los dibujos y se apaga; vuelve al elegir una herramienta. */
+function DrawingToolbar({ variant }: { variant: 'vertical' | 'horizontal' }) {
+  const [tool, setTool] = useState<string>('Línea de tendencia');
+  const [locked, setLocked] = useState(false);
+  const [hasDrawings, setHasDrawings] = useState(true);
+  return (
+    <Toolbar
+      variant={variant}
+      label="Herramientas de dibujo"
+      groups={[
+        TOOLS.map(({ icon, label }) => ({
+          icon,
+          label,
+          'aria-pressed': label === tool,
+          onClick: () => {
+            setTool(label);
+            setHasDrawings(true);
+          },
+        })),
+        [
+          {
+            icon: 'lock',
+            label: 'Bloquear los dibujos',
+            'aria-pressed': locked,
+            onClick: () => setLocked(!locked),
+          },
+          {
+            icon: 'trash',
+            label: 'Borrar los dibujos',
+            disabled: !hasDrawings,
+            onClick: () => setHasDrawings(false),
+          },
+        ],
+      ]}
+    />
+  );
+}
+
+const SIDE_PANELS = [
+  { icon: 'watchlist', label: 'Seguimiento' },
+  { icon: 'objects', label: 'Objetos' },
+  { icon: 'ranking', label: 'Ranking' },
+] as const;
+
+/** El último botón oculta y muestra el panel. */
+function Rail() {
+  const [shown, setShown] = useState<string | null>('Seguimiento');
+  return (
+    <Toolbar
+      variant="rail"
+      label="Panel lateral"
+      groups={[
+        SIDE_PANELS.map(({ icon, label }) => ({
+          icon,
+          label,
+          'aria-pressed': label === shown,
+          onClick: () => setShown(label),
+        })),
+        [
+          {
+            icon: shown ? 'panel-hide' : 'panel-show',
+            label: shown ? 'Ocultar el panel' : 'Mostrar el panel',
+            'aria-expanded': shown !== null,
+            onClick: () => setShown(shown ? null : 'Seguimiento'),
+          },
+        ],
+      ]}
+    />
+  );
+}
+
+const CUTOFF_TABS = <TabsExample label="Corte" options={['En vivo', 'Día 2', 'Final']} />;
+
+const RANKS = (
+  <ol>
+    {[18.42, 15.07, 12.9, 11.35, 9.8, 8.21].map((value, index) => (
+      <li key={value} className="muestra-puesto">
+        <span>{index + 1}</span>
+        <span>Participante {204 + index * 7}</span>
+        <span>▲ +{value.toLocaleString('es-CO', { minimumFractionDigits: 2 })} %</span>
+      </li>
+    ))}
+  </ol>
+);
+
+/** “Reintentar” carga dos segundos y vuelve a fallar. */
+function LoadError() {
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const timer = setTimeout(() => setRetrying(false), 2000);
+    return () => clearTimeout(timer);
+  }, [retrying]);
+  return (
+    <Notice
+      variant="error"
+      action={
+        <Button loading={retrying} loadingText="Cargando" onClick={() => setRetrying(true)}>
+          Reintentar
+        </Button>
+      }
+    >
+      No se pudo cargar el ranking. Revisa tu conexión.
+    </Notice>
+  );
+}
+
 function Showcase() {
   return (
     <main className="muestra">
@@ -188,7 +334,7 @@ function Showcase() {
             <IconButton icon="settings" label="Ajustes" />
           </Case>
           <Case name="En una fila">
-            <IconButton icon="eye" label="Ocultar SMA 20" size="row" />
+            <IconButton icon="eye" label="Ver SMA 20" size="row" aria-pressed />
           </Case>
           <Case name="Favorito">
             <FavoriteButton />
@@ -224,6 +370,74 @@ function Showcase() {
             icon="search"
             placeholder="Buscar símbolo"
           />
+        </div>
+      </Section>
+
+      <Section title="Pestañas">
+        <div className="muestra-columnas">
+          <TabsExample label="Temporalidad" options={['1m', '5m', '15m', '1h', '4h', '1d']} />
+          <TabsExample label="Panel" options={['Operar', 'Posiciones 4', 'Historial']} />
+          <TabsExample
+            label="Con una deshabilitada"
+            options={['Líneas', 'Velas', 'Barras']}
+            disabled="Barras"
+          />
+        </div>
+      </Section>
+
+      <Section title="Barras de herramientas">
+        <div className="muestra-barras">
+          <DrawingToolbar variant="vertical" />
+          <Rail />
+        </div>
+        <DrawingToolbar variant="horizontal" />
+      </Section>
+
+      <Section title="Paneles">
+        <div className="muestra-paneles">
+          <Panel
+            title="Ranking"
+            screen
+            focusable
+            actions={<p className="muestra-dato">Actualizado 14:32</p>}
+            tabs={CUTOFF_TABS}
+            footer={
+              <p className="muestra-puesto">
+                <span>128</span>
+                <strong>Tú</strong>
+                <span>▲ +0,49 %</span>
+              </p>
+            }
+          >
+            {RANKS}
+          </Panel>
+          <Panel title="Cargando" tabs={CUTOFF_TABS}>
+            <Notice variant="loading">Cargando el ranking</Notice>
+          </Panel>
+          <Panel title="Falló la carga" tabs={CUTOFF_TABS}>
+            <LoadError />
+          </Panel>
+          <Panel title="Falló, con los datos de antes" tabs={CUTOFF_TABS}>
+            <LoadError />
+            {RANKS}
+          </Panel>
+          <Panel title="Vacío" actions={<IconButton icon="close" label="Cerrar" />}>
+            <Notice variant="empty" action={<Button>Agregar</Button>}>
+              Aún no hay indicadores en esta gráfica.
+            </Notice>
+          </Panel>
+          <Panel
+            title="Posiciones e historial"
+            hideTitle
+            tabs={
+              <>
+                <TabsExample label="Panel" options={['Posiciones 4', 'Historial']} />
+                <p className="muestra-dato">Sin título a la vista</p>
+              </>
+            }
+          >
+            <Notice variant="empty">Aún no tienes posiciones abiertas.</Notice>
+          </Panel>
         </div>
       </Section>
 

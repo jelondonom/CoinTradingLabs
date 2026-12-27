@@ -29,7 +29,8 @@ const VARIANTS = {
   sell: 'min-h-12 border-2 border-down px-3 font-semibold text-down hover:bg-down/14',
 } as const;
 
-const DISABLED =
+/** Lo comparten `Button` y `Tab`. */
+export const DISABLED =
   'disabled:border disabled:border-dashed disabled:border-control disabled:bg-raised disabled:text-muted';
 
 /** El contenido y el aviso de carga van uno encima del otro. */
@@ -94,12 +95,23 @@ export function Button({
   );
 }
 
-type IconButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-label'> & {
+const ICON_SIZES = {
+  /** 44 / 32, en una barra. */
+  bar: { icon: 20, iconClass: 'lg:size-4.5', button: 'size-11 hover:bg-raised lg:size-8' },
+  /** 44 / 24, en una fila o en la leyenda. */
+  row: { icon: 20, iconClass: 'lg:size-4', button: 'size-11 hover:bg-raised lg:size-6' },
+  /** 52 de ancho y 48 de alto, en el carril de la derecha. La pone `Toolbar`. */
+  rail: { icon: 22, iconClass: undefined, button: 'h-12 w-13' },
+} as const;
+
+type IconButtonProps = Omit<
+  ComponentProps<'button'>,
+  'children' | 'aria-label' | 'aria-disabled'
+> & {
   icon: IconName;
-  /** Qué hace: “Ocultar SMA 20”. Es el nombre para el lector de pantalla y el del tooltip. */
+  /** Qué hace: “Ajustes de SMA 20”. Es el nombre para el lector de pantalla y el del tooltip. */
   label: string;
-  /** En escritorio mide 32 px en una barra (`bar`) y 24 en una fila (`row`). En celular, 44. */
-  size?: 'bar' | 'row';
+  size?: keyof typeof ICON_SIZES;
   tooltipSide?: TooltipSide;
 };
 
@@ -108,24 +120,34 @@ export function IconButton({
   label,
   size = 'bar',
   tooltipSide,
+  disabled,
+  onClick,
   className,
   ...props
 }: IconButtonProps) {
+  const look = ICON_SIZES[size];
   return (
     <Tooltip text={label} side={tooltipSide}>
       <button
         type="button"
         {...props}
         aria-label={label}
+        // `aria-disabled` y no `disabled`: si se apaga justo al usarlo, como el que borra un dibujo,
+        // conserva el foco.
+        aria-disabled={disabled || undefined}
+        onClick={(event) => {
+          if (disabled) event.preventDefault();
+          else onClick?.(event);
+        }}
         className={cx(
-          'inline-grid size-11 flex-none place-items-center rounded-control text-muted',
-          'hover:bg-raised hover:text-text focus-visible:-outline-offset-2! aria-pressed:text-text',
-          size === 'bar' ? 'lg:size-8' : 'lg:size-6',
-          DISABLED,
+          'inline-grid flex-none place-items-center rounded-control text-muted',
+          'hover:text-text focus-visible:-outline-offset-2! aria-pressed:text-text',
+          'aria-disabled:cursor-not-allowed! aria-disabled:border aria-disabled:border-dashed aria-disabled:border-control aria-disabled:bg-raised aria-disabled:text-muted',
+          look.button,
           className,
         )}
       >
-        <Icon name={icon} size={20} className={size === 'bar' ? 'lg:size-4.5' : 'lg:size-4'} />
+        <Icon name={icon} size={look.icon} className={look.iconClass} />
       </button>
     </Tooltip>
   );

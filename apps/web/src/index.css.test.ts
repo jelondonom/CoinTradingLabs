@@ -13,7 +13,9 @@ const CHART_LINES = [1, 2, 3, 4, 5, 6].map((n) => `--chart-${n}`);
 /** Colores, fondos sobre los que van y contraste mínimo: 4,5 el texto; 3 lo demás (WCAG 2.2, AA). */
 const RULES: [colors: string[], backgrounds: string[], min: number][] = [
   [['--text', '--muted', '--up', '--down', '--brand-text', '--warn-text'], BACKGROUNDS, 4.5],
-  [['--warn-text'], ['--warn-bg'], 4.5],
+  [['--warn-text', '--text'], ['--warn-bg'], 4.5],
+  // El botón de un aviso: “Reintentar”.
+  [['--control', '--accent'], ['--warn-bg'], 3],
   [['--on-brand'], ['--brand'], 4.5],
   [['--brand', '--accent', '--control'], BACKGROUNDS, 3],
   [CHART_LINES, ['--surface'], 3],
