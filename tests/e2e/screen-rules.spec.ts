@@ -225,7 +225,7 @@ test('muestra de componentes: cada pieza cabe, se lee, se puede tocar y muestra 
   await expectVisibleFocus(page, 'muestra', ['theme-toggle']);
   // El nombre de un botón de ícono sale con el cursor o el teclado, nunca con el dedo.
   if (isMobile(testInfo)) return;
-  await page.getByRole('button', { name: 'Ajustes' }).hover();
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).hover();
   await expect(page.getByText('Ajustes', { exact: true })).toBeVisible();
   await checkScreen(page, testInfo, 'muestra con el nombre de un botón a la vista');
 });
