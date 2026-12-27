@@ -47,7 +47,9 @@ function defineRules(): void {
   let firstStop: Element | null = null;
 
   const nameOf = (el: Element): string => {
-    const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40);
+    // Un campo no tiene texto propio: su nombre es el de su etiqueta.
+    const named = (el as HTMLInputElement).labels?.[0] ?? el;
+    const label = el.getAttribute('aria-label') ?? named.textContent?.trim().slice(0, 40);
     return el.getAttribute('data-testid') ?? `${el.tagName.toLowerCase()} «${label}»`;
   };
 
