@@ -6,6 +6,16 @@ import { Button, IconButton } from './button.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
+type Page = Awaited<ReturnType<typeof mount>>;
+
+/** Devuelve si el navegador puede seguir con lo suyo: enviar el formulario. */
+async function click(button: NonNullable<ReturnType<Page['byTestId']>>) {
+  const event = new Event('click', { cancelable: true });
+  Object.defineProperty(event, 'target', { value: button });
+  await act(async () => button.ownerDocument.root.dispatchEvent(event));
+  return !event.defaultPrevented;
+}
+
 describe('Button', () => {
   it('solo envía un formulario si se le pide', () => {
     expect(renderToStaticMarkup(<Button>Cancelar</Button>)).toContain('type="button"');
@@ -21,18 +31,11 @@ describe('Button', () => {
     );
     const page = await mount(buy(false));
     const button = page.byTestId('buy')!;
-    /** Devuelve si el navegador puede seguir con lo suyo: enviar el formulario. */
-    const click = async () => {
-      const event = new Event('click', { cancelable: true });
-      Object.defineProperty(event, 'target', { value: button });
-      await act(async () => button.ownerDocument.root.dispatchEvent(event));
-      return !event.defaultPrevented;
-    };
 
     // El ancho del verbo ya está apartado, pero el botón todavía se llama solo “Comprar”.
     expect(button.attributes.get('data-loading-text')).toBe('Enviando');
     expect(button.textContent).toBe('Comprar');
-    expect(await click()).toBe(true);
+    expect(await click(button)).toBe(true);
     expect(onClick).toHaveBeenCalledTimes(1);
 
     await page.render(buy(true));
@@ -40,12 +43,12 @@ describe('Button', () => {
     // Con `disabled`, el navegador le quitaría el foco.
     expect(button.attributes.get('aria-disabled')).toBe('true');
     expect(button.attributes.has('disabled')).toBe(false);
-    expect(await click()).toBe(false);
+    expect(await click(button)).toBe(false);
     expect(onClick).toHaveBeenCalledTimes(1);
 
     await page.render(buy(false));
     expect(button.attributes.has('aria-disabled')).toBe(false);
-    await click();
+    await click(button);
     expect(onClick).toHaveBeenCalledTimes(2);
   });
 
@@ -61,9 +64,34 @@ describe('Button', () => {
 
 describe('IconButton', () => {
   it('tiene nombre aunque solo se vea el ícono', () => {
-    const html = renderToStaticMarkup(<IconButton icon="eye-off" label="Mostrar SMA 20" />);
+    const html = renderToStaticMarkup(<IconButton icon="settings" label="Ajustes de SMA 20" />);
     expect(html).toContain('type="button"');
-    expect(html).toContain('aria-label="Mostrar SMA 20"');
+    expect(html).toContain('aria-label="Ajustes de SMA 20"');
     expect(html.replace(/<[^>]*>/g, '')).toBe('');
+  });
+
+  it('deshabilitado no hace nada, pero conserva el foco', async () => {
+    const onClick = vi.fn();
+    const trash = (disabled: boolean) => (
+      <IconButton
+        icon="trash"
+        label="Borrar"
+        data-testid="trash"
+        disabled={disabled}
+        onClick={onClick}
+      />
+    );
+    const page = await mount(trash(true));
+    const button = page.byTestId('trash')!;
+    expect(await click(button)).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
+    // Con `disabled`, el navegador le quitaría el foco.
+    expect(button.attributes.get('aria-disabled')).toBe('true');
+    expect(button.attributes.has('disabled')).toBe(false);
+
+    await page.render(trash(false));
+    expect(await click(button)).toBe(true);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(button.attributes.has('aria-disabled')).toBe(false);
   });
 });

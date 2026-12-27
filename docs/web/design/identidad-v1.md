@@ -6,7 +6,7 @@ Esta guía fija color, logo, letra, espacio y piezas. Se ve funcionando en
 [`docs/web/bocetos/identidad-v1.html`](../bocetos/identidad-v1.html): ábrela en el navegador, sin
 instalar nada. No define el orden de la pantalla: eso es el boceto de la terminal (tarea 3). Los
 valores están en `apps/web/src/index.css`; el logo, los íconos y las piezas, en
-`apps/web/src/components/ui/`. Faltan los paneles, el menú y el diálogo.
+`apps/web/src/components/ui/`. Faltan el menú y el diálogo.
 
 Con `pnpm --filter @coin/web dev`, todas las piezas se ven en
 `http://localhost:5173/src/components/ui/muestra.html`. Esa página no llega a producción.
@@ -77,6 +77,9 @@ cambia de nombre. En el código, cada una tiene su clase: `bg-brand`, `text-bran
 
 `--on-brand` no estaba en el plan. Hace falta porque el texto blanco sobre el naranja no se lee: da
 2,26 en oscuro y 3,58 en claro.
+
+El botón de un aviso (“Reintentar”) va sobre `--warn-bg`. Ahí su borde da 3,07 en oscuro y 3,39 en
+claro, con poco margen sobre el 3 que se pide: `index.css.test.ts` lo vigila.
 
 En claro, el verde y el rojo son más oscuros que en V0.1. El naranja ocupa el tono medio, y la forma de
 separarlos es bajarlos a ellos. Además se leen mejor a pleno sol.
@@ -165,12 +168,13 @@ salen al rehacer cada pantalla.
   1 px.
 - **Alturas:** hoy hay siete, de 32 a 56 px. Quedan estas:
 
-| Control                             | Escritorio | Celular |
-| ----------------------------------- | ---------- | ------- |
-| Ícono dentro de una fila            | 24 px      | 44 px   |
-| Pestaña o temporalidad              | 32 px      | 44 px   |
-| Botón y campo                       | 36 px      | 44 px   |
-| Comprar y Vender (llevan el precio) | 48 px      | 48 px   |
+| Control                                    | Escritorio | Celular |
+| ------------------------------------------ | ---------- | ------- |
+| Ícono dentro de una fila                   | 24 px      | 44 px   |
+| Pestaña, temporalidad e ícono de una barra | 32 px      | 44 px   |
+| Botón y campo                              | 36 px      | 44 px   |
+| Comprar y Vender (llevan el precio)        | 48 px      | 48 px   |
+| Ícono del carril de la derecha             | 48 px      | no está |
 
 ## Íconos
 
@@ -201,9 +205,10 @@ la cifra.
 | Deshabilitado | Fondo `--raised`, texto `--muted` y borde punteado. Sin transparencia: se tiene que poder leer |
 | Cargando      | Anillo y verbo (“Enviando”). El botón no cambia de ancho ni acepta otro toque                  |
 | Error         | Borde de 2 px en `--warn-text`, ícono y una frase que dice qué pasó                            |
-| Elegido       | Línea de 3 px en `--brand`, y `aria-pressed` para el lector de pantalla                        |
+| Elegido       | Línea en `--brand`, de 2 px en las pestañas y 3 px en lo demás, y `aria-pressed`               |
 
-Al pasar se aclara, no se oscurece: oscurecido, el botón naranja del tema claro bajaba a 4,12.
+Al pasar se aclara, no se oscurece: oscurecido, el botón naranja del tema claro bajaba a 4,12. En las
+pestañas y en el carril de la derecha el fondo no cambia: solo el texto o el ícono, a `--text`.
 
 **El texto de ejemplo de un campo vacío va en `--muted`.** Si nadie le pone color, Tailwind usa el del
 texto a la mitad, y en claro da 3,37 sobre `--surface`: no llega a 4,5.
@@ -218,16 +223,20 @@ bien `ticket-result.tsx` y `connection-status.tsx`. Se cambian al rehacer cada p
 Están en `components/ui/` y todas se ven en la muestra. Los textos los pone, con `t()`, la pantalla que
 las usa.
 
-| Pieza                                            | Para qué                                                               |
-| ------------------------------------------------ | ---------------------------------------------------------------------- |
-| `<Button variant="brand">`                       | La acción principal que no compra ni vende: “Entrar”. Una por pantalla |
-| `<Button>`                                       | Las demás acciones: “Cancelar”                                         |
-| `<Button variant="buy">` y `"sell"`              | Comprar y Vender, con el precio en `detail`                            |
-| `<Button variant="option">`                      | Uno de varios valores, como los montos rápidos                         |
-| `<Button variant="plain">`                       | Sin borde, para barras de herramientas y enlaces                       |
-| `<IconButton icon="eye" label="Ocultar SMA 20">` | Solo ícono, con su nombre. `size="row"` en una fila o en la leyenda    |
-| `<Tooltip text="…">`                             | El nombre de un botón sin texto. `IconButton` ya lo trae               |
-| `<Field label="Monto">`                          | Campo, con `icon`, `unit`, `help`, `error` y botones en la misma línea |
+| Pieza                                        | Para qué                                                               |
+| -------------------------------------------- | ---------------------------------------------------------------------- |
+| `<Button variant="brand">`                   | La acción principal que no compra ni vende: “Entrar”. Una por pantalla |
+| `<Button>`                                   | Las demás acciones: “Cancelar”                                         |
+| `<Button variant="buy">` y `"sell"`          | Comprar y Vender, con el precio en `detail`                            |
+| `<Button variant="option">`                  | Uno de varios valores, como los montos rápidos                         |
+| `<Button variant="plain">`                   | Sin borde, para barras de herramientas y enlaces                       |
+| `<IconButton icon="eye" label="Ver SMA 20">` | Solo ícono, con su nombre. `size="row"` en una fila o en la leyenda    |
+| `<Tooltip text="…">`                         | El nombre de un botón sin texto. `IconButton` ya lo trae               |
+| `<Field label="Monto">`                      | Campo, con `icon`, `unit`, `help`, `error` y botones en la misma línea |
+| `<Tabs label="Corte">` con `<Tab>`           | Pestañas y temporalidades. Cada una lleva `aria-pressed`               |
+| `<Toolbar variant="rail" groups={…}>`        | Barra de íconos: `rail`, `vertical` y `horizontal`                     |
+| `<Panel title="Ranking">`                    | Panel con título, `actions`, `tabs` y `footer`. Solo baja el contenido |
+| `<Notice variant="error">`                   | Lo que dice un panel: `loading`, `empty` o `error`, con su `action`    |
 
 - **Cargando:** `loading` y `loadingText` (“Enviando”) van juntos. El botón aparta desde el principio el
   ancho de ese texto, y conserva el foco.
@@ -237,7 +246,20 @@ las usa.
   sale lejos de su botón. Una leyenda sobre la gráfica lleva fondo translúcido, sin desenfoque.
 - **Favorito:** `IconButton` con `star` o `star-filled`, y `aria-pressed`. El nombre es el mismo en los
   dos (“Favorito: BTCUSD”). Llena va en `--text`, sin naranja ni amarillo: esos ya dicen otra cosa.
+- **Ojo:** el nombre tampoco cambia (“Ver SMA 20”). Con `aria-pressed`, el indicador se ve.
+- **Botón de ícono deshabilitado:** conserva el foco. El que borra un dibujo se apaga justo al usarlo, y
+  quien va con el teclado no pierde el lugar.
 - **Error de un campo:** dice qué pasó y cómo se arregla. Ocupa el lugar de la ayuda.
+- **Pestañas:** a cada una se llega con Tab. El texto es uno solo, con la cantidad incluida (“Posiciones
+  4”). Al elegir otra, las demás no se mueven.
+- **Barras:** `rail` es el carril de la derecha; `vertical`, la barra de dibujo en escritorio, y
+  `horizontal`, la de celular. Tab entra una sola vez, al elegido; adentro se va con las flechas, Inicio y
+  Fin. Adentro solo van botones de ícono: una lista desplegable usa las mismas flechas.
+- **Panel:** `screen` si en celular ocupa toda la pantalla (título de 20 px), `hideTitle` si las pestañas ya
+  dicen qué es, y `focusable` si adentro no hay ningún botón, como en el ranking: sin eso, en Safari no se
+  puede bajar con el teclado.
+- **Aviso de un panel:** si la carga falla y hay datos de antes, el error va encima y los datos siguen a la
+  vista. “Reintentar” muestra la carga en el mismo botón.
 - **`className`** es para el lugar (`w-full`, `flex-1`). El color, el alto y los estados los pone la
   pieza.
 
