@@ -7,6 +7,10 @@ import {
   type ReactNode,
 } from 'react';
 import { cx } from '../lib/cx.js';
+import { ignoreSecondClick } from '../lib/second-click.js';
+import { ButtonPair } from './button-pair.js';
+import { Button } from './ui/button.js';
+import { WarningText } from './warning-text.js';
 
 /**
  * Enter sostenido en el botón que abre la confirmación caería en "Confirmar": una orden sin
@@ -30,10 +34,10 @@ export type ConfirmDialogProps = {
   /** Por qué no se puede confirmar ahora (conexión, precio…); `null` si se puede. */
   blockedReason: string | null;
   cancel: DialogButton;
-  confirm: DialogButton & { icon: string; className: string };
-  /** Debajo de los botones, en escritorio: "Enter confirma · Esc cancela". */
+  confirm: DialogButton & { variant: 'buy' | 'sell' };
+  /** Debajo de los botones, en escritorio: "Enter confirma y Esc cancela". */
   keysHint?: string;
-  /** Más chica, para ir junto a un botón (cierre en escritorio). */
+  /** Con borde, para ir junto a un botón (cierre en escritorio). */
   compact?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -56,6 +60,12 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
 
   useEffect(() => {
     (confirmRef.current?.disabled ? cancelRef.current : confirmRef.current)?.focus();
+  }, []);
+
+  // Al abrirse y al cerrarse, con el doble clic o el doble toque de quien pulsó "Comprar" o "Confirmar".
+  useLayoutEffect(() => {
+    ignoreSecondClick();
+    return ignoreSecondClick;
   }, []);
 
   // Se cayó la conexión o el precio dejó de estar al día. Antes de pintar: después, el navegador ya le
@@ -88,6 +98,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     }
   };
 
+  const noteLine = note && <p className="text-xs text-muted">{note}</p>;
+
   const panel = (
     <div
       role="dialog"
@@ -96,61 +108,57 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
       className={cx(
-        'flex flex-col bg-surface',
-        compact ? 'gap-2 rounded-lg border border-line p-3' : 'gap-3 p-4',
-        layout === 'sheet' && 'w-full rounded-t-2xl border-t border-line pb-6',
+        'grid gap-2 bg-surface p-3 text-sm lg:text-13',
+        compact && 'rounded-overlay border border-line',
+        layout === 'sheet' && 'w-full rounded-t-overlay border-t border-control',
       )}
     >
-      <h2 id={titleId} className={cx('font-bold', compact ? 'text-sm' : 'text-base')}>
+      <h2 id={titleId} className="text-sm font-semibold">
         {title}
       </h2>
       {children}
-      {note && <p className="text-xs text-muted">{note}</p>}
+      {/* En la hoja, los botones van de últimos, donde llega el dedo. Con `scroll-mb-4`, al recibir el foco
+          se ve también el borde de la ventana del cierre, que se abre dentro de una lista. */}
+      {layout === 'sheet' && noteLine}
       {blockedReason && (
-        <p id={reasonId} className="rounded-md bg-raised px-2.5 py-2 text-xs">
-          <span aria-hidden="true">ⓘ </span>
-          {blockedReason}
+        <p id={reasonId} className="text-xs">
+          <WarningText>{blockedReason}</WarningText>
         </p>
       )}
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
+      <ButtonPair>
+        <Button
           ref={cancelRef}
-          type="button"
           data-testid={cancel.testId}
+          className="scroll-mb-4"
           onClick={props.onCancel}
-          className={cx(
-            'rounded-xl border border-control font-semibold',
-            compact ? 'min-h-10 text-sm' : 'min-h-12 lg:min-h-11',
-          )}
         >
           {cancel.label}
-        </button>
-        <button
+        </Button>
+        <Button
           ref={confirmRef}
-          type="button"
+          variant={confirm.variant}
           data-testid={confirm.testId}
           disabled={blocked}
           aria-describedby={blockedReason ? reasonId : undefined}
+          className="scroll-mb-4"
           onKeyDown={ignoreRepeatedPress}
           onClick={props.onConfirm}
-          className={cx(
-            'rounded-xl border-2 font-bold disabled:opacity-60',
-            compact ? 'min-h-10 text-sm' : 'min-h-12 lg:min-h-11',
-            confirm.className,
-          )}
         >
-          <span aria-hidden="true">{confirm.icon} </span>
           {confirm.label}
-        </button>
-      </div>
-      {keysHint && <p className="text-center text-xs text-muted">{keysHint}</p>}
+        </Button>
+      </ButtonPair>
+      {layout === 'inline' && noteLine}
+      {keysHint && <p className="text-xs text-muted">{keysHint}</p>}
     </div>
   );
 
   if (layout === 'inline') return panel;
   return (
-    <div className="fixed inset-0 z-40 flex items-end bg-black/60" onClick={props.onCancel}>
-      <div className="w-full" onClick={(event) => event.stopPropagation()}>
+    <div className="fixed inset-0 z-40 flex items-end bg-bg/72" onClick={props.onCancel}>
+      <div
+        className="max-h-full w-full overflow-y-auto"
+        onClick={(event) => event.stopPropagation()}
+      >
         {panel}
       </div>
     </div>
@@ -160,9 +168,9 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
 /** Filas etiqueta–valor de una confirmación. */
 export function ConfirmRows({ rows }: { rows: readonly (readonly [string, string])[] }) {
   return (
-    <dl className="text-sm">
+    <dl>
       {rows.map(([label, value]) => (
-        <div key={label} className="flex justify-between gap-3 border-b border-line py-2">
+        <div key={label} className="flex justify-between gap-3 py-0.5">
           <dt className="text-muted">{label}</dt>
           <dd className="text-right font-semibold tabular-nums">{value}</dd>
         </div>

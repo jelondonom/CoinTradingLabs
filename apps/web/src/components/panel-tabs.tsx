@@ -15,8 +15,6 @@ export function panelTabId(tab: PanelTab): string {
 
 type PanelTabsProps = {
   isDesktop: boolean;
-  /** En celular las pestañas solo se ven en la terminal. */
-  visible?: boolean;
   /** Lo que va a la derecha de las pestañas, en la misma fila (el selector del ranking). */
   trailing?: ReactNode;
 };
@@ -26,7 +24,7 @@ type PanelTabsProps = {
  * escritorio arriba del panel inferior (regla 6 de `docs/qa/data-testid.md`). Cada forma marca su
  * propia pestaña activa: `mobileTab` en celular y `panelTab` en escritorio.
  */
-export function PanelTabs({ isDesktop, visible = true, trailing }: PanelTabsProps) {
+export function PanelTabs({ isDesktop, trailing }: PanelTabsProps) {
   const mobileTab = useUiStore((state) => state.mobileTab);
   const panelTab = useUiStore((state) => state.panelTab);
   const setTab = useUiStore((state) => state.setTab);
@@ -37,11 +35,7 @@ export function PanelTabs({ isDesktop, visible = true, trailing }: PanelTabsProp
     <div
       role="group"
       aria-label={t('tabs.label')}
-      className={cx(
-        visible ? 'flex' : 'hidden',
-        'flex-none border-b border-line',
-        !isDesktop && 'bg-surface',
-      )}
+      className={cx('flex flex-none border-b border-line', !isDesktop && 'bg-surface')}
     >
       {(isDesktop ? DESKTOP_TABS : MOBILE_TABS).map((tab) => (
         <button

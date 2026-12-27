@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AppView } from './app.js';
 import { panelTabId } from './components/panel-tabs.js';
 import { TICKET_SECTION_ID } from './components/skip-link.js';
+import { priceSourceNote } from './features/order-ticket/price-source.js';
 import { t } from './i18n/index.js';
 
 /*
@@ -162,7 +163,7 @@ describe('Botón de tema', () => {
   });
 });
 
-describe('AppView: licencia de la gráfica', () => {
+describe('AppView: avisos al final de la terminal', () => {
   for (const { name, isDesktop } of WIDTHS) {
     it(`muestra una vez el aviso de TradingView (${name})`, () => {
       const html = render(isDesktop);
@@ -170,6 +171,10 @@ describe('AppView: licencia de la gráfica', () => {
       expect(count(html, 'Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/')).toBe(
         1,
       );
+    });
+
+    it(`dice una vez de dónde sale el precio (D-33, ${name})`, () => {
+      expect(count(render(isDesktop), priceSourceNote('BTCUSD'))).toBe(1);
     });
   }
 });
