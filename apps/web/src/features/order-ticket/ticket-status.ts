@@ -39,7 +39,7 @@ export function ticketStatus(input: TicketStatusInput): TicketStatus {
   return 'ready';
 }
 
-/** Texto de cada estado que no deja operar. `ready` lo arma el ticket con el saldo o la posición. */
+/** Texto de cada estado que no deja operar. `ready` lo arma el ticket con el saldo. */
 export const TICKET_STATUS_MESSAGE: Record<Exclude<TicketStatus, 'ready'>, MessageKey> = {
   sending: 'ticket.sending',
   offline: 'ticket.offline',
@@ -58,9 +58,9 @@ export function ticketStatusMessage(
 }
 
 /**
- * Lo que oye el lector de pantalla (A6). Solo cambia con el estado: `ticket-status` lleva el saldo
- * o el valor de la posición, que cambia con cada precio. El envío no se anuncia aquí: lo dicen el
- * botón y después el resultado.
+ * Lo que oye el lector de pantalla (A6). Solo cambia con el estado: `ticket-status` lleva el saldo, y
+ * avisa si no alcanza mientras se escribe el monto. El envío no se anuncia aquí: lo dicen el botón y
+ * después el resultado.
  */
 export function ticketAnnouncement(input: Omit<TicketStatusInput, 'sending'>, symbol: string) {
   const status = ticketStatus({ ...input, sending: false });

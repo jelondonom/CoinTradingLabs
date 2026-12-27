@@ -12,7 +12,7 @@ agente necesita un cambio en lo de otro, lo pide por el Gerente; no lo edita dir
 | ---------------------------- | --------------------------------------------------------------------------- |
 | `src/features/chart/`        | Gráfica, temporalidades, indicadores y dibujos.                             |
 | `src/features/symbols/`      | Lista de símbolos con búsqueda y filtros.                                   |
-| `src/features/order-ticket/` | Ticket de orden simple y avanzado.                                          |
+| `src/features/order-ticket/` | Ticket por monto, con su confirmación y su resultado.                       |
 | `src/features/positions/`    | Posiciones, órdenes e historial.                                            |
 | `src/features/leaderboard/`  | Ranking en vivo y puesto propio.                                            |
 | `src/features/account/`      | Cifras de la cuenta: en la barra superior y, en celular, en "Cuenta".       |
@@ -59,7 +59,8 @@ las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
   el puesto propio.
 - Una orden market nunca envía precio.
 - La atribución a TradingView de Lightweight Charts no se quita: ni el logo de la gráfica ni el aviso
-  al final del ticket (`app.chartNotice`).
+  (`app.chartNotice`), que va con el origen del precio en `components/page-notices.tsx`: en escritorio, en
+  la línea de abajo; en celular, al final de la terminal.
 - El build deja en `/licencias.txt` la licencia de cada librería que entra en los JS (`licenses.ts`). Lo
   ajeno que llegue por CSS o como archivo, por ejemplo una letra, no sale ahí: su licencia se agrega a
   mano.

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { ConnectionBanner } from './components/connection-status.js';
 import { ErrorBoundary } from './components/error-boundary.js';
+import { PageNotices } from './components/page-notices.js';
 import { PanelTabs } from './components/panel-tabs.js';
 import { RetryLine } from './components/retry-line.js';
 import { SkipLink, TICKET_SECTION_ID } from './components/skip-link.js';
@@ -131,7 +132,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
       <TopBar isDesktop={isDesktop} />
       <ConnectionBanner />
       <SessionBanner />
-      <main className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[260px_minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)_200px]">
+      <main className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[260px_minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)_200px]">
         <aside
           className={cx(
             nav === 'markets' ? 'flex' : 'hidden',
@@ -142,46 +143,66 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
           <SymbolList />
         </aside>
 
-        <section
-          id={CHART_SECTION_ID}
-          tabIndex={-1}
+        {/* En celular, la terminal llena la pantalla y los avisos quedan al bajar. */}
+        <div
           className={cx(
             onTerminal ? 'flex' : 'hidden',
-            trading ? 'h-[44dvh]' : 'h-[28dvh]',
-            'min-h-0 flex-none flex-col bg-surface lg:flex lg:h-auto',
+            'min-h-0 flex-1 flex-col overflow-y-auto lg:contents',
           )}
         >
-          <h2 className="sr-only">{t('chart.title')}</h2>
-          <ChartHeader isDesktop={isDesktop} />
-          <div className="min-h-0 flex-1">
-            <ChartBoundary message="errors.chartFailed">
-              <PriceChart />
-            </ChartBoundary>
+          {/* Operando, crece si el ticket no cabe. En las otras pestañas, la lista se desplaza sola. */}
+          <div
+            className={cx(
+              trading ? 'min-h-full' : 'h-full min-h-112',
+              'flex flex-none flex-col lg:contents',
+            )}
+          >
+            <section
+              id={CHART_SECTION_ID}
+              tabIndex={-1}
+              className={cx(
+                // `basis-0`: con la base automática, la gráfica no se achicaría cuando el ticket crece.
+                trading ? 'min-h-60 grow basis-0' : 'h-[28dvh] flex-none',
+                'flex flex-col bg-surface lg:h-auto lg:min-h-0',
+              )}
+            >
+              <h2 className="sr-only">{t('chart.title')}</h2>
+              <ChartHeader isDesktop={isDesktop} />
+              <div className="min-h-0 flex-1">
+                <ChartBoundary message="errors.chartFailed">
+                  <PriceChart />
+                </ChartBoundary>
+              </div>
+            </section>
+
+            {!isDesktop && <PanelTabs isDesktop={false} />}
+
+            <section
+              id={TICKET_SECTION_ID}
+              tabIndex={-1}
+              className={cx(
+                trading ? 'block' : 'hidden',
+                'flex-none border-line bg-surface lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-l',
+              )}
+            >
+              <h2 className="sr-only">{t('ticket.title')}</h2>
+              {/* Abajo de la columna: así Comprar no se mueve cuando sale un resultado encima. */}
+              <div className="mt-auto border-line lg:border-t">
+                <OrderTicket isDesktop={isDesktop} />
+              </div>
+            </section>
+
+            <section
+              className={cx(
+                trading ? 'hidden' : 'flex',
+                'min-h-0 flex-1 flex-col border-line lg:col-span-3 lg:flex lg:border-t',
+              )}
+            >
+              <PositionsPanel isDesktop={isDesktop} />
+            </section>
           </div>
-        </section>
-
-        {!isDesktop && <PanelTabs isDesktop={false} visible={onTerminal} />}
-
-        <section
-          id={TICKET_SECTION_ID}
-          tabIndex={-1}
-          className={cx(
-            onTerminal && trading ? 'block' : 'hidden',
-            'min-h-0 flex-1 overflow-y-auto border-line bg-surface lg:block lg:border-l',
-          )}
-        >
-          <h2 className="sr-only">{t('ticket.title')}</h2>
-          <OrderTicket isDesktop={isDesktop} />
-        </section>
-
-        <section
-          className={cx(
-            onTerminal && !trading ? 'flex' : 'hidden',
-            'min-h-0 flex-1 flex-col border-line lg:col-span-3 lg:flex lg:border-t',
-          )}
-        >
-          <PositionsPanel isDesktop={isDesktop} />
-        </section>
+          {!isDesktop && <PageNotices />}
+        </div>
 
         {!isDesktop && (
           // Ranking de celular (P8). En escritorio va en una pestaña del panel inferior (D-29).
@@ -198,6 +219,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
 
         {!isDesktop && nav === 'account' && <AccountTab status={sessionStatus} />}
       </main>
+      {isDesktop && <PageNotices />}
       <BottomNav />
     </div>
   );

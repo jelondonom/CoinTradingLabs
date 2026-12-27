@@ -1,13 +1,15 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { ignoreRepeatedPress } from '../../components/confirm-dialog.js';
 import { t } from '../../i18n/index.js';
-import { ignoreRepeatedPress, TicketConfirm, type ConfirmProps } from './ticket-confirm.js';
+import { TicketConfirm, type ConfirmProps } from './ticket-confirm.js';
 
 const PROPS: ConfirmProps = {
   side: 'buy',
   symbol: 'BTCUSD',
   amountUsd: 1000,
   price: 42_827.3,
+  hint: null,
   blockedReason: null,
   layout: 'inline',
   onConfirm: () => undefined,
@@ -19,7 +21,7 @@ const render = (overrides: Partial<ConfirmProps> = {}) =>
 describe('TicketConfirm', () => {
   it('muestra símbolo, monto, cantidad, precio y costo estimado', () => {
     const html = render();
-    expect(html).toContain(t('ticket.confirmBuyTitle'));
+    expect(html).toContain(t('ticket.confirmBuyTitle', { symbol: 'BTCUSD' }));
     expect(html).toContain('1.000,00');
     expect(html).toContain('0,02334 BTCUSD');
     expect(html).toContain('42.827,30');
@@ -30,9 +32,17 @@ describe('TicketConfirm', () => {
 
   it('en la venta usa el bid y lo recibido con el centavo hacia abajo', () => {
     const html = render({ side: 'sell', price: 42_818.9 });
-    expect(html).toContain(t('ticket.confirmSellTitle'));
+    expect(html).toContain(t('ticket.confirmSellTitle', { symbol: 'BTCUSD' }));
     // 0,02335 × 42.818,90 = 999,821… → 999,82
     expect(html).toContain('999,82');
+  });
+
+  it('dice lo que conviene saber antes de confirmar; si el servidor la rechazaría, como aviso', () => {
+    const warned = (warning: boolean) =>
+      render({ side: 'sell', hint: { text: 'Tienes 0,01 BTCUSD', warning } });
+    for (const warning of [false, true]) expect(warned(warning)).toContain('Tienes 0,01 BTCUSD');
+    expect(warned(false)).not.toContain('text-warn-text');
+    expect(warned(true)).toContain('text-warn-text');
   });
 
   it('si el ticket deja de estar listo, Confirmar se desactiva con el motivo', () => {

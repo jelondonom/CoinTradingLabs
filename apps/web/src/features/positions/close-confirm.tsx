@@ -49,8 +49,7 @@ export function CloseConfirm(props: CloseConfirmProps) {
       confirm={{
         testId: 'position-confirm',
         label: t('positions.confirm'),
-        icon: '▼',
-        className: 'border-down bg-down text-surface',
+        variant: 'sell',
       }}
       onConfirm={props.onConfirm}
       onCancel={props.onCancel}

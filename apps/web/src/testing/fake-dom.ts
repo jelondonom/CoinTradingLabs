@@ -28,6 +28,9 @@ class FakeNode extends EventTarget {
   get options(): FakeNode[] {
     return this.childNodes;
   }
+  get disabled(): boolean {
+    return this.attributes.has('disabled');
+  }
   get textContent(): string {
     return this.nodeValue + this.childNodes.map((child) => child.textContent).join('');
   }
@@ -65,6 +68,9 @@ class FakeNode extends EventTarget {
   all(): FakeNode[] {
     return [this, ...this.childNodes.flatMap((child) => child.all())];
   }
+  contains(node: FakeNode | null): boolean {
+    return node !== null && this.all().includes(node);
+  }
 }
 
 class FakeDocument extends EventTarget {
@@ -100,20 +106,23 @@ export async function mount(element: ReactNode) {
   const root = createRoot(page.root as unknown as Element, { onCaughtError: () => undefined });
   const render = (next: ReactNode) => act(async () => root.render(next));
   await render(element);
+  const withAttribute = (name: string, value: string) =>
+    page.root.all().find((node) => node.attributes.get(name) === value);
 
   return {
     render,
     text: () => page.root.textContent,
     /** Todos los `data-testid`, en orden. */
     testIds: () => page.root.all().flatMap((node) => node.attributes.get('data-testid') ?? []),
-    byTestId: (testId: string) =>
-      page.root.all().find((node) => node.attributes.get('data-testid') === testId),
+    byTestId: (testId: string) => withAttribute('data-testid', testId),
+    byLabel: (label: string) => withAttribute('aria-label', label),
     focusedId: () => page.activeElement?.attributes.get('id'),
-    /** Pulsa el botón que dice `label`. */
+    focusedTestId: () => page.activeElement?.attributes.get('data-testid'),
+    /** Pulsa el botón que dice `label`, a la vista o para el lector de pantalla. */
     async press(label: string) {
-      const button = page.root
-        .all()
-        .find((node) => node.tagName === 'BUTTON' && node.textContent === label);
+      const button =
+        page.root.all().find((node) => node.tagName === 'BUTTON' && node.textContent === label) ??
+        withAttribute('aria-label', label);
       if (!button) throw new Error(`No hay ningún botón que diga "${label}"`);
       const click = Object.defineProperty(new Event('click'), 'target', { value: button });
       await act(async () => page.root.dispatchEvent(click));
