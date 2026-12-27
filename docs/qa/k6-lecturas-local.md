@@ -76,8 +76,8 @@ igual al saldo en las 450 cuentas, sin saldos negativos ni posiciones duplicadas
 ## Lo que esta prueba no mide
 
 - **El resumen de mercado.** Desde el PR #164 cada PC también pide `GET /market/summary` una vez por minuto,
-  y el escenario no lo incluye. El servidor guarda la respuesta 10 s, así que debería costar poco
-  [SIN VERIFICAR].
+  y en esta corrida no estaba. El servidor guarda la respuesta 10 s, así que debería costar poco
+  [SIN VERIFICAR]. El escenario lo pide desde el 2026-12-27 (QA9).
 - **La compresión.** En staging la hace Caddy; aquí las velas viajan sin comprimir.
 - **Todo a la vez.** Órdenes, lecturas y WebSocket se midieron por separado, y el servidor de velas no
   recibía precios en vivo.
