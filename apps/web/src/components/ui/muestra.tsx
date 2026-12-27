@@ -1,12 +1,14 @@
-import { StrictMode, useEffect, useState, type ReactNode } from 'react';
+import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ICONS, type IconName } from '../../assets/icons.js';
 import '../../index.css';
 import { ThemeToggle } from '../theme-toggle.js';
 import { Button, IconButton } from './button.js';
+import { Dialog } from './dialog.js';
 import { Field } from './field.js';
 import { Icon } from './icon.js';
 import { Logo, LogoMark } from './logo.js';
+import { Menu, MenuOption } from './menu.js';
 import { Notice } from './notice.js';
 import { Panel } from './panel.js';
 import { Tab, Tabs } from './tabs.js';
@@ -252,6 +254,219 @@ function LoadError() {
   );
 }
 
+const INDICATORS = [
+  { name: 'SMA', description: 'Media móvil simple' },
+  { name: 'EMA', description: 'Media móvil exponencial' },
+  { name: 'Bollinger', description: 'Bandas de volatilidad' },
+  { name: 'RSI', description: 'Índice de fuerza relativa' },
+  { name: 'MACD', description: 'Convergencia de medias' },
+  { name: 'ADX', description: 'Fuerza de la tendencia' },
+  { name: 'Squeeze Momentum', description: 'Compresión e impulso' },
+  { name: 'Volumen', description: 'Cuánto se movió en cada vela' },
+] as const;
+
+/** Con buscador. Quedan hasta tres puestos: las demás opciones se apagan y dicen por qué. */
+function IndicatorsMenu() {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [placed, setPlaced] = useState<readonly string[]>(['SMA', 'RSI']);
+  const button = useRef<HTMLButtonElement>(null);
+  const found = INDICATORS.filter(({ name, description }) =>
+    `${name} ${description}`.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
+  return (
+    <>
+      <Button ref={button} variant="plain" aria-expanded={open} onClick={() => setOpen(true)}>
+        <Icon name="indicators" />
+        Indicadores
+      </Button>
+      {open && (
+        <Menu
+          label="Indicadores"
+          anchor={button}
+          onClose={close}
+          search={
+            <Field
+              label="Buscar indicador"
+              hideLabel
+              type="search"
+              icon="search"
+              placeholder="Buscar indicador"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          }
+        >
+          {found.map(({ name, description }) => {
+            const isPlaced = placed.includes(name);
+            const isFull = !isPlaced && placed.length >= 3;
+            return (
+              <MenuOption
+                key={name}
+                description={description}
+                detail={isPlaced ? 'En la gráfica' : isFull ? 'Máximo 3' : undefined}
+                aria-pressed={isPlaced}
+                disabled={isFull}
+                onClick={() =>
+                  setPlaced(isPlaced ? placed.filter((other) => other !== name) : [...placed, name])
+                }
+              >
+                {name}
+              </MenuOption>
+            );
+          })}
+          {found.length === 0 && (
+            <Notice variant="empty">Ningún indicador se llama “{query}”.</Notice>
+          )}
+        </Menu>
+      )}
+    </>
+  );
+}
+
+/** Uno de varios: al elegir se cierra. */
+function ChartTypeMenu() {
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState('Velas');
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button ref={button} variant="plain" aria-expanded={open} onClick={() => setOpen(true)}>
+        {type}
+        <Icon name="chevron-down" />
+      </Button>
+      {open && (
+        <Menu label="Tipo de gráfica" anchor={button} onClose={close}>
+          {['Velas', 'Línea', 'Área'].map((option) => (
+            <MenuOption
+              key={option}
+              aria-pressed={option === type}
+              onClick={() => {
+                setType(option);
+                close();
+              }}
+            >
+              {option}
+            </MenuOption>
+          ))}
+        </Menu>
+      )}
+    </>
+  );
+}
+
+/** Un campo que se revisa al aplicar. Enter en el campo también aplica. */
+function SettingsDialog() {
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState('20');
+  const [error, setError] = useState<string>();
+  const period = useRef<HTMLInputElement>(null);
+  const close = () => {
+    setOpen(false);
+    setError(undefined);
+  };
+  return (
+    <>
+      <IconButton
+        icon="settings"
+        label={`Ajustes de SMA ${saved}`}
+        size="row"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      />
+      {open && (
+        <Dialog
+          title={`Ajustes de SMA ${saved}`}
+          initialFocus={period}
+          onClose={close}
+          actions={
+            <>
+              <Button onClick={close}>Cancelar</Button>
+              <Button variant="brand" type="submit" form="muestra-ajustes">
+                Aplicar
+              </Button>
+            </>
+          }
+        >
+          <form
+            id="muestra-ajustes"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = Number(period.current?.value);
+              if (!Number.isInteger(value) || value < 2 || value > 200) {
+                setError('Escribe un número entero de 2 a 200.');
+                period.current?.focus();
+                return;
+              }
+              setSaved(String(value));
+              close();
+            }}
+          >
+            <Field
+              ref={period}
+              label="Cantidad de velas"
+              inputMode="numeric"
+              defaultValue={saved}
+              help="De 2 a 200."
+              error={error}
+            />
+          </form>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** La primera vez carga dos segundos y falla; la segunda sale bien. */
+function ConfirmExample() {
+  const [step, setStep] = useState<'closed' | 'open' | 'sending' | 'failed'>('closed');
+  const confirm = useRef<HTMLButtonElement>(null);
+  const close = () => setStep('closed');
+  useEffect(() => {
+    if (step !== 'sending') return;
+    const timer = setTimeout(() => setStep('failed'), 2000);
+    return () => clearTimeout(timer);
+  }, [step]);
+  return (
+    <>
+      <Button onClick={() => setStep('open')}>Quitar los dibujos</Button>
+      {step !== 'closed' && (
+        <Dialog
+          title="¿Quitar los dibujos de BTCUSD?"
+          aria-describedby="muestra-aviso"
+          initialFocus={confirm}
+          onClose={close}
+          error={
+            step === 'failed' && 'No se pudieron quitar. Revisa tu conexión e intenta otra vez.'
+          }
+          actions={
+            <>
+              <Button onClick={close}>Cancelar</Button>
+              <Button
+                ref={confirm}
+                variant="brand"
+                loading={step === 'sending'}
+                loadingText="Quitando"
+                onClick={() => (step === 'failed' ? close() : setStep('sending'))}
+              >
+                {step === 'failed' ? 'Reintentar' : 'Quitar'}
+              </Button>
+            </>
+          }
+        >
+          <p id="muestra-aviso">Hay 3 dibujos en esta gráfica. No se pueden recuperar.</p>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 function Showcase() {
   return (
     <main className="muestra">
@@ -438,6 +653,28 @@ function Showcase() {
           >
             <Notice variant="empty">Aún no tienes posiciones abiertas.</Notice>
           </Panel>
+        </div>
+      </Section>
+
+      <Section title="Menús">
+        <div className="muestra-fila">
+          <Case name="Con buscador y opciones apagadas">
+            <IndicatorsMenu />
+          </Case>
+          <Case name="Se cierra al elegir">
+            <ChartTypeMenu />
+          </Case>
+        </div>
+      </Section>
+
+      <Section title="Diálogos">
+        <div className="muestra-fila">
+          <Case name="Con un campo">
+            <SettingsDialog />
+          </Case>
+          <Case name="Carga, falla y sale bien">
+            <ConfirmExample />
+          </Case>
         </div>
       </Section>
 

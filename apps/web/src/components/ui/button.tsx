@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, MouseEvent } from 'react';
 import type { IconName } from '../../assets/icons.js';
 import { cx } from '../../lib/cx.js';
 import { Icon } from './icon.js';
@@ -23,7 +23,7 @@ const VARIANTS = {
     'min-h-11 border border-control px-2 text-text tabular-nums hover:bg-raised aria-pressed:border-b-3 aria-pressed:border-b-brand aria-pressed:pt-0.5 lg:min-h-9',
   /** 44 / 32. Sin borde, para barras de herramientas y enlaces: “Indicadores”. */
   plain:
-    'min-h-11 border border-transparent px-2 text-muted hover:bg-raised hover:text-text focus-visible:-outline-offset-2! lg:min-h-8',
+    'min-h-11 border border-transparent px-2 text-muted hover:bg-raised hover:text-text focus-visible:-outline-offset-2! aria-expanded:bg-raised aria-expanded:text-text lg:min-h-8',
   /** 48 / 48, con el precio en `detail`. */
   buy: 'min-h-12 border border-transparent bg-up px-3 font-semibold text-surface hover:bg-up-hover',
   sell: 'min-h-12 border-2 border-down px-3 font-semibold text-down hover:bg-down/14',
@@ -32,6 +32,23 @@ const VARIANTS = {
 /** Lo comparten `Button` y `Tab`. */
 export const DISABLED =
   'disabled:border disabled:border-dashed disabled:border-control disabled:bg-raised disabled:text-muted';
+
+/**
+ * Apaga un botón sin quitarle el foco, como haría `disabled`. Con `preventDefault`, uno de
+ * `type="submit"` tampoco envía el formulario.
+ */
+export function clickUnless(
+  off: boolean | undefined,
+  onClick: ComponentProps<'button'>['onClick'],
+) {
+  return {
+    'aria-disabled': off || undefined,
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (off) event.preventDefault();
+      else onClick?.(event);
+    },
+  };
+}
 
 /** El contenido y el aviso de carga van uno encima del otro. */
 const CELL = 'col-start-1 row-start-1';
@@ -64,14 +81,8 @@ export function Button({
     <button
       type="button"
       {...props}
-      // `aria-disabled` y no `disabled`: un botón desactivado pierde el foco.
-      aria-disabled={loading || undefined}
+      {...clickUnless(loading, onClick)}
       data-loading-text={loadingText}
-      onClick={(event) => {
-        // `preventDefault`: si es `type="submit"`, tampoco vuelve a enviar el formulario.
-        if (loading) event.preventDefault();
-        else onClick?.(event);
-      }}
       className={cx(
         'inline-grid min-w-11 place-items-center rounded-control text-sm whitespace-nowrap lg:text-13',
         'aria-disabled:cursor-progress!',
@@ -132,13 +143,8 @@ export function IconButton({
         type="button"
         {...props}
         aria-label={label}
-        // `aria-disabled` y no `disabled`: si se apaga justo al usarlo, como el que borra un dibujo,
-        // conserva el foco.
-        aria-disabled={disabled || undefined}
-        onClick={(event) => {
-          if (disabled) event.preventDefault();
-          else onClick?.(event);
-        }}
+        // El que borra un dibujo se apaga justo al usarlo: conserva el foco.
+        {...clickUnless(disabled, onClick)}
         className={cx(
           'inline-grid flex-none place-items-center rounded-control text-muted',
           'hover:text-text focus-visible:-outline-offset-2! aria-pressed:text-text',

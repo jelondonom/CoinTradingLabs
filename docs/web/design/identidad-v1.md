@@ -6,7 +6,7 @@ Esta guía fija color, logo, letra, espacio y piezas. Se ve funcionando en
 [`docs/web/bocetos/identidad-v1.html`](../bocetos/identidad-v1.html): ábrela en el navegador, sin
 instalar nada. No define el orden de la pantalla: eso es el boceto de la terminal (tarea 3). Los
 valores están en `apps/web/src/index.css`; el logo, los íconos y las piezas, en
-`apps/web/src/components/ui/`. Faltan el menú y el diálogo.
+`apps/web/src/components/ui/`.
 
 Con `pnpm --filter @coin/web dev`, todas las piezas se ven en
 `http://localhost:5173/src/components/ui/muestra.html`. Esa página no llega a producción.
@@ -55,8 +55,8 @@ cambia de nombre. En el código, cada una tiene su clase: `bg-brand`, `text-bran
 | Variable    | Uso                                 | Oscuro            | Claro             | Frente a V0.1    |
 | ----------- | ----------------------------------- | ----------------- | ----------------- | ---------------- |
 | `--bg`      | Fondo de la página                  | `#090c11`         | `#f4f5f7`         | cambia en oscuro |
-| `--surface` | Paneles y gráfica                   | `#10141b`         | `#ffffff`         | cambia en oscuro |
-| `--raised`  | Fila elegida, menús, campo al pasar | `#1b212b`         | `#eaedf1`         | cambia en oscuro |
+| `--surface` | Paneles, gráfica, menús y diálogos  | `#10141b`         | `#ffffff`         | cambia en oscuro |
+| `--raised`  | Fila u opción elegida, y al pasar   | `#1b212b`         | `#eaedf1`         | cambia en oscuro |
 | `--line`    | Separa paneles; no bordea controles | `#2a313d`         | `#d5d9e0`         | cambia en oscuro |
 | `--control` | Borde de campos y botones           | `#707a8a` (3,72)  | `#7a8391` (3,26)  | igual            |
 | `--text`    | Texto principal y cifras            | `#e8ebf0` (13,52) | `#14181f` (15,15) | igual            |
@@ -172,6 +172,7 @@ salen al rehacer cada pantalla.
 | ------------------------------------------ | ---------- | ------- |
 | Ícono dentro de una fila                   | 24 px      | 44 px   |
 | Pestaña, temporalidad e ícono de una barra | 32 px      | 44 px   |
+| Opción de un menú                          | 32 px      | 44 px   |
 | Botón y campo                              | 36 px      | 44 px   |
 | Comprar y Vender (llevan el precio)        | 48 px      | 48 px   |
 | Ícono del carril de la derecha             | 48 px      | no está |
@@ -210,6 +211,9 @@ la cifra.
 Al pasar se aclara, no se oscurece: oscurecido, el botón naranja del tema claro bajaba a 4,12. En las
 pestañas y en el carril de la derecha el fondo no cambia: solo el texto o el ícono, a `--text`.
 
+Una opción de menú deshabilitada no lleva fondo ni borde: basta el texto en `--muted` y el motivo a la
+derecha (“Máximo 3”). Con la caja punteada, varias seguidas se verían más que las elegidas.
+
 **El texto de ejemplo de un campo vacío va en `--muted`.** Si nadie le pone color, Tailwind usa el del
 texto a la mitad, y en claro da 3,37 sobre `--surface`: no llega a 4,5.
 
@@ -237,6 +241,9 @@ las usa.
 | `<Toolbar variant="rail" groups={…}>`        | Barra de íconos: `rail`, `vertical` y `horizontal`                     |
 | `<Panel title="Ranking">`                    | Panel con título, `actions`, `tabs` y `footer`. Solo baja el contenido |
 | `<Notice variant="error">`                   | Lo que dice un panel: `loading`, `empty` o `error`, con su `action`    |
+| `<Menu label="Indicadores" anchor={button}>` | Lista pegada al botón que la abre, con `search` si lleva buscador      |
+| `<MenuOption detail="En la gráfica">`        | Una opción, con su `description` y un `detail` a la derecha            |
+| `<Dialog title="Ajustes de SMA 20">`         | Ventana que pide algo antes de seguir, con `actions` y `error` al pie  |
 
 - **Cargando:** `loading` y `loadingText` (“Enviando”) van juntos. El botón aparta desde el principio el
   ancho de ese texto, y conserva el foco.
@@ -260,6 +267,22 @@ las usa.
   puede bajar con el teclado.
 - **Aviso de un panel:** si la carga falla y hay datos de antes, el error va encima y los datos siguen a la
   vista. “Reintentar” muestra la carga en el mismo botón.
+- **Menú y diálogo:** están abiertos mientras están en la página: `{open && <Menu …>}`. Esc, la X y un
+  toque afuera llaman a `onClose`, y la pantalla los quita. El botón que los abre lleva `aria-expanded`
+  y al cerrar recupera el foco. En Safari, solo si se abrió con el teclado: con el dedo o el ratón,
+  Safari no les da el foco a los botones.
+- **Dónde salen:** en celular los dos son una hoja pegada abajo, con título y X, y la página se oscurece
+  detrás. En escritorio, el menú sale a 6 px de su botón, del lado con más espacio, y el diálogo al
+  centro.
+- **Foco al abrir:** en un menú, el buscador o la primera opción; en un diálogo, lo que diga
+  `initialFocus` o, si falta, la ventana misma. Con el dedo, siempre la ventana: un campo sacaría el
+  teclado.
+- **Opciones de un menú:** se recorren con Tab o con ↓ y ↑. La elegida lleva `aria-pressed`. La
+  deshabilitada conserva el foco y dice por qué en `detail`. La pantalla decide si al elegir se cierra.
+- **Diálogo que envía algo:** el botón lleva `loading`. Si falla, `error` sale encima de los botones y la
+  ventana sigue abierta. Si lo que está mal es un campo, el error va en el campo.
+- **Probar una pantalla que abre uno:** con `mountWithDialogs` (`components/ui/fake-dialog.ts`) en vez de
+  `mount`.
 - **`className`** es para el lugar (`w-full`, `flex-1`). El color, el alto y los estados los pone la
   pieza.
 
