@@ -97,3 +97,5 @@ las capturas base.
 - **Tema claro y oscuro.** Lo elige la persona con un botón (#153). Las capturas, como las reglas de
   pantalla, lo ponen con `coin.theme`.
 - **Rendimiento.** Gráficas mide su meta en celular: 50 fps con tres indicadores. QA la cita, no la mide.
+- **Carga.** Velas y ranking pasan en local con 450 PC ([`k6-lecturas-local.md`](k6-lecturas-local.md)).
+  Falta staging, y la prueba todavía no pide el resumen de mercado.
