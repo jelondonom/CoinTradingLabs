@@ -7,8 +7,9 @@
  *   símbolo o de temporalidad.
  * - `GET /leaderboard`: al entrar y después una vez por minuto, más 0 a 5 s al azar, para el puesto
  *   de la barra de arriba.
+ * - `GET /summary`: con el mismo ritmo, el resumen de 24 h de todos los símbolos (ADR-0007).
  *
- * Criterios: p95 menor a 200 ms en las dos, ninguna respuesta distinta de 200 y ninguna incompleta.
+ * Criterios: p95 menor a 200 ms en las tres, ninguna respuesta distinta de 200 y ninguna incompleta.
  *
  * Solo corre en local o contra staging. Nunca contra producción ni terceros.
  *
@@ -23,7 +24,8 @@
  *   HOLD_S       Segundos con todos adentro. Por defecto 300.
  *   CHANGE_S     Cada cuánto cambia cada PC de símbolo o de temporalidad, en promedio. Por defecto 30.
  *   MIN_CANDLES  Velas que debe traer cada respuesta. Por defecto 1000. En staging, 1: un símbolo
- *                nuevo no tiene 1.000 velas de un día.
+ *                nuevo no tiene 1.000 velas de un día. Con menos de 90, también baja lo que se le
+ *                exige al resumen.
  */
 import { fail, sleep } from 'k6';
 import exec from 'k6/execution';
@@ -42,9 +44,16 @@ const LIMIT = 1000;
 const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'];
 /** De las cuatro clases, los más vistos: el resto pesa igual. */
 const SYMBOLS = ['BTCUSD', 'ETHUSD', 'AAPL', 'NVDA', 'XAUUSD', 'EURUSD'];
-/** Cada cuánto pide la web el puesto propio, y el tope de lo que suma al azar. */
-const RANK_EVERY_MS = 60_000;
-const RANK_SPREAD_MS = 5_000;
+/** Cuántos símbolos hay en `SYMBOLS` de `@coin/shared`: el resumen los trae todos. */
+const SYMBOL_COUNT = 31;
+/**
+ * Cierres que debe traer cada símbolo del resumen: son 96 o 97, los de 24 h cada 15 min. En local las
+ * velas inventadas no avanzan y cada 15 min falta uno más: por eso el margen.
+ */
+const MIN_CLOSES = Math.min(MIN_CANDLES, 90);
+/** Cada cuánto pide la web el puesto propio y el resumen, y el tope de lo que suma al azar. */
+const REFRESH_MS = 60_000;
+const REFRESH_SPREAD_MS = 5_000;
 
 const ALLOWED_HOST =
   /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|([a-z0-9-]+\.)*staging\.[a-z0-9.-]+)(:\d+)?(\/[a-z]+)?$/i;
@@ -59,9 +68,11 @@ const PCS = Number(__ENV.PCS || CODES.length);
 const candlesTime = new Trend('candles_ms', true);
 const candlesBytes = new Trend('candles_bytes');
 const rankTime = new Trend('leaderboard_ms', true);
+const summaryTime = new Trend('summary_ms', true);
 const unexpected = new Counter('unexpected_status');
 const badCandles = new Counter('candles_incomplete');
 const badRank = new Counter('leaderboard_incomplete');
+const badSummary = new Counter('summary_incomplete');
 
 export const options = {
   setupTimeout: '180s',
@@ -76,9 +87,11 @@ export const options = {
   thresholds: {
     candles_ms: ['p(95)<200'],
     leaderboard_ms: ['p(95)<200'],
+    summary_ms: ['p(95)<200'],
     unexpected_status: ['count==0'],
     candles_incomplete: ['count==0'],
     leaderboard_incomplete: ['count==0'],
+    summary_incomplete: ['count==0'],
   },
 };
 
@@ -152,28 +165,48 @@ function getRank(cookie) {
   if (!bodyIs(response, ({ rows, me }) => rows.length > 0 && me.rank >= 1)) badRank.add(1);
 }
 
+/** Todos los símbolos, cada uno con los cierres de su mini-gráfica. */
+function isSummaryComplete({ symbols }) {
+  return (
+    symbols.length >= SYMBOL_COUNT && symbols.every(({ closes }) => closes.length >= MIN_CLOSES)
+  );
+}
+
+function getSummary() {
+  const response = http.get(`${MARKET_URL}/summary`, { headers: GZIP });
+  if (response.status !== 200) return unexpected.add(1);
+  summaryTime.add(response.timings.duration);
+  if (!bodyIs(response, isSummaryComplete)) badSummary.add(1);
+}
+
+const inAMinute = () => Date.now() + REFRESH_MS + Math.random() * REFRESH_SPREAD_MS;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export default function (data) {
   const cookie = data.sessions[exec.scenario.iterationInTest];
   // Los contadores de error siempre tienen una muestra: un `count==0` sin datos no es evaluable.
-  for (const counter of [unexpected, badCandles, badRank]) counter.add(0);
+  for (const counter of [unexpected, badCandles, badRank, badSummary]) counter.add(0);
 
   sleep(Math.random() * SPREAD_S);
   let symbol = 'BTCUSD';
   let interval = '1m';
   let nextCandles = Date.now();
   let nextRank = Date.now();
-  while (Math.min(nextCandles, nextRank) < data.endsAt) {
-    sleep(Math.max(Math.min(nextCandles, nextRank) - Date.now(), 0) / 1000);
-    if (nextCandles <= nextRank) {
+  let nextSummary = Date.now();
+  const next = () => Math.min(nextCandles, nextRank, nextSummary);
+  while (next() < data.endsAt) {
+    sleep(Math.max(next() - Date.now(), 0) / 1000);
+    if (next() === nextCandles) {
       getCandles(symbol, interval);
       if (Math.random() < 0.5) symbol = pick(SYMBOLS);
       else interval = pick(INTERVALS);
       nextCandles = Date.now() + (0.5 + Math.random()) * CHANGE_S * 1000;
-    } else {
+    } else if (next() === nextRank) {
       getRank(cookie);
-      nextRank = Date.now() + RANK_EVERY_MS + Math.random() * RANK_SPREAD_MS;
+      nextRank = inAMinute();
+    } else {
+      getSummary();
+      nextSummary = inAMinute();
     }
   }
 }

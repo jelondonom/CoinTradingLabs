@@ -1,5 +1,5 @@
 /**
- * market-data de la carga, en el puerto 3101: la ruta y el almacén de Postgres de verdad, sin
+ * market-data de la carga, en el puerto 3101: las rutas y el almacén de Postgres de verdad, sin
  * proveedores. Guarda en `coin_qa_load` 1.000 velas inventadas de cada símbolo y temporalidad, como
  * las que deja el historial de Binance, y las sirve. Va después de `setup-load.ts`.
  *
