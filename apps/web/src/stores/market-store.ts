@@ -2,13 +2,10 @@ import type { InstrumentSymbol, SymbolStatus, Tick } from '@coin/shared';
 import { create } from 'zustand';
 
 export type ConnectionStatus = 'connecting' | 'live' | 'reconnecting';
-/** Sentido del último movimiento del precio: sube, baja o sin cambio. */
-export type Direction = 1 | -1 | 0;
 
 type MarketState = {
   connection: ConnectionStatus;
   ticks: Partial<Record<InstrumentSymbol, Tick>>;
-  directions: Partial<Record<InstrumentSymbol, Direction>>;
   stale: Partial<Record<InstrumentSymbol, boolean>>;
   /** `marketOpen` del último `status` de cada símbolo (D-05). Sin `status`, se supone abierto. */
   marketOpen: Partial<Record<InstrumentSymbol, boolean>>;
@@ -30,7 +27,6 @@ type MarketState = {
 export const useMarketStore = create<MarketState>((set) => ({
   connection: 'connecting',
   ticks: {},
-  directions: {},
   stale: {},
   marketOpen: {},
   receivedAt: {},
@@ -40,17 +36,12 @@ export const useMarketStore = create<MarketState>((set) => ({
     set((state) => {
       if (batch.length === 0) return state;
       const ticks = { ...state.ticks };
-      const directions = { ...state.directions };
       const receivedAt = { ...state.receivedAt };
       for (const tick of batch) {
-        const previous = ticks[tick.symbol];
-        if (previous && tick.last !== previous.last) {
-          directions[tick.symbol] = tick.last > previous.last ? 1 : -1;
-        }
         ticks[tick.symbol] = tick;
         receivedAt[tick.symbol] = now;
       }
-      return { ticks, directions, receivedAt };
+      return { ticks, receivedAt };
     }),
   setStatus: ({ symbol, stale, marketOpen }) =>
     set((state) => ({

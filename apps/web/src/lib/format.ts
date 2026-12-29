@@ -37,6 +37,17 @@ export function formatMoney(value: number, decimals: 0 | 2 = 2): string {
   return `${sign}${digits}${NO_BREAK_SPACE}${CURRENCY}`;
 }
 
+/**
+ * Un monto grande y aproximado, en millones: `14.210 M USD`. Por debajo de 10 millones lleva un decimal, y
+ * por debajo de 1 va completo.
+ */
+export function formatMillions(value: number): string {
+  if (value < 1_000_000) return formatMoney(value, 0);
+  const millions = value / 1_000_000;
+  const digits = decimalFormatter(millions < 10 ? 1 : 0).format(millions);
+  return `${digits}${NO_BREAK_SPACE}M${NO_BREAK_SPACE}${CURRENCY}`;
+}
+
 /** Resultado con flecha y signo, nunca solo color: `▲ +12,50 USD`, `▼ −8,20 USD`. En cero, gris. */
 export function formatPnl(value: number): { text: string; arrow: string; tone: string } {
   const text = formatMoney(value);

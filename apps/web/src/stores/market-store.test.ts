@@ -18,18 +18,6 @@ describe('market-store', () => {
     expect(ticks.AAPL?.last).toBe(50);
   });
 
-  it('registra el sentido del último movimiento', () => {
-    const { applyTicks } = useMarketStore.getState();
-    applyTicks([tick(100)]);
-    expect(useMarketStore.getState().directions.BTCUSD).toBeUndefined();
-    applyTicks([tick(99)]);
-    expect(useMarketStore.getState().directions.BTCUSD).toBe(-1);
-    applyTicks([tick(99)]);
-    expect(useMarketStore.getState().directions.BTCUSD).toBe(-1);
-    applyTicks([tick(105)]);
-    expect(useMarketStore.getState().directions.BTCUSD).toBe(1);
-  });
-
   it('marca y desmarca un símbolo sin datos recientes', () => {
     const { setStatus } = useMarketStore.getState();
     setStatus({ symbol: 'NVDA', stale: true, marketOpen: false });

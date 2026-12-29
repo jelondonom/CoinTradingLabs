@@ -1,29 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { blockedStorage, fakeStorage, type StorageLike } from '../testing/fake-storage.js';
 import { THEME_KEY } from './theme-store.js';
 
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
-
-function fakeStorage(saved?: string): StorageLike {
-  const data = new Map(saved === undefined ? [] : [[THEME_KEY, saved]]);
-  return {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => void data.set(key, value),
-  };
-}
-
-/** El navegador lo tiene bloqueado: leer o escribir lanza un error. */
-const blockedStorage: StorageLike = {
-  getItem: () => {
-    throw new Error('SecurityError');
-  },
-  setItem: () => {
-    throw new Error('SecurityError');
-  },
-};
+const saved = (theme?: string) => fakeStorage(theme === undefined ? {} : { [THEME_KEY]: theme });
 
 /** Abre `index.html` con ese almacenamiento y carga el store, como hace el navegador. */
 async function openPage(localStorage: StorageLike) {
@@ -45,8 +28,8 @@ describe('tema al abrir la página', () => {
     ['si eligió oscuro', 'dark', 'dark'],
     ['si eligió claro', 'light', 'light'],
     ['si lo guardado no es un tema', 'azul', 'dark'],
-  ])('%s', async (_case, saved, expected) => {
-    const { page, store } = await openPage(fakeStorage(saved));
+  ])('%s', async (_case, theme, expected) => {
+    const { page, store } = await openPage(saved(theme));
     expect(page.theme).toBe(expected);
     expect(store.getState().theme).toBe(expected);
   });
@@ -54,7 +37,7 @@ describe('tema al abrir la página', () => {
 
 describe('cambiar de tema', () => {
   it('respeta la elección al volver, en los dos sentidos', async () => {
-    const storage = fakeStorage();
+    const storage = saved();
     for (const expected of ['light', 'dark']) {
       const before = await openPage(storage);
       before.store.getState().toggleTheme();
@@ -67,7 +50,7 @@ describe('cambiar de tema', () => {
   });
 
   it('la página ya tiene el tema nuevo cuando el store avisa', async () => {
-    const { page, store } = await openPage(fakeStorage());
+    const { page, store } = await openPage(saved());
     const seen: unknown[] = [];
     store.subscribe(({ theme }) => seen.push([theme, page.theme]));
     store.getState().toggleTheme();

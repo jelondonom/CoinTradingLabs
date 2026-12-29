@@ -1,4 +1,4 @@
-import type { AssetClass, Instrument } from '@coin/shared';
+import type { AssetClass, Instrument, InstrumentSymbol } from '@coin/shared';
 
 export type AssetFilter = AssetClass | 'all';
 
@@ -24,4 +24,16 @@ export function filterInstruments(
         normalize(instrument.symbol).includes(needle) ||
         normalize(instrument.name).includes(needle)),
   );
+}
+
+/** Los favoritos de primeros. Cada grupo conserva su orden. */
+export function favoritesFirst(
+  instruments: readonly Instrument[],
+  favorites: readonly InstrumentSymbol[],
+): Instrument[] {
+  const isFavorite = ({ symbol }: Instrument) => favorites.includes(symbol);
+  return [
+    ...instruments.filter(isFavorite),
+    ...instruments.filter((instrument) => !isFavorite(instrument)),
+  ];
 }
