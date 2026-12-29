@@ -241,7 +241,7 @@ describe.skipIf(!databaseUrl)('audit:leaderboard', () => {
         ],
         (tx) => auditLive(tx, competitionId, live),
       );
-      expect(problems).toHaveLength(5);
+      expect(problems).toHaveLength(1);
     });
   });
 });

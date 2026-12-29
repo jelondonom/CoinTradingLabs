@@ -44,8 +44,7 @@ export type AuditResult = { accounts: number; problems: string[]; notes: string[
 export type SeenRanking = { accountId: string; response: LeaderboardResponse };
 
 /** Intentos de la auditoría en vivo: si el precio cambia en plena lectura, se repite. */
-const LIVE_ATTEMPTS = 5;
-const SAMPLE_EVERY_MS = 20;
+const LIVE_ATTEMPTS = 10;
 
 /** Lo que debe responder `GET /leaderboard` según la reconstrucción. */
 function expectedRow(row: ReconstructedRow, viewer: string): LeaderboardRow {
@@ -138,7 +137,7 @@ export async function auditSnapshot(
 
 /** Los precios que hubo mientras corría `read`, en orden y con la hora en que se vio cada uno. */
 async function watchBids<T>(
-  live: Pick<LiveSource, 'readBids' | 'now' | 'sleep'>,
+  live: Pick<LiveSource, 'readBids' | 'now'>,
   read: () => Promise<T>,
 ): Promise<{ result: T; seen: { at: number; bids: Bids }[] }> {
   const seen: { at: number; bids: Bids }[] = [];
@@ -152,8 +151,9 @@ async function watchBids<T>(
   let done = false;
   const reading = read().finally(() => (done = true));
   const sampling = (async () => {
+    // Sin pausa: con 31 símbolos que cambian varias veces por segundo, cada combinación dura poco.
     while (!done) {
-      await live.sleep(SAMPLE_EVERY_MS);
+      await new Promise((resolve) => setImmediate(resolve));
       await sample();
     }
   })();
@@ -193,14 +193,13 @@ export async function auditLive(
       for (const { bids } of usable) {
         const expected = await reconstructRanking(db, competitionId, null, bids);
         accounts = expected.length;
-        problems = rankings.flatMap(({ accountId, response: { rows, me } }) =>
-          JSON.stringify(sorted({ rows, me })) ===
-          JSON.stringify(sorted(expectedResponse(expected, accountId)))
-            ? []
-            : [
-                `Cuenta ${accountId}: ${difference(rows, me, expectedResponse(expected, accountId))}`,
-              ],
-        );
+        const wrong = ({ accountId, response }: SeenRanking): string[] => {
+          const difference = firstDifference(response, expectedResponse(expected, accountId));
+          return difference ? [`Cuenta ${accountId}: ${difference}`] : [];
+        };
+        // Con otros precios ya falla la primera: solo se comparan todas si esa coincide.
+        problems = wrong(rankings[0] as SeenRanking);
+        if (problems.length === 0) problems = rankings.flatMap(wrong);
         if (problems.length === 0) break;
       }
       if (problems.length === 0) {
@@ -229,13 +228,8 @@ function values(row: LeaderboardRow | null | undefined): unknown[] | null {
   return row ? ROW_KEYS.map((key) => row[key]) : null;
 }
 
-/** Lo mismo sin depender del orden de los campos. */
-function sorted({ rows, me }: Ranking): unknown {
-  return [rows.map(values), values(me)];
-}
-
-/** La primera diferencia, sin nombres. */
-function difference(rows: LeaderboardRow[], me: LeaderboardRow | null, expected: Ranking): string {
+/** La primera diferencia, sin nombres, o `null` si son iguales. */
+function firstDifference({ rows, me }: Ranking, expected: Ranking): string | null {
   const show = (row: LeaderboardRow | null | undefined): string =>
     row ? `puesto ${row.rank}, equity ${row.equity}, retorno ${row.returnPct} %` : 'nada';
   const same = (a: LeaderboardRow | null | undefined, b: LeaderboardRow | null | undefined) =>
@@ -245,6 +239,7 @@ function difference(rows: LeaderboardRow[], me: LeaderboardRow | null, expected:
       return `fila ${i + 1}: muestra ${show(rows[i])}; debe ser ${show(expected.rows[i])}.`;
     }
   }
+  if (same(me, expected.me)) return null;
   return `su puesto: muestra ${show(me)}; debe ser ${show(expected.me)}.`;
 }
 
@@ -258,7 +253,7 @@ export function readOnly<T>(db: Db, frozen: boolean, audit: (tx: Tx) => Promise<
     {
       isolationLevel: frozen ? 'RepeatableRead' : 'ReadCommitted',
       maxWait: 10_000,
-      timeout: 180_000,
+      timeout: 600_000,
     },
   );
 }
