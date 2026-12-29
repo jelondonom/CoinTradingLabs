@@ -15,13 +15,17 @@ export function dayChange(
   return ((last - open24h) / open24h) * 100;
 }
 
-type DayChangeProps = { symbol: InstrumentSymbol; testId: string; className?: string };
-
-/** El cambio de 24 h de un símbolo. Se calcula aquí para que se mueva con el precio (ADR-0007). */
-export function DayChange({ symbol, testId, className }: DayChangeProps) {
+/** El cambio de 24 h de un símbolo, en %. Se calcula aquí para que se mueva con el precio (ADR-0007). */
+export function useDayChange(symbol: InstrumentSymbol): number | undefined {
   const last = useMarketStore((state) => state.ticks[symbol]?.last);
   const open24h = useMarketSummaryStore((state) => state.summaries[symbol]?.open24h);
-  const change = dayChange(last, open24h);
+  return dayChange(last, open24h);
+}
+
+type DayChangeProps = { symbol: InstrumentSymbol; testId: string; className?: string };
+
+export function DayChange({ symbol, testId, className }: DayChangeProps) {
+  const change = useDayChange(symbol);
   const { text, arrow, tone } = formatChange(change);
   return (
     <span

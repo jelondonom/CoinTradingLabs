@@ -1,9 +1,10 @@
-import type { SymbolSummary, Tick } from '@coin/shared';
+import type { Tick } from '@coin/shared';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../i18n/index.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useMarketSummaryStore } from '../../stores/market-summary-store.js';
+import { aSummary } from '../../testing/a-summary.js';
 import { mount } from '../../testing/fake-dom.js';
 import { DayChange, dayChange } from './day-change.js';
 
@@ -27,17 +28,10 @@ describe('DayChange', () => {
     const tick: Tick = { symbol: 'BTCUSD', bid: last, ask: last, last, ts: 1 };
     return act(async () => useMarketStore.getState().applyTicks([tick]));
   };
-  const setOpen = (open24h: number) => {
-    const summary: SymbolSummary = {
-      symbol: 'BTCUSD',
-      open24h,
-      high24h: open24h,
-      low24h: open24h,
-      volumeUsd24h: 0,
-      closes: [open24h],
-    };
-    return act(async () => useMarketSummaryStore.setState({ summaries: { BTCUSD: summary } }));
-  };
+  const setOpen = (open24h: number) =>
+    act(async () =>
+      useMarketSummaryStore.setState({ summaries: { BTCUSD: aSummary({ open24h }) } }),
+    );
   const change = () => page.byTestId('header-change')!;
 
   beforeEach(async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatChange,
+  formatMillions,
   formatMoney,
   formatPercent,
   formatPnlText,
@@ -44,6 +45,14 @@ describe('format', () => {
   it('formatea cantidades', () => {
     expect(formatQuantity(0.0149, 4)).toBe('0,0149');
     expect(formatQuantity(4, 0)).toBe('4');
+  });
+});
+
+describe('formatMillions', () => {
+  it('redondea a millones; los montos pequeños conservan más detalle', () => {
+    expect(formatMillions(14_210_400_000)).toBe('14.210\u00a0M\u00a0USD');
+    expect(formatMillions(8_460_000)).toBe('8,5\u00a0M\u00a0USD');
+    expect(formatMillions(350_000)).toBe('350.000\u00a0USD');
   });
 });
 

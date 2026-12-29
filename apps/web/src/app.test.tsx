@@ -42,6 +42,8 @@ const BOTH_WIDTHS = [
     `symbol-row-${symbol}`,
     `symbol-status-${symbol}`,
     `symbol-price-${symbol}`,
+    `symbol-change-${symbol}`,
+    `symbol-favorite-${symbol}`,
   ]),
   'header-symbol',
   'header-price',

@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 
 /** Lo mínimo de un nodo que usa `react-dom/client` para crear, mover y quitar elementos. */
 class FakeNode extends EventTarget {
-  readonly style = {};
+  readonly style: Record<string, string> = {};
   readonly attributes = new Map<string, string>();
   childNodes: FakeNode[] = [];
   parentNode: FakeNode | null = null;
@@ -64,6 +64,8 @@ class FakeNode extends EventTarget {
   focus(): void {
     this.ownerDocument.activeElement = this;
   }
+  /** Aquí nada se desliza: el test puede espiar si se pidió. */
+  scrollIntoView(): void {}
   /** Este nodo y todos los que tiene adentro. */
   all(): FakeNode[] {
     return [this, ...this.childNodes.flatMap((child) => child.all())];
