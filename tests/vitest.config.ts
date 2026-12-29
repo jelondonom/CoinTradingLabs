@@ -7,6 +7,7 @@ export default defineConfig({
       'indicators/**/*.test.ts',
       'security/**/*.test.ts',
       'audit/**/*.test.ts',
+      'load/**/*.test.ts',
     ],
     passWithNoTests: false,
   },

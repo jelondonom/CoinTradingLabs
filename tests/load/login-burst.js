@@ -12,29 +12,24 @@
  *   k6 run -e API_URL=http://localhost:3100 tests/load/login-burst.js
  *
  * Variables:
- *   API_URL      URL base de la API (obligatoria).
- *   CODES_FILE   CSV `index,code` de `setup-load.ts`. Por defecto `./coin-qa-load.codes.csv`.
- *   SPREAD_S     Segundos en los que se reparten los logins. Por defecto 60.
- *   ERROR_RATE   Parte de los participantes que primero manda un código inventado. Por defecto 0.15.
+ *   API_URL       URL base de la API en local.
+ *   STAGING_HOST  Dominio de staging, en vez de API_URL.
+ *   CODES_FILE    CSV con la columna `code`. Por defecto `./coin-qa-load.codes.csv`.
+ *   SPREAD_S      Segundos en los que se reparten los logins. Por defecto 60.
+ *   ERROR_RATE    Parte de los participantes que primero manda un código inventado. Por defecto 0.15.
  */
-import { check, fail, sleep } from 'k6';
+import { check, sleep } from 'k6';
 import exec from 'k6/execution';
 import http from 'k6/http';
 import { Counter, Rate, Trend } from 'k6/metrics';
+import { inventedCode, readCodes, targetUrl } from './target.ts';
 
-const API_URL = __ENV.API_URL;
+const API_URL = targetUrl(__ENV, 'API_URL');
 const SPREAD_S = Number(__ENV.SPREAD_S || 60);
 const ERROR_RATE = Number(__ENV.ERROR_RATE || 0.15);
 
-const ALLOWED_HOST =
-  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|([a-z0-9-]+\.)*staging\.[a-z0-9.-]+)(:\d+)?$/i;
-
 /** Códigos de las cuentas sintéticas, en el orden del CSV. */
-const CODES = open(__ENV.CODES_FILE || './coin-qa-load.codes.csv')
-  .split('\n')
-  .slice(1)
-  .map((line) => line.trim().split(',')[1])
-  .filter(Boolean);
+const CODES = readCodes(open(__ENV.CODES_FILE || './coin-qa-load.codes.csv'));
 
 const validTime = new Trend('login_valid_ms', true);
 const validOk = new Rate('login_valid_ok');
@@ -57,21 +52,6 @@ export const options = {
     login_wrong_not_401: ['count==0'],
   },
 };
-
-export function setup() {
-  if (!API_URL || !ALLOWED_HOST.test(API_URL)) {
-    fail(`API_URL debe ser localhost o staging, no ${API_URL}.`);
-  }
-  if (CODES.length === 0) fail('No hay códigos: corre setup-load.ts primero.');
-}
-
-/** Código con el formato de uno real, que no existe. */
-function inventedCode() {
-  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 10; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
-  return `${code.slice(0, 5)}-${code.slice(5)}`;
-}
 
 function login(code) {
   return http.post(`${API_URL}/auth/login`, JSON.stringify({ code }), {
