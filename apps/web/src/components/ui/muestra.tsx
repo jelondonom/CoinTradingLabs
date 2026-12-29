@@ -147,11 +147,15 @@ const TOOLS = [
   { icon: 'fibonacci', label: 'Retroceso de Fibonacci' },
 ] as const;
 
-/** La papelera borra los dibujos y se apaga; vuelve al elegir una herramienta. */
+/**
+ * La papelera borra el dibujo elegido y la escoba, todos. Se apagan cuando no queda qué borrar; vuelven
+ * al elegir una herramienta.
+ */
 function DrawingToolbar({ variant }: { variant: 'vertical' | 'horizontal' }) {
   const [tool, setTool] = useState<string>('Línea de tendencia');
   const [locked, setLocked] = useState(false);
   const [hasDrawings, setHasDrawings] = useState(true);
+  const [isOneSelected, setIsOneSelected] = useState(true);
   return (
     <Toolbar
       variant={variant}
@@ -164,6 +168,7 @@ function DrawingToolbar({ variant }: { variant: 'vertical' | 'horizontal' }) {
           onClick: () => {
             setTool(label);
             setHasDrawings(true);
+            setIsOneSelected(true);
           },
         })),
         [
@@ -175,9 +180,18 @@ function DrawingToolbar({ variant }: { variant: 'vertical' | 'horizontal' }) {
           },
           {
             icon: 'trash',
-            label: 'Borrar los dibujos',
+            label: 'Borrar el dibujo elegido',
+            disabled: !isOneSelected,
+            onClick: () => setIsOneSelected(false),
+          },
+          {
+            icon: 'broom',
+            label: 'Borrar todos los dibujos',
             disabled: !hasDrawings,
-            onClick: () => setHasDrawings(false),
+            onClick: () => {
+              setHasDrawings(false);
+              setIsOneSelected(false);
+            },
           },
         ],
       ]}
@@ -435,15 +449,15 @@ function ConfirmExample() {
   }, [step]);
   return (
     <>
-      <Button onClick={() => setStep('open')}>Quitar los dibujos</Button>
+      <Button onClick={() => setStep('open')}>Borrar todos los dibujos</Button>
       {step !== 'closed' && (
         <Dialog
-          title="¿Quitar los dibujos de BTCUSD?"
+          title="¿Borrar todos los dibujos de BTCUSD?"
           aria-describedby="muestra-aviso"
           initialFocus={confirm}
           onClose={close}
           error={
-            step === 'failed' && 'No se pudieron quitar. Revisa tu conexión e intenta otra vez.'
+            step === 'failed' && 'No se pudieron borrar. Revisa tu conexión e intenta otra vez.'
           }
           actions={
             <>
@@ -452,10 +466,10 @@ function ConfirmExample() {
                 ref={confirm}
                 variant="brand"
                 loading={step === 'sending'}
-                loadingText="Quitando"
+                loadingText="Borrando"
                 onClick={() => (step === 'failed' ? close() : setStep('sending'))}
               >
-                {step === 'failed' ? 'Reintentar' : 'Quitar'}
+                {step === 'failed' ? 'Reintentar' : 'Borrar'}
               </Button>
             </>
           }
@@ -555,7 +569,7 @@ function Showcase() {
             <FavoriteButton />
           </Case>
           <Case name="Deshabilitado">
-            <IconButton icon="trash" label="Borrar los dibujos" disabled />
+            <IconButton icon="trash" label="Borrar el dibujo elegido" disabled />
           </Case>
           <Case name="Nombre a la derecha">
             <IconButton icon="trend" label="Línea de tendencia" tooltipSide="right" />
@@ -605,7 +619,9 @@ function Showcase() {
           <DrawingToolbar variant="vertical" />
           <Rail />
         </div>
-        <DrawingToolbar variant="horizontal" />
+        <div className="muestra-orilla">
+          <DrawingToolbar variant="horizontal" />
+        </div>
       </Section>
 
       <Section title="Paneles">

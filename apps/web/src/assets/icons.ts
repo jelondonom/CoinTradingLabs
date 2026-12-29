@@ -36,7 +36,8 @@ export const ICONS = {
   star: STAR,
   'star-filled': STAR,
 
-  // Dibujo: `trend`, `horizontal`, `rectangle` y `fibonacci` se llaman como en `docs/qa/data-testid.md`
+  // Dibujo: `trend`, `horizontal`, `rectangle` y `fibonacci` se llaman como en `docs/qa/data-testid.md`.
+  // `trash` borra el dibujo elegido; `broom`, todos los de la gráfica.
   cursor: 'M10 2.2v5.3M10 12.5v5.3M2.2 10h5.3M12.5 10h5.3',
   trend: `M4.2 15.8 15.8 4.2${circle(3.2, 16.8, 1.5)}${circle(16.8, 3.2, 1.5)}`,
   horizontal: `M1.5 10h6.3M12.2 10h6.3${circle(10, 10, 2.2)}`,
@@ -44,6 +45,7 @@ export const ICONS = {
   fibonacci: `M2 3.6h12.4M2 8h16M2 11.8h16M5.6 16.4H18${circle(16, 3.6, 1.6)}${circle(4, 16.4, 1.6)}`,
   lock: 'M4.2 9h11.6v8.2H4.2zM6.8 9V6.2a3.2 3.2 0 0 1 6.4 0V9',
   trash: 'M2.8 5.4h14.4M7.6 5.4V2.8h4.8v2.6M4.9 5.4l.8 11.8h8.6l.8-11.8',
+  broom: 'M18 2 11.7 8.3M9 5.6l5.4 5.4L10.9 18 2 9.1ZM5 12l2.4-2.4M8 15l2.4-2.4',
 
   // Generales
   search: `${circle(8.6, 8.6, 5.4)}M12.6 12.6 17.6 17.6`,
