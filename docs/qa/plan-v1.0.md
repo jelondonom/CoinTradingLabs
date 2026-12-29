@@ -52,6 +52,30 @@ temporalidad.
 | Celular           | Una sola gráfica y ningún `layout-<id>`                                                                                        |
 | Teclado           | El selector de indicadores y la barra de dibujo se usan sin ratón                                                              |
 
+## Stop loss y take profit
+
+Entran en la V1.0 (D-42), con el plan del Backend aprobado el 2026-12-29. Cada posición tiene como máximo un
+stop loss (SL) y un take profit (TP), y al dispararse venden toda la posición.
+
+| Qué                       | Qué se comprueba                                                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Precio contra línea       | El SL se dispara si el `bid` es igual o menor que la línea; el TP, si es igual o mayor. Vende al `bid` que cruzó, no al precio de la línea                  |
+| Poner y mover una línea   | Se rechaza una línea ya cruzada, un SL que no queda por debajo del TP, un precio viejo y una posición ajena. Quitarla siempre se puede                      |
+| Cierre manual a la vez    | Una sola venta. Gana el primero, y el cierre manual que llega tarde recibe 404 (D-27)                                                                       |
+| Compra o venta de parte   | La línea sigue en la posición                                                                                                                               |
+| Corte de precios          | Con un precio viejo no se dispara y la línea queda. Al volver, cuenta el precio nuevo                                                                       |
+| Reinicio de la API        | Las líneas se cargan otra vez y se comparan con el precio del momento                                                                                       |
+| Libro y ranking           | Es una venta normal en el libro, el saldo sigue siendo su suma y cuenta como orden en el desempate (D-25)                                                   |
+| Carga                     | 450 disparos juntos: una venta por cuenta y saldos exactos. En local y en staging                                                                           |
+| En pantalla, PC y celular | Arrastrar la línea pide confirmación al soltar, y cancelar la devuelve a su lugar. El precio también se puede escribir. En celular, con la gráfica ampliada |
+
+- **Orden:** las propiedades de QA entran antes que el PR del disparo del Backend, con `it.fails` en lo que el
+  motor todavía no cumple.
+- **Señales de multicuentas (S1 a S4):** si el precio cruza una línea popular, muchas cuentas venden en el
+  mismo segundo sin ponerse de acuerdo. Las cuatro señales miran solo las órdenes que envió una persona; los
+  cierres automáticos, que se reconocen por `trigger`, se cuentan aparte. El cambio entra cuando la base
+  guarde ese dato.
+
 ## Paso 5 — Capturas
 
 Es la V2 de [`docs/infra/plan-v1.0.md`](../infra/plan-v1.0.md), con dos ajustes aprobados por el Gerente:
@@ -98,4 +122,5 @@ las capturas base.
   pantalla, lo ponen con `coin.theme`.
 - **Rendimiento.** Gráficas mide su meta en celular: 50 fps con tres indicadores. QA la cita, no la mide.
 - **Carga.** Velas y ranking pasan en local con 450 PC ([`k6-lecturas-local.md`](k6-lecturas-local.md)).
-  Falta staging, ya con el resumen de mercado, que la prueba pide desde el 2026-12-27 (QA9).
+  Falta staging, ya con el resumen de mercado: [`plan-staging.md`](plan-staging.md), del 18 al 20 de enero.
+- **Personas de verdad.** Piloto el 23 de enero y simulacro el 30: [`plan-simulacro.md`](plan-simulacro.md).
