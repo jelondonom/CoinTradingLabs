@@ -13,7 +13,7 @@
  *
  * `at = null` es el ranking en vivo: todo lo guardado.
  */
-import type { Db } from '../../apps/api/src/db/prisma.js';
+import type { Db, Tx } from '../../apps/api/src/db/prisma.js';
 
 export type ReconstructedRow = {
   rank: number;
@@ -62,7 +62,7 @@ type AccountRow = { id: string; createdAt: Date; initialBalance: unknown; displa
  * precios.
  */
 export async function reconstructRanking(
-  db: Db,
+  db: Db | Tx,
   competitionId: string,
   at: Date | null,
   bids: ReadonlyMap<string, string>,
@@ -141,7 +141,7 @@ export async function reconstructRanking(
 }
 
 /** Cuentas cuyo saldo guardado no es la suma de su libro, ni su último `balance_after` (R2). */
-export async function ledgerMismatches(db: Db, competitionId: string): Promise<string[]> {
+export async function ledgerMismatches(db: Db | Tx, competitionId: string): Promise<string[]> {
   const rows = await db.$queryRaw<{ id: string }[]>`
     SELECT a.id::text AS "id"
     FROM accounts a

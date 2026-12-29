@@ -18,7 +18,6 @@ import {
   leaderboardResponseSchema,
   type InstrumentSymbol,
   type LeaderboardResponse,
-  type LeaderboardRow,
 } from '@coin/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Db } from '../../apps/api/src/db/prisma.js';
@@ -35,6 +34,7 @@ import {
   type Api,
   type SessionHeaders,
 } from '../security/api-harness.js';
+import { expectedResponse } from './audit-leaderboard.js';
 import {
   ledgerMismatches,
   reconstructRanking,
@@ -54,25 +54,6 @@ type Trader = { index: number; accountId: string; session: SessionHeaders };
 /** `id` fijo por cuenta, para que el último desempate (el `id`, R3) sea el mismo en cada corrida. */
 function accountIdOf(index: number): string {
   return `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
-}
-
-/** Lo que debe responder `GET /leaderboard` según la reconstrucción. */
-function expectedRow(row: ReconstructedRow, viewer: string): LeaderboardRow {
-  return {
-    rank: row.rank,
-    displayName: row.displayName,
-    returnPct: Number(row.returnMicro) / 10_000,
-    equity: Number(row.equityCents) / 100,
-    isMe: row.accountId === viewer,
-  };
-}
-
-function expectedResponse(rows: ReconstructedRow[], viewer: string) {
-  const mine = rows.find((row) => row.accountId === viewer);
-  return {
-    rows: rows.slice(0, LEADERBOARD_TOP_N).map((row) => expectedRow(row, viewer)),
-    me: mine ? expectedRow(mine, viewer) : null,
-  };
 }
 
 describe.skipIf(!databaseUrl)('auditoría del ranking contra el libro contable (R3)', () => {
