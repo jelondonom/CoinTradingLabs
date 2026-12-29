@@ -108,6 +108,11 @@ export async function mount(element: ReactNode) {
   await render(element);
   const withAttribute = (name: string, value: string) =>
     page.root.all().find((node) => node.attributes.get(name) === value);
+  const click = (target: FakeNode | undefined, name: string) => {
+    if (!target) throw new Error(`No hay nada que pulsar en "${name}"`);
+    const event = Object.defineProperty(new Event('click'), 'target', { value: target });
+    return act(async () => page.root.dispatchEvent(event));
+  };
 
   return {
     render,
@@ -118,15 +123,17 @@ export async function mount(element: ReactNode) {
     byLabel: (label: string) => withAttribute('aria-label', label),
     focusedId: () => page.activeElement?.attributes.get('id'),
     focusedTestId: () => page.activeElement?.attributes.get('data-testid'),
-    /** Pulsa el botón que dice `label`, a la vista o para el lector de pantalla. */
-    async press(label: string) {
-      const button =
-        page.root.all().find((node) => node.tagName === 'BUTTON' && node.textContent === label) ??
-        withAttribute('aria-label', label);
-      if (!button) throw new Error(`No hay ningún botón que diga "${label}"`);
-      const click = Object.defineProperty(new Event('click'), 'target', { value: button });
-      await act(async () => page.root.dispatchEvent(click));
-    },
+    /** Pulsa el botón o el enlace que dice `label`, a la vista o para el lector de pantalla. */
+    press: (label: string) =>
+      click(
+        page.root
+          .all()
+          .find((node) => ['BUTTON', 'A'].includes(node.tagName) && node.textContent === label) ??
+          withAttribute('aria-label', label),
+        label,
+      ),
+    /** Pulsa el elemento con ese `data-testid`. */
+    pressTestId: (testId: string) => click(withAttribute('data-testid', testId), testId),
     unmount: () => act(async () => root.unmount()),
   };
 }

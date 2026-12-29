@@ -40,6 +40,14 @@ const sender = createCloseSender({
 /** Las más nuevas primero, como en el boceto. */
 const byOpenedDesc = (a: Position, b: Position) => b.openedAt - a.openedAt;
 
+/**
+ * Las ocho columnas piden hasta 55 rem, y en una ventana de 1024 px el panel (el `@container` de
+ * `positions-panel.tsx`) mide 41. Con menos de 56 se quitan dos y las del medio se juntan: si el
+ * encabezado pasa a dos líneas, la confirmación del cierre ya no se ve entera.
+ */
+const WIDE_ONLY = '@max-4xl:hidden';
+const CLOSER_CELLS = '@max-4xl:[&_:is(td,th):not(:first-child,:last-child)]:px-1.5';
+
 type CloseState = {
   confirmId: string | null;
   sendingId: string | null;
@@ -173,9 +181,11 @@ function PositionRow(props: RowProps) {
           <td className="px-3 py-1 text-right tabular-nums">{quantity}</td>
           <td className="px-3 py-1 text-right tabular-nums">{entry}</td>
           <td className="px-3 py-1 text-right tabular-nums">{price}</td>
-          <td className="px-3 py-1 text-right tabular-nums">{formatMoney(valuation.value)}</td>
+          <td className={cx('px-3 py-1 text-right tabular-nums', WIDE_ONLY)}>
+            {formatMoney(valuation.value)}
+          </td>
           <td className="px-3 py-1 text-right">{pnlCell}</td>
-          <td className="px-3 py-1 text-right text-muted tabular-nums">
+          <td className={cx('px-3 py-1 text-right text-muted tabular-nums', WIDE_ONLY)}>
             {formatTime(position.openedAt)}
           </td>
           <td className="px-3 py-1 text-right">{closeButton}</td>
@@ -328,16 +338,20 @@ export function PositionsView({ isDesktop }: { isDesktop: boolean }) {
     <>
       {resultBox}
       {isDesktop ? (
-        <table className="w-full text-sm">
+        <table className={cx('w-full text-sm', CLOSER_CELLS)}>
           <thead className="sticky top-0 bg-surface text-xs text-muted">
             <tr className="border-b border-line">
               <th className="px-3 py-1.5 text-left font-normal">{t('positions.colSymbol')}</th>
               <th className="px-3 py-1.5 text-right font-normal">{t('positions.colQuantity')}</th>
               <th className="px-3 py-1.5 text-right font-normal">{t('positions.colEntry')}</th>
               <th className="px-3 py-1.5 text-right font-normal">{t('positions.colPrice')}</th>
-              <th className="px-3 py-1.5 text-right font-normal">{t('positions.colValue')}</th>
+              <th className={cx('px-3 py-1.5 text-right font-normal', WIDE_ONLY)}>
+                {t('positions.colValue')}
+              </th>
               <th className="px-3 py-1.5 text-right font-normal">{t('positions.colPnl')}</th>
-              <th className="px-3 py-1.5 text-right font-normal">{t('positions.colOpened')}</th>
+              <th className={cx('px-3 py-1.5 text-right font-normal', WIDE_ONLY)}>
+                {t('positions.colOpened')}
+              </th>
               <th className="px-3 py-1.5">
                 <span className="sr-only">{t('positions.colAction')}</span>
               </th>

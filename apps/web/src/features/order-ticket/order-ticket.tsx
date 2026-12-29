@@ -1,7 +1,7 @@
 import { getInstrument, type OrderSide } from '@coin/shared';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ButtonPair } from '../../components/button-pair.js';
-import { TICKET_SECTION_ID } from '../../components/skip-link.js';
+import { TICKET_SECTION_ID } from '../../components/go-to-ticket.js';
 import { Button } from '../../components/ui/button.js';
 import { Field } from '../../components/ui/field.js';
 import { WarningText } from '../../components/warning-text.js';
@@ -49,6 +49,8 @@ const sender = createOrderSender({
  */
 export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
   const symbol = useUiStore((state) => state.symbol);
+  /** La columna de escritorio, con el ticket adentro, está oculta. */
+  const putAway = useUiStore((state) => isDesktop && !state.sideOpen);
   const tick = useMarketStore((state) => state.ticks[symbol]);
   const connected = useMarketStore((state) => state.connection === 'live');
   const symbolNow = useMarketStore((state) => symbolStateIn(state, symbol));
@@ -84,6 +86,12 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
     setConfirmSide(null);
     setResult(null);
   }, [symbol]);
+
+  // Quien oculta la columna no quiso confirmar. Si la confirmación siguiera abierta, al volver ya no
+  // tendría el foco, y Enter y Esc no le llegarían.
+  useEffect(() => {
+    if (putAway) setConfirmSide(null);
+  }, [putAway]);
 
   useEffect(() => {
     if (result?.view.state !== 'success') return;
@@ -132,7 +140,11 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
     setSendingSide(intent.side);
     const outcome = await sender.send(intent);
     setSendingSide(null);
-    if (outcome) setResult({ view: resultView(outcome), intent });
+    if (!outcome) return;
+    const view = resultView(outcome);
+    setResult({ view, intent });
+    // Si la columna se ocultó mientras se enviaba, vuelve: nadie puede creer que compró si no fue así.
+    if (view.state === 'error') useUiStore.setState({ sideOpen: true });
   }
 
   const blockedReason = (side: OrderSide): string | null => {

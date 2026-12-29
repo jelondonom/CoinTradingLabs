@@ -29,7 +29,7 @@ export function formatReturn(
   const value = `${digits}${NO_BREAK_SPACE}%`;
   if (units > 0) return { arrow: '▲', value: `+${value}`, tone: 'text-up' };
   if (units < 0) return { arrow: '▼', value: `−${value}`, tone: 'text-down' };
-  return { arrow: '', value, tone: '' };
+  return { arrow: '', value, tone: 'text-muted' };
 }
 
 /**

@@ -57,6 +57,9 @@ las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
 - Lo que el servidor no empuja se pide una vez por minuto, con hasta 5 s al azar para que no pidan todas
   las pantallas a la vez (`lib/refresh-each-minute.ts`): el resumen de 24 h, y el ranking mientras se vea
   el puesto propio.
+- En escritorio, la columna derecha lleva el ticket abajo y, encima, una pestaña por cada entrada de
+  `SIDE_PANELS` (`app.tsx`). Se puede ocultar para agrandar la gráfica, pero no se guarda: la página
+  siempre abre con el ticket a la vista.
 - Una orden market nunca envía precio.
 - La atribución a TradingView de Lightweight Charts no se quita: ni el logo de la gráfica ni el aviso
   (`app.chartNotice`), que va con el origen del precio en `components/page-notices.tsx`: en escritorio, en

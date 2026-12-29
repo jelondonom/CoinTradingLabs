@@ -2,8 +2,8 @@ import { CANDLE_INTERVALS, SYMBOLS } from '@coin/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AppView } from './app.js';
+import { TICKET_SECTION_ID } from './components/go-to-ticket.js';
 import { panelTabId } from './components/panel-tabs.js';
-import { TICKET_SECTION_ID } from './components/skip-link.js';
 import { priceSourceNote } from './features/order-ticket/price-source.js';
 import { t } from './i18n/index.js';
 
@@ -70,7 +70,11 @@ const BOTH_WIDTHS = [
 
 const WIDTHS = [
   { name: 'celular', isDesktop: false, expected: [...BOTH_WIDTHS, 'tab-trade'] },
-  { name: 'escritorio', isDesktop: true, expected: [...BOTH_WIDTHS, 'tab-ranking'] },
+  {
+    name: 'escritorio',
+    isDesktop: true,
+    expected: [...BOTH_WIDTHS, 'tab-watchlist', 'tab-ranking', 'sidebar-toggle'],
+  },
 ];
 
 describe('AppView: una sola copia de cada pieza que cambia con el ancho', () => {
@@ -100,12 +104,13 @@ describe('AppView: una sola copia de cada pieza que cambia con el ancho', () => 
     const desktop = render(true);
     expect(attribute(desktop, 'tab-positions', 'aria-pressed')).toBe('true');
     expect(attribute(desktop, 'tab-history', 'aria-pressed')).toBe('false');
-    expect(attribute(desktop, 'tab-ranking', 'aria-pressed')).toBe('false');
   });
 
-  it('la pestaña del ranking solo existe en escritorio (D-29); en celular va en la barra', () => {
-    expect(testIds(render(false))).not.toContain('tab-ranking');
-    expect(testIds(render(true))).toContain('tab-ranking');
+  it('en escritorio se abre con la columna derecha a la vista y Seguimiento elegido (R7)', () => {
+    const html = render(true);
+    expect(attribute(html, 'sidebar-toggle', 'aria-expanded')).toBe('true');
+    expect(attribute(html, 'tab-watchlist', 'aria-pressed')).toBe('true');
+    expect(attribute(html, 'tab-ranking', 'aria-pressed')).toBe('false');
   });
 
   it('el ranking arranca en "En vivo", sin lista ni "Tu puesto" hasta que responda el servidor', () => {
@@ -191,14 +196,14 @@ describe('AppView: accesibilidad', () => {
   it('un solo h1 y un h2 por sección (A8)', () => {
     const headings = (html: string) =>
       [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((match) => match[1]);
-    const common = [
-      'nav.markets',
-      'chart.title',
-      'ticket.title',
-      'tabs.positions',
-      'tabs.history',
-    ] as const;
-    const expected = [...common, 'ranking.title' as const].map((key) => t(key));
+    const expected = [
+      t('chart.title'),
+      t('tabs.positions'),
+      t('tabs.history'),
+      t('nav.markets'),
+      t('ranking.title'),
+      t('ticket.title'),
+    ];
     for (const { isDesktop } of WIDTHS) {
       const html = render(isDesktop);
       expect(count(html, '<h1')).toBe(1);

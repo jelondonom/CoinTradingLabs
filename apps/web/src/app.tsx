@@ -1,10 +1,12 @@
 import { useEffect, type ReactNode } from 'react';
+import type { IconName } from './assets/icons.js';
 import { ConnectionBanner } from './components/connection-status.js';
 import { ErrorBoundary } from './components/error-boundary.js';
+import { OpenTicketButton, SkipLink, TICKET_SECTION_ID } from './components/go-to-ticket.js';
 import { PageNotices } from './components/page-notices.js';
 import { PanelTabs } from './components/panel-tabs.js';
 import { RetryLine } from './components/retry-line.js';
-import { SkipLink, TICKET_SECTION_ID } from './components/skip-link.js';
+import { SideRail } from './components/side-rail.js';
 import { TopBar } from './components/top-bar.js';
 import { WarningStrip } from './components/warning-strip.js';
 import { AccountTab } from './features/account/account-tab.js';
@@ -13,8 +15,8 @@ import { redirectFor } from './features/auth/session-redirect.js';
 import { session } from './features/auth/session.js';
 import { ChartToolbar } from './features/chart/chart-toolbar.js';
 import { PriceChart } from './features/chart/price-chart.js';
+import { Ranking } from './features/leaderboard/ranking-view.js';
 import { OrderTicket } from './features/order-ticket/order-ticket.js';
-import { RankingControls, RankingView } from './features/leaderboard/ranking-view.js';
 import { PositionsPanel } from './features/positions/positions-panel.js';
 import { SymbolHeader } from './features/symbols/symbol-header.js';
 import { SymbolList } from './features/symbols/symbol-list.js';
@@ -31,7 +33,7 @@ import { useChartStore } from './stores/chart-store.js';
 import { useHistoryStore } from './stores/history-store.js';
 import { useLeaderboardStore } from './stores/leaderboard-store.js';
 import { useSessionStore } from './stores/session-store.js';
-import { useUiStore, type NavSection } from './stores/ui-store.js';
+import { useUiStore, type NavSection, type SideTab } from './stores/ui-store.js';
 
 const NAV: readonly NavSection[] = ['terminal', 'markets', 'ranking', 'account'];
 
@@ -76,6 +78,7 @@ function ChartBoundary({ message, children }: { message: MessageKey; children: R
  * con cada precio.
  */
 function ChartHeader({ isDesktop }: { isDesktop: boolean }) {
+  const ticketHidden = useUiStore((state) => isDesktop && !state.sideOpen);
   return (
     <div className="flex-none lg:flex lg:flex-wrap">
       <SymbolHeader isDesktop={isDesktop} className="lg:grow-[999] lg:basis-80" />
@@ -84,6 +87,11 @@ function ChartHeader({ isDesktop }: { isDesktop: boolean }) {
           <ChartToolbar />
         </ChartBoundary>
       </div>
+      {ticketHidden && (
+        <div className="flex items-center border-b border-line px-2">
+          <OpenTicketButton />
+        </div>
+      )}
     </div>
   );
 }
@@ -104,7 +112,8 @@ function BottomNav() {
           aria-current={section === nav ? 'page' : undefined}
           onClick={() => setNav(section)}
           className={cx(
-            'flex-1 text-xs',
+            // Con la letra muy grande, "Seguimiento" pasa a dos líneas en vez de sacar a "Cuenta".
+            'min-w-0 flex-1 text-xs wrap-break-word hyphens-auto',
             section === nav ? 'font-bold shadow-[inset_0_3px_0_var(--text)]' : 'text-muted',
           )}
         >
@@ -115,16 +124,53 @@ function BottomNav() {
   );
 }
 
+type SidePanel = {
+  tab: SideTab;
+  icon: IconName;
+  title: MessageKey;
+  /** La sección de celular que muestra lo mismo. */
+  nav?: NavSection;
+  content: (visible: boolean) => ReactNode;
+};
+
+/**
+ * Lo que va encima del ticket en escritorio (R7, D-41), en el orden de sus íconos. Gráficas suma aquí
+ * Objetos, con una línea.
+ */
+const SIDE_PANELS: readonly SidePanel[] = [
+  {
+    tab: 'watchlist',
+    icon: 'watchlist',
+    title: 'nav.markets',
+    nav: 'markets',
+    content: () => <SymbolList />,
+  },
+  {
+    tab: 'ranking',
+    icon: 'ranking',
+    title: 'ranking.title',
+    nav: 'ranking',
+    content: (visible) => <Ranking visible={visible} />,
+  },
+];
+
 /**
  * La terminal, sin efectos. `isDesktop` decide las piezas que cambian de forma con el ancho, para
  * que cada una exista una sola vez en la página. Los tests la dibujan en los dos anchos.
+ *
+ * Todas las secciones están siempre en la página, en el mismo orden, y la que no se ve queda oculta: al
+ * cambiar de sección o girar una tableta no se pierden la gráfica ni una orden en camino.
  */
 export function AppView({ isDesktop }: { isDesktop: boolean }) {
   const nav = useUiStore((state) => state.nav);
   const mobileTab = useUiStore((state) => state.mobileTab);
+  const sideTab = useUiStore((state) => state.sideTab);
+  const sideOpen = useUiStore((state) => state.sideOpen);
   const sessionStatus = useSessionStore((state) => state.status);
-  const onTerminal = nav === 'terminal';
-  const trading = mobileTab === 'trade';
+  const onTerminal = isDesktop || nav === 'terminal';
+  /** En celular, el ticket y las posiciones se turnan bajo la gráfica. */
+  const trading = !isDesktop && onTerminal && mobileTab === 'trade';
+  const ticketVisible = isDesktop ? sideOpen : trading;
 
   return (
     <div className="flex h-dvh flex-col bg-bg text-text">
@@ -132,38 +178,35 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
       <TopBar isDesktop={isDesktop} />
       <ConnectionBanner />
       <SessionBanner />
-      <main className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[260px_minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)_200px]">
-        <aside
-          className={cx(
-            nav === 'markets' ? 'flex' : 'hidden',
-            'min-h-0 flex-1 flex-col border-line lg:flex lg:border-r',
-          )}
-        >
-          <h2 className="sr-only">{t('nav.markets')}</h2>
-          <SymbolList />
-        </aside>
-
-        {/* En celular, la terminal llena la pantalla y los avisos quedan al bajar. */}
+      <main className="min-h-0 flex-1 overflow-y-auto">
         <div
-          className={cx(
-            onTerminal ? 'flex' : 'hidden',
-            'min-h-0 flex-1 flex-col overflow-y-auto lg:contents',
-          )}
+          className={
+            isDesktop
+              ? 'grid h-full grid-cols-[minmax(0,1fr)_auto_auto] grid-rows-[minmax(0,1fr)_minmax(0,auto)]'
+              : cx(
+                  'flex flex-col',
+                  // La terminal llena la pantalla y los avisos quedan al bajar. Operando, crece si el
+                  // ticket no cabe; en las otras pestañas, la lista se desplaza sola.
+                  trading ? 'min-h-full' : 'h-full',
+                  onTerminal && !trading && 'min-h-112',
+                )
+          }
         >
-          {/* Operando, crece si el ticket no cabe. En las otras pestañas, la lista se desplaza sola. */}
           <div
             className={cx(
-              trading ? 'min-h-full' : 'h-full min-h-112',
-              'flex flex-none flex-col lg:contents',
+              onTerminal ? 'flex' : 'hidden',
+              'min-h-0 flex-1 flex-col',
+              isDesktop && 'row-span-2',
             )}
           >
             <section
               id={CHART_SECTION_ID}
               tabIndex={-1}
               className={cx(
+                'flex flex-col bg-surface',
+                isDesktop && 'min-h-0 flex-1',
                 // `basis-0`: con la base automática, la gráfica no se achicaría cuando el ticket crece.
-                trading ? 'min-h-60 grow basis-0' : 'h-[28dvh] flex-none',
-                'flex flex-col bg-surface lg:h-auto lg:min-h-0',
+                !isDesktop && (trading ? 'min-h-60 grow basis-0' : 'h-[28dvh] flex-none'),
               )}
             >
               <h2 className="sr-only">{t('chart.title')}</h2>
@@ -178,46 +221,58 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
             {!isDesktop && <PanelTabs isDesktop={false} />}
 
             <section
-              id={TICKET_SECTION_ID}
-              tabIndex={-1}
-              className={cx(
-                trading ? 'block' : 'hidden',
-                'flex-none border-line bg-surface lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-l',
-              )}
-            >
-              <h2 className="sr-only">{t('ticket.title')}</h2>
-              {/* Abajo de la columna: así Comprar no se mueve cuando sale un resultado encima. */}
-              <div className="mt-auto border-line lg:border-t">
-                <OrderTicket isDesktop={isDesktop} />
-              </div>
-            </section>
-
-            <section
               className={cx(
                 trading ? 'hidden' : 'flex',
-                'min-h-0 flex-1 flex-col border-line lg:col-span-3 lg:flex lg:border-t',
+                'min-h-0 flex-col',
+                isDesktop ? 'h-50 flex-none border-t border-line' : 'flex-1',
               )}
             >
               <PositionsPanel isDesktop={isDesktop} />
             </section>
           </div>
-          {!isDesktop && <PageNotices />}
-        </div>
 
-        {!isDesktop && (
-          // Ranking de celular (P8). En escritorio va en una pestaña del panel inferior (D-29).
+          {SIDE_PANELS.map((panel) => {
+            const visible = isDesktop ? sideOpen && sideTab === panel.tab : nav === panel.nav;
+            return (
+              <div
+                key={panel.tab}
+                className={cx(
+                  visible ? 'flex' : 'hidden',
+                  'min-h-0 flex-1 flex-col',
+                  isDesktop && 'col-start-2 row-start-1 w-80 border-l border-line',
+                )}
+              >
+                {panel.content(visible)}
+              </div>
+            );
+          })}
+
+          {/* En escritorio va al pie de la columna: Comprar no se mueve cuando sale un resultado encima. */}
           <section
+            id={TICKET_SECTION_ID}
+            tabIndex={-1}
             className={cx(
-              nav === 'ranking' ? 'flex' : 'hidden',
-              'min-h-0 flex-1 flex-col bg-surface',
+              ticketVisible ? 'block' : 'hidden',
+              'flex-none bg-surface',
+              isDesktop &&
+                'col-start-2 row-start-2 min-h-0 w-80 overflow-y-auto border-t border-l border-line',
             )}
           >
-            <RankingControls isDesktop={false} />
-            <RankingView isDesktop={false} visible={nav === 'ranking'} />
+            <h2 className="sr-only">{t('ticket.title')}</h2>
+            <OrderTicket isDesktop={isDesktop} />
           </section>
-        )}
 
-        {!isDesktop && nav === 'account' && <AccountTab status={sessionStatus} />}
+          {isDesktop && (
+            <SideRail
+              tabs={SIDE_PANELS}
+              // `box-content`: los íconos miden los 52 px de la barra, y su línea va aparte.
+              className="col-start-3 row-span-2 row-start-1 box-content border-l border-line"
+            />
+          )}
+
+          {!isDesktop && nav === 'account' && <AccountTab status={sessionStatus} />}
+        </div>
+        {!isDesktop && onTerminal && <PageNotices />}
       </main>
       {isDesktop && <PageNotices />}
       <BottomNav />
@@ -249,8 +304,9 @@ export function RouteView({ route, isDesktop }: { route: Route; isDesktop: boole
 
 /**
  * WS de cuenta solo con sesión: abre al quedar `authenticated` y cierra con Salir o al vencer la
- * sesión (4401). Sin sesión, los datos de la cuenta quedan vacíos y la sección vuelve a ser la
- * terminal: en celular se sale desde "Cuenta", y quien entre después tiene que ver el ticket.
+ * sesión (4401). Sin sesión, los datos de la cuenta quedan vacíos y la terminal vuelve a como se abre:
+ * en celular se sale desde "Cuenta", y en escritorio la columna derecha pudo quedar oculta. Quien entre
+ * después tiene que ver el ticket.
  */
 export function useAccountFeed(): void {
   const authenticated = useSessionStore((state) => state.status === 'authenticated');
@@ -259,7 +315,7 @@ export function useAccountFeed(): void {
       useAccountStore.getState().reset();
       useHistoryStore.getState().reset();
       useLeaderboardStore.getState().reset();
-      useUiStore.getState().setNav('terminal');
+      useUiStore.getState().reset();
       return;
     }
     return startAccountFeed();
