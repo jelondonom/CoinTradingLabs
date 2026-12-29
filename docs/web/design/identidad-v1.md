@@ -4,8 +4,9 @@ Fecha: 2026-12-23 · Decisiones: D-38, D-39 y respuestas del Gerente a la tarea 
 
 Esta guía fija color, logo, letra, espacio y piezas. Se ve funcionando en
 [`docs/web/bocetos/identidad-v1.html`](../bocetos/identidad-v1.html): ábrela en el navegador, sin
-instalar nada. No define el orden de la pantalla: eso es el boceto de la terminal (tarea 3). Los
-valores están en `apps/web/src/index.css`; el logo, los íconos y las piezas, en
+instalar nada. El orden de la pantalla lo define el boceto de la terminal,
+[`docs/web/bocetos/terminal-v2.html`](../bocetos/terminal-v2.html), que el dueño del proyecto aprobó el
+2026-12-26. Los valores están en `apps/web/src/index.css`; el logo, los íconos y las piezas, en
 `apps/web/src/components/ui/`.
 
 Con `pnpm --filter @coin/web dev`, todas las piezas se ven en
@@ -28,17 +29,17 @@ Una terminal oscura y densa, con **un color para cada significado**:
 Las capturas del dueño del proyecto no están en el repo, porque son de un tercero. Esto es lo que
 pidió, con nuestras palabras, y cómo queda en lo nuestro.
 
-| Pedido                                 | Cómo queda aquí                                                                                                                      | Lo construye                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| R1 Todo crece igual con el zoom        | Medidas en `rem`; en `px` solo las líneas de 1 px y el trazo de la gráfica. La gráfica ocupa lo que sobra al abrir o cerrar el panel | Frontend Terminal                                 |
-| R2 Logo grande arriba a la izquierda   | Logo propio de 34 px de alto en escritorio y 30 px en celular                                                                        | Diseño UI (dibujo), Frontend Terminal (lugar)     |
-| R3 Máximo y mínimo visibles escritos   | Número en `--text` unido a la vela por una línea de 20 px. Se pone del lado donde haya espacio                                       | Gráficas                                          |
-| R4 Paneles de cualquier alto           | Divisor con agarradera, más un botón de ampliar que deja el panel solo                                                               | Gráficas                                          |
-| R5 Cada indicador con su eje Y         | Un panel, un eje, a la derecha. Si dos comparten panel, el segundo eje va a la izquierda                                             | Gráficas                                          |
-| R6 Ojo, engranaje y X                  | En cada fila de la leyenda. “Indicadores N” pliega y despliega la lista                                                              | Gráficas                                          |
-| R7 Barra derecha con íconos y pestañas | Carril de 52 px con un ícono por pestaña y panel de 320 px. En celular, el carril es una fila con nombres debajo de la gráfica       | Frontend Terminal                                 |
-| R8 Seguimiento                         | Categorías arriba. Cada fila: símbolo, nombre, mini-gráfica de 24 h, precio y cambio                                                 | Frontend Terminal; los datos, Datos de Mercado    |
-| R9 Árbol de objetos                    | Grupos “Gráfica principal”, “Dibujos” y “Panel N”. Su ojo es el mismo de la leyenda                                                  | Gráficas (contenido), Frontend Terminal (pestaña) |
+| Pedido                                 | Cómo queda aquí                                                                                                                       | Lo construye                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| R1 Todo crece igual con el zoom        | Medidas en `rem`; en `px` solo las líneas de 1 px y el trazo de la gráfica. La gráfica ocupa lo que sobra al abrir o cerrar el panel  | Frontend Terminal                                 |
+| R2 Logo grande arriba a la izquierda   | Logo propio de 34 px de alto en escritorio y 30 px en celular                                                                         | Diseño UI (dibujo), Frontend Terminal (lugar)     |
+| R3 Máximo y mínimo visibles escritos   | Número en `--text` unido a la vela por una línea de 20 px. Se pone del lado donde haya espacio                                        | Gráficas                                          |
+| R4 Paneles de cualquier alto           | Divisor con agarradera, más un botón de ampliar que deja el panel solo                                                                | Gráficas                                          |
+| R5 Cada indicador con su eje Y         | Un panel, un eje, a la derecha. Si dos comparten panel, el segundo eje va a la izquierda                                              | Gráficas                                          |
+| R6 Ojo, engranaje y X                  | En cada fila de la leyenda. “Indicadores N” pliega y despliega la lista. En celular salen al abrirla; en un panel, al tocar el nombre | Gráficas                                          |
+| R7 Barra derecha con íconos y pestañas | Carril de 52 px con un ícono por pestaña y panel de 320 px. En celular es la barra de abajo, con ícono y nombre                       | Frontend Terminal                                 |
+| R8 Seguimiento                         | Categorías arriba. Cada fila: símbolo, nombre, mini-gráfica de 24 h, precio y cambio                                                  | Frontend Terminal; los datos, Datos de Mercado    |
+| R9 Árbol de objetos                    | Grupos “Gráfica principal”, “Dibujos” y “Panel N”. Su ojo es el mismo de la leyenda                                                   | Gráficas (contenido), Frontend Terminal (pestaña) |
 
 No tomamos su nombre, logo, textos, íconos, ilustraciones ni colores: ningún valor de esta guía es
 igual a uno suyo. Tampoco sus barras en celular, que se cortan a 360 px. No entran ahora el libro de
@@ -49,6 +50,11 @@ igual a uno suyo. Tampoco sus barras en celular, que se cortan a 360 px. No entr
 El número entre paréntesis es el contraste más bajo sobre los tres fondos; en los indicadores, sobre
 `--surface`. El texto pide 4,5 y los bordes, líneas e íconos piden 3. Ninguna variable que ya existía
 cambia de nombre. En el código, cada una tiene su clase: `bg-brand`, `text-brand-text`, `border-line`.
+
+**Los valores van siempre como `#rrggbb`.** A `--accent`, `--line`, `--up` y `--down` la gráfica les agrega
+la transparencia al final: `#93bbfb` pasa a `#93bbfb55`. Con otro formato pinta un color equivocado y el
+navegador no da ningún error; por eso lo vigila `index.css.test.ts`. En esos cuatro tampoco sirve uno que
+se pueda acortar, como `#3355ff`: al compilar queda en `#35f`.
 
 ### Fondos y texto
 
@@ -166,7 +172,7 @@ salen al rehacer cada pantalla.
 - **Esquinas:** 4 px en botones y campos (`rounded-control`), 8 px en menús y diálogos
   (`rounded-overlay`). Los paneles no se redondean ni flotan: se separan con una línea `--line` de
   1 px.
-- **Alturas:** hoy hay siete, de 32 a 56 px. Quedan estas:
+- **Alturas:** solo estas. La V0.1 usaba siete, de 32 a 56 px.
 
 | Control                                    | Escritorio | Celular |
 | ------------------------------------------ | ---------- | ------- |
@@ -194,8 +200,8 @@ pantalla y al pasar el cursor.
 | Dibujo                      | `cursor`, `trend`, `horizontal`, `rectangle`, `fibonacci`, `lock`, `trash`                            |
 | Generales                   | `search`, `chevron-down`, `plus`, `sun`, `moon`, `warning`, `info`, `check`                           |
 
-Reemplazan los caracteres que hoy hacen de ícono (⚠, ⓘ, ✓, ✕ y ▾). ▲ y ▼ siguen como texto, pegados a
-la cifra.
+Reemplazan los caracteres que hacían de ícono en V0.1 (⚠, ⓘ, ✓, ✕ y ▾). ▲ y ▼ siguen como texto,
+pegados a la cifra.
 
 ## Estados
 
@@ -218,9 +224,7 @@ derecha (“Máximo 3”). Con la caja punteada, varias seguidas se verían más
 texto a la mitad, y en claro da 3,37 sobre `--surface`: no llega a 4,5.
 
 **Un error no va en rojo, y un “todo bien” no va en verde.** Verde y rojo son solo para el precio, las
-ganancias, Comprar y Vender. Hoy usan rojo para errores `retry-line.tsx`, `ranking-view.tsx`,
-`order-ticket.tsx`, `ticket-result.tsx` y `history-view.tsx`; y usan verde para decir que todo salió
-bien `ticket-result.tsx` y `connection-status.tsx`. Se cambian al rehacer cada pantalla.
+ganancias, Comprar y Vender. Las pantallas de V0.1 que aún lo hacen cambian al rehacerlas.
 
 ## Piezas
 
@@ -292,11 +296,13 @@ las usa.
   de la línea. La del último precio va rellena con `--up` o `--down` y el texto en `--surface`.
 - **No sirve la etiqueta automática de Lightweight Charts.** Elige sola blanco o negro, y da 3,15
   sobre `--down` en oscuro, 3,16 y 3,75 sobre `--chart-1`, y 4,10 sobre `--chart-4` en claro. Se
-  dibuja con `priceAxisViews()`, que deja elegir `textColor` y `backColor`.
+  dibuja con `priceAxisPaneViews()`: `priceAxisViews()` no deja poner el borde de 3 px.
 - **Paneles:** la librería ya trae `enableResize`, `separatorColor`, `separatorHoverColor` y
   `setHeight()`. En celular, la zona para arrastrar el divisor mide 44 px aunque se vea más delgada.
-- **Leyenda:** con fondo, para que se lea encima de las velas. En celular empieza plegada, y el ojo,
-  el engranaje y la X aparecen al tocar el nombre del indicador.
+- **Leyenda:** con fondo, para que se lea encima de las velas. En celular empieza plegada en
+  “Indicadores N”.
+- **En celular,** los paneles de indicadores y la barra de dibujo salen solo con la gráfica ampliada. En un
+  panel, el ojo, el engranaje y la X aparecen al tocar el nombre del indicador.
 - **Oculto:** ojo tachado y nombre en `--muted`, igual en la leyenda y en el árbol.
 - **Cambio de 0,00 %:** en `--muted` y sin flecha.
 - **Logo de TradingView:** la librería lo pone abajo a la izquierda del último panel, con 35 × 19 px.
@@ -319,9 +325,9 @@ Se entra en oscuro, y un botón pasa a claro (#153). El tema del sistema operati
 
 | Agente            | Qué necesita de aquí                                                                                  |
 | ----------------- | ----------------------------------------------------------------------------------------------------- |
-| Diseño UI         | Boceto de la terminal (tarea 3). Después valores, íconos, logo y componentes base (tarea 4)           |
+| Diseño UI         | Mantiene esta guía, los valores, el logo, los íconos y las piezas                                     |
 | Gráficas          | R3 a R6, contenido de R9, `--chart-1` a `--chart-6`, etiquetas del eje y repintado al cambiar el tema |
-| Frontend Terminal | R1, R2, R7, R8, botón de tema y errores sin rojo. Espera el boceto                                    |
+| Frontend Terminal | R1, R2, R7, R8 y errores sin rojo                                                                     |
 | Datos de Mercado  | Cambio de 24 h y puntos de la mini-gráfica (R8)                                                       |
 | Arquitecto        | Contrato de esos dos datos en `packages/shared/`                                                      |
 | QA                | Nombres `data-testid` de las piezas nuevas, y repetir estas medidas con la app real                   |
@@ -331,9 +337,10 @@ Se entra en oscuro, y un botón pasa a claro (#153). El tema del sistema operati
 - **Contraste:** fórmula de WCAG 2.x, truncado a dos decimales.
 - **Distancia:** OKLab × 100. Daltonismo simulado con Machado, Oliveira y Fernandes (2009), severidad
   completa.
-- **La muestra, en Chromium a 1280 × 800 y 360 × 740, en los dos temas:** todo el texto visible da 4,5
-  o más; de 50 a 400 % de zoom no hay scroll horizontal; en celular ningún control mide menos de
-  44 px; y el foco se ve en las 42 paradas del teclado.
+- **La página de muestra, en Chromium y WebKit a 1280 × 800 y 360 × 740, en los dos temas:** todo el
+  texto visible da 4,5 o más; de 50 a 400 % de zoom no hay scroll horizontal; en celular ningún control
+  mide menos de 44 px; y el foco se ve en cada parada del teclado. QA lo repite en el CI, menos el zoom y
+  solo en Chromium (`tests/e2e/screen-rules.spec.ts`).
 - **La app con estos valores (2026-12-25), en los mismos anchos y temas:** en 44 capturas, el texto con
   menos contraste da 5,85 en oscuro y 5,41 en claro. Con los de V0.1 daba 5,65 y 4,62. En el CI,
   `index.css.test.ts` vigila el contraste de cada variable.
@@ -345,5 +352,6 @@ Límites que conviene saber:
   para subir.
 - En oscuro, los colores 2, 4 y 6 son más claros de lo recomendado para áreas grandes. Por eso son
   solo para líneas.
-- La app todavía no usa el naranja ni los colores de indicadores. Su contraste está probado sobre los
-  fondos, no en una pantalla: se mide otra vez cuando se usen.
+- El contraste de las líneas de la gráfica sale de estos valores, no de la pantalla: van en un `canvas`,
+  y las pruebas no leen adentro.
+- Nada se probó en un iPhone real, en Firefox ni con el alto contraste de un Windows real.

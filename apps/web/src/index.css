@@ -4,8 +4,8 @@
  * Tokens de la identidad visual. Para qué sirve cada uno y su contraste medido están en
  * `docs/web/design/identidad-v1.md`. Las pantallas no escriben colores a mano.
  *
- * Todos van como `#rrggbb`: la gráfica lee `--up`, `--down`, `--accent`, `--muted` y `--line` por su
- * nombre, y a `--accent` le agrega la transparencia al final.
+ * Todos van como `#rrggbb`: la gráfica lee algunos por su nombre, y a varios les agrega la transparencia
+ * al final. Cuáles lee está en `docs/web/propiedad.md`.
  */
 
 /*
