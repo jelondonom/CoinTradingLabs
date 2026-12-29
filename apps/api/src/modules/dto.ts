@@ -43,6 +43,9 @@ export function toPositionDto(
     marketPrice: toNumber(valuation.marketPrice),
     unrealizedPnl: toNumber(valuation.unrealizedPnl),
     realizedPnl: toNumber(row.realizedPnl),
+    // D-42: `positions` todavía no guarda estas líneas.
+    stopLoss: null,
+    takeProfit: null,
     openedAt: row.openedAt.getTime(),
     updatedAt: row.updatedAt.getTime(),
   };

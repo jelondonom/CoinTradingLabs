@@ -20,7 +20,9 @@ export type AccountClientMessage = z.infer<typeof accountClientMessageSchema>;
 
 /**
  * Mensajes del servidor. Tras cada ejecución llegan, en este orden: `order.filled` u
- * `order.rejected`, `position.update` o `position.closed`, y `account.update`.
+ * `order.rejected`, `position.update` o `position.closed`, y `account.update`. Un stop loss o un
+ * take profit que se dispara envía lo mismo que un cierre manual; cambiar una línea envía
+ * `position.update` (D-42).
  * Entre ejecuciones el cliente recalcula el P&L no realizado con los ticks del WS de mercado.
  */
 export const accountServerMessageSchema = z.discriminatedUnion('type', [
