@@ -85,14 +85,14 @@ propuestas de seguimiento del Frontend (Q6, Q7).
 
 `nav-*` existe solo en celular (360 px). Las pestañas del panel tienen una sola copia
 (`apps/web/src/components/panel-tabs.tsx`): en celular, `tab-trade`, `tab-positions` y
-`tab-history`, bajo la gráfica; en escritorio, `tab-positions`, `tab-history` y `tab-ranking`, arriba
-del panel inferior. El ranking de escritorio va en esa pestaña (D-29).
+`tab-history`, bajo la gráfica; en escritorio, `tab-positions` y `tab-history`, arriba del panel
+inferior. `tab-ranking` va en la barra derecha de escritorio (D-41, #173).
 
 | `data-testid`                                               | Qué es                                       | Atributos                          | Propuso                         |
 | ----------------------------------------------------------- | -------------------------------------------- | ---------------------------------- | ------------------------------- |
 | `nav-terminal`, `nav-markets`, `nav-ranking`, `nav-account` | Botones de la barra inferior                 | `aria-current="page"` en el activo | QA                              |
 | `tab-trade`, `tab-positions`, `tab-history`                 | Pestañas del panel                           | `aria-pressed`                     | QA                              |
-| `tab-ranking`                                               | Pestaña "Ranking", solo en escritorio (D-29) | `aria-pressed`                     | QA (aplicada en la P8, PR #100) |
+| `tab-ranking`                                               | Pestaña "Ranking", solo en escritorio (D-41) | `aria-pressed`                     | QA (aplicada en la P8, PR #100) |
 
 ### Símbolos
 
@@ -112,7 +112,8 @@ del panel inferior. El ranking de escritorio va en esa pestaña (D-29).
 
 ### Gráfica de la V1.0
 
-Aprobados por el Gerente el 2026-12-23. Los propuso QA.
+Aprobados por el Gerente el 2026-12-23. Los propuso QA. Ya están en la web `indicator-<id>-<n>` e
+`indicator-value-<id>-<n>-<serie>` (#167).
 
 | `data-testid`                      | Qué es                                                 | Atributos                                                                                 |
 | ---------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
@@ -161,7 +162,8 @@ hay dentro del canvas.
 
 ### Paneles, leyenda y objetos de la V1.0
 
-Aprobados por el Gerente el 2026-12-26 (QA7). Los propuso QA y los aplica Gráficas + Indicadores.
+Aprobados por el Gerente el 2026-12-26 (QA7). Los propuso QA y los aplica Gráficas + Indicadores. Ya está
+en la web `pane-divider-<p>` (#167).
 `<p>` es el número del panel, el mismo de `data-pane`; `<id>` y `<n>`, los de `indicator-<id>-<n>`.
 
 | `data-testid`                                             | Qué es                                                               | Atributos                             |
@@ -189,8 +191,8 @@ Aprobados por el Gerente el 2026-12-26 (QA7). Los propuso QA y los aplica Gráfi
 ### Terminal de la V1.0
 
 Aprobados por el Gerente el 2026-12-26. Los propuso y los aplica Frontend Terminal, según
-[el boceto](../web/bocetos/terminal-v2.html); los atributos siguen las reglas 3, 4 y 7. `theme-toggle`
-ya está en la web (#153).
+[el boceto](../web/bocetos/terminal-v2.html); los atributos siguen las reglas 3, 4 y 7. Ya están todos en la
+web (#153, #164, #173 y #177), menos `tab-objects` y `chart-expand`.
 
 | `data-testid`               | Qué es                                                        | Atributos                                      |
 | --------------------------- | ------------------------------------------------------------- | ---------------------------------------------- |
@@ -218,8 +220,8 @@ ya está en la web (#153).
   en `ranking-me`.
 - **`chart-expand`** es el único nombre del botón "Ampliar la gráfica". `chart-maximize`, que venía en
   QA7, era para el mismo botón y no se usa: un elemento lleva un solo nombre.
-- **Cambian de lugar, con el mismo nombre:** `tab-ranking` pasa a la barra derecha de escritorio; en
-  celular, `logout` pasa a "Cuenta" y `theme-toggle`, a la barra de arriba.
+- **Cambian de lugar, con el mismo nombre:** en celular, `logout` pasa a "Cuenta" y `theme-toggle`, a la
+  barra de arriba.
 
 ### Ticket
 
@@ -254,9 +256,6 @@ del Gerente, 2026-12-10). Revisado contra `main` el 2026-12-12 (PR #73): `ticket
 | `account-balance`      | Saldo         | `data-value` | Frontend |
 | `account-equity`       | Equity        | `data-value` | Frontend |
 | `account-realized-pnl` | P&L realizado | `data-value` | QA       |
-
-Llegan con la tarea de la cuenta del Frontend, con datos del servidor. Hoy la barra de arriba
-muestra el saldo inicial fijo (100.000), no el real: ninguna prueba debe depender de esa barra.
 
 ### Posiciones
 
@@ -309,8 +308,8 @@ Los datos salen de `GET /leaderboard` (contrato 2.1, `leaderboardResponseSchema`
 - `ranking-me` sale de `me`, esté o no en el top. Si `me` está en el top, el contrato exige que sea
   igual a su fila de `rows` (P4.1).
 - Con `me = null` (la cuenta no tiene puesto en ese corte), `ranking-me` sigue en el DOM con
-  `data-state="no-rank"` y el texto "Aún no tienes puesto" (G1 del Gerente, 2026-12-03). Con puesto,
-  no lleva `data-state`.
+  `data-state="no-rank"` y un texto que lo dice (G1 del Gerente, 2026-12-03). Con puesto, no lleva
+  `data-state`.
 - Sin foto del corte (404), no hay lista ni `ranking-me`: sale `ranking-empty` con
   `data-state="not-taken"` (B1 del Gerente, 2026-12-13). No choca con Q7: `no-rank` es para una lista
   que existe y no trae a la cuenta (`me = null`); B1 es para cuando no hay lista. Revisado contra
@@ -369,7 +368,7 @@ ingreso.
 
 | Proyecto de Playwright | Tamaño   | Detalle                                                           |
 | ---------------------- | -------- | ----------------------------------------------------------------- |
-| Celular                | 360×740  | Chromium, pantalla táctil (`isMobile`, `hasTouch`)                |
+| Celular                | 360×740  | Chromium, pantalla táctil (`hasTouch`)                            |
 | Escritorio             | 1280×800 | Chromium                                                          |
 | Celular WebKit         | 360×740  | Fase 2: la cookie del login (D-04) se comporta distinto en WebKit |
 

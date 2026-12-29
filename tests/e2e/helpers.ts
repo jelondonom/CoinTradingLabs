@@ -31,6 +31,13 @@ export async function login(page: Page, code: string): Promise<void> {
   await expect(page).not.toHaveURL(/\/ingreso/);
 }
 
+/** Entra como invitado, sin gastar un ingreso, y espera la gráfica. */
+export async function enterAsGuest(page: Page): Promise<void> {
+  await page.goto('/ingreso');
+  await page.getByTestId('login-guest').click();
+  await expect(page.getByTestId('chart')).toHaveAttribute('data-state', 'ready');
+}
+
 /** Lee `data-value` como número (regla 4). Falla si no hay número. */
 export async function dataValue(locator: Locator): Promise<number> {
   const raw = await locator.getAttribute('data-value');

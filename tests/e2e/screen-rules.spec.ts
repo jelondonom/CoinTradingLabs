@@ -6,7 +6,16 @@
 import { randomUUID } from 'node:crypto';
 import { orderSchema } from '@coin/shared';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { SYMBOL, codeOf, isMobile, login, showPanel, showRanking } from './helpers.js';
+import {
+  SYMBOL,
+  codeOf,
+  enterAsGuest,
+  isMobile,
+  login,
+  showPanel,
+  showRanking,
+} from './helpers.js';
+import { openReferenceChart } from './reference-chart.js';
 import { installScreenRules, visiblePoints, walkFocus } from './screen-rules.js';
 
 const THEME_NAMES = { light: 'tema claro', dark: 'tema oscuro' } as const;
@@ -157,6 +166,23 @@ test('cada pantalla cabe a lo ancho, se lee en los dos temas y se puede tocar', 
     await expect(page.getByTestId('account-balance')).toBeVisible();
     await check('cuenta');
   });
+
+  if (!isMobile(testInfo)) {
+    await test.step('escritorio con la barra derecha oculta', async () => {
+      await page.getByTestId('sidebar-toggle').click();
+      await expectInFullView(page.getByTestId('ticket-open'), 'Operar');
+      await check('terminal sin la barra derecha');
+      await expectChartLogos(page);
+    });
+  }
+});
+
+test('gráfica con indicadores: la leyenda cabe, se lee y deja ver el logo', async ({
+  page,
+}, testInfo) => {
+  await openReferenceChart(page, [{ id: 'ema' }, { id: 'bollinger' }, { id: 'rsi' }]);
+  await checkScreen(page, testInfo, 'gráfica con indicadores');
+  await expectChartLogos(page);
 });
 
 test('teclado: el foco se ve en cada parada y Esc cancela sin perderlo', async ({
@@ -179,11 +205,13 @@ test('teclado: el foco se ve en cada parada y Esc cancela sin perderlo', async (
 
   // En celular los dos se alcanzan desde "Cuenta": el rediseño V1.0 pasa "Salir" a esa pestaña.
   const accountButtons = ['logout', 'theme-toggle'];
+  // En celular la lista es otra sección. La barra derecha es una sola parada: dentro se usan las flechas.
+  const sideButtons = [`symbol-favorite-${SYMBOL}`, 'tab-watchlist'];
 
   await test.step('terminal', async () => {
     await loginReady(page, codeOf(testInfo, 'keyboard'));
     await expectVisibleFocus(page, 'terminal', [
-      ...(isMobile(testInfo) ? [] : accountButtons),
+      ...(isMobile(testInfo) ? [] : [...accountButtons, ...sideButtons]),
       'chart-interval-1m',
       'ticket-amount',
       'ticket-quick-1000',
@@ -300,4 +328,27 @@ test('DEF-011: el texto de ejemplo de los campos se lee en los dos temas', async
   await expect(page.getByTestId('symbols-search')).toBeVisible();
   problems.push(...(await unreadablePlaceholders(page)));
   expect(problems).toEqual([]);
+});
+
+test('DEF-012: con la letra al 150 %, la página no es más ancha que la pantalla', async ({
+  page,
+}) => {
+  await enterAsGuest(page);
+  await page.addStyleTag({ content: 'html { font-size: 150% }' });
+  const [pageWidth, screenWidth] = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return [scrollWidth, clientWidth];
+  });
+  // En un celular la confirmación de la compra toma el ancho de la página: lo que sobra se corta.
+  expect(pageWidth).toBe(screenWidth);
+});
+
+test('DEF-013: con tres paneles de indicadores, la leyenda no tapa el logo de TradingView', async ({
+  page,
+}, testInfo) => {
+  // Lo que le queda a la página en un portátil de 1366×768. En celular no hay paneles.
+  if (!isMobile(testInfo)) await page.setViewportSize({ width: 1366, height: 633 });
+  await openReferenceChart(page, [{ id: 'rsi' }, { id: 'macd' }, { id: 'volume' }]);
+  test.fail(!isMobile(testInfo), 'DEF-013: la leyenda del último panel queda encima');
+  await expectChartLogos(page);
 });
