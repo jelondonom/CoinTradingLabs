@@ -139,6 +139,14 @@
       visibility: hidden;
     }
   }
+
+  /* En celular, el menú y el diálogo suben desde abajo. */
+  --animate-sheet: sheet 0.2s ease-out;
+  @keyframes sheet {
+    from {
+      translate: 0 100%;
+    }
+  }
 }
 
 body {
