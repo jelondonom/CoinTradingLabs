@@ -95,6 +95,101 @@ describe('gráfica guardada', () => {
   );
 });
 
+describe('cambios', () => {
+  /** Abre la gráfica con esos indicadores. `saved` lee lo que quedó guardado. */
+  async function openGiven(...indicators: object[]) {
+    const storage = storageWith(JSON.stringify({ indicators }));
+    const store = await openWith(storage);
+    return {
+      ...store.getState(),
+      now: () => store.getState(),
+      saved: () => JSON.parse(storage.getItem(KEY)!),
+    };
+  }
+
+  it('uno nuevo entra al final, con sus números iniciales y el primer color libre', async () => {
+    const { addIndicator, now, saved } = await openGiven(ema(50, 1), ema(100, 3));
+    addIndicator('bollinger');
+    const bollinger = { id: 'bollinger', params: { period: 20, multiplier: 2 }, color: 2 };
+    expect(now().indicators).toEqual([ema(50, 1), ema(100, 3), bollinger]);
+    expect(saved()).toEqual({ indicators: now().indicators, paneWeights: [3] });
+  });
+
+  it('caben seis', async () => {
+    const { addIndicator, now } = await openGiven();
+    for (let i = 0; i < 8; i++) addIndicator('sma');
+    expect(now().indicators.map(({ color }) => color)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('el que tiene panel recibe la misma parte del alto, aunque se hayan movido los divisores', async () => {
+    const { addIndicator, setPaneWeights, now } = await openGiven();
+    addIndicator('rsi');
+    expect(now().paneWeights).toEqual([3, 1]);
+    // El precio queda en la mitad del alto. Al llegar el segundo, este ocupa un quinto.
+    setPaneWeights([2, 2]);
+    addIndicator('macd');
+    expect(now().paneWeights).toEqual([2, 2, 1]);
+    setPaneWeights([10, 5, 5]);
+    addIndicator('adx');
+    expect(now().paneWeights).toEqual([10, 5, 5, 4]);
+  });
+
+  it('al quitar uno se va su panel, y los demás no cambian', async () => {
+    const { removeIndicator, setPaneWeights, now, saved } = await openGiven(
+      { id: 'rsi', color: 1 },
+      ema(20, 2),
+      { id: 'volume', color: 3 },
+      { id: 'adx', color: 4 },
+    );
+    setPaneWeights([4, 1, 2, 3]);
+    removeIndicator(3);
+    expect(now().indicators.map(({ color }) => color)).toEqual([1, 2, 4]);
+    expect(now().paneWeights).toEqual([4, 1, 3]);
+    removeIndicator(2);
+    expect(now().paneWeights).toEqual([4, 1, 3]);
+    expect(saved().paneWeights).toEqual([4, 1, 3]);
+  });
+
+  it('cambia los números de uno solo, o lo oculta, y al recargar sigue igual', async () => {
+    const { changeIndicator, saved } = await openGiven(ema(20, 1), ema(20, 2));
+    changeIndicator(2, { params: { period: 50 } });
+    changeIndicator(1, { hidden: true });
+    const hidden = saved();
+    changeIndicator(1, { hidden: false });
+    const shown = saved();
+    expect((await load(hidden)).indicators).toEqual([{ ...ema(20, 1), hidden: true }, ema(50, 2)]);
+    expect((await load(shown)).indicators).toEqual([ema(20, 1), ema(50, 2)]);
+  });
+
+  it('un indicador guardado con "hidden" raro se ve', async () => {
+    const { indicators } = await load({ indicators: [{ ...ema(20, 1), hidden: 'sí' }] });
+    expect(indicators).toEqual([ema(20, 1)]);
+  });
+
+  it('un panel ampliado no se guarda', async () => {
+    const { setSoloPane, setPaneWeights, now, saved } = await openGiven({ id: 'rsi', color: 1 });
+    setSoloPane(1);
+    setPaneWeights([2, 2]);
+    expect(now().soloPane).toBe(1);
+    expect(Object.keys(saved())).toEqual(['indicators', 'paneWeights']);
+  });
+
+  it('se vuelven a ver todos si se quita el ampliado o llega otro panel, y nada más', async () => {
+    const given = [{ id: 'rsi', color: 1 }, ema(20, 2), { id: 'adx', color: 3 }];
+    const { setSoloPane, addIndicator, removeIndicator, now } = await openGiven(...given);
+    setSoloPane(1);
+    addIndicator('sma');
+    removeIndicator(2);
+    removeIndicator(3);
+    expect(now().soloPane).toBe(1);
+    addIndicator('volume');
+    expect(now().soloPane).toBeNull();
+    setSoloPane(1);
+    removeIndicator(1);
+    expect(now().soloPane).toBeNull();
+  });
+});
+
 describe('altos de los paneles', () => {
   it('quedan guardados con sus indicadores', async () => {
     const storage = storageWith(JSON.stringify({ indicators: [{ id: 'rsi' }, ema(50, 3)] }));

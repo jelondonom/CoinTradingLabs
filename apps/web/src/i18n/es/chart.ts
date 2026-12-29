@@ -10,6 +10,8 @@ export const chart = {
   'chart.label': 'Gráfica de precios de {symbol}',
   'chart.divider': 'Alto del panel de {name}',
   'chart.dividerHint': 'Arrastra para cambiar el alto',
+  'chart.solo': 'Ver solo {name}',
+  'chart.price': 'el precio',
 
   'indicators.title': 'Indicadores',
   'indicators.insufficient': 'Faltan velas',
@@ -34,4 +36,38 @@ export const chart = {
   'indicators.squeeze.on': 'con compresión',
   'indicators.squeeze.off': 'sin compresión',
   'indicators.volumeSource': 'Negociado en Binance',
+
+  'indicators.count': 'Indicadores {count}',
+  'indicators.show': 'Ver {name}',
+  'indicators.settings': 'Ajustes de {name}',
+  'indicators.remove': 'Quitar {name}',
+
+  // El menú.
+  'indicators.search': 'Buscar indicador',
+  'indicators.notFound': 'Ningún indicador se llama “{query}”.',
+  'indicators.placed': 'En la gráfica',
+  'indicators.full': 'Máximo {max}',
+  'indicators.wideOnly': 'Solo en computador',
+  'indicators.about.sma': 'Media móvil simple',
+  'indicators.about.ema': 'Media móvil exponencial',
+  'indicators.about.bollinger': 'Bandas de volatilidad',
+  'indicators.about.rsi': 'Índice de fuerza relativa',
+  'indicators.about.macd': 'Convergencia de medias',
+  'indicators.about.adx': 'Fuerza de la tendencia',
+  'indicators.about.squeeze': 'Momentum y compresión',
+  'indicators.about.volume': 'Cuánto se movió en cada vela',
+
+  // Los ajustes.
+  'indicators.param.period': 'Cantidad de velas',
+  'indicators.param.multiplier': 'Desviaciones',
+  'indicators.param.fast': 'Velas de la media rápida',
+  'indicators.param.slow': 'Velas de la media lenta',
+  'indicators.param.signal': 'Velas de la señal',
+  'indicators.param.bands': 'Ancho de Bollinger',
+  'indicators.param.channel': 'Ancho de Keltner',
+  'indicators.range': 'De {min} a {max}.',
+  'indicators.wrongWhole': 'Escribe un número entero de {min} a {max}.',
+  'indicators.wrong': 'Escribe un número de {min} a {max}.',
+  'indicators.cancel': 'Cancelar',
+  'indicators.apply': 'Aplicar',
 } as const;

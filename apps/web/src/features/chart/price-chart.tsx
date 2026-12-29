@@ -22,12 +22,18 @@ import { areaColors, candleColors, layoutColors, lineColors, readColors } from '
 import { ChartPanes } from './chart-panes.js';
 import { createIndicatorLayer, type IndicatorLayer } from './indicator-layer.js';
 import { createHistoryLoader, isReconnect } from './load-history.js';
-import { placeIndicators } from './placed-indicator.js';
+import { findSoloPane, placeIndicators } from './placed-indicator.js';
 import { createExtremes, createLastPrice, type PriceSeries } from './price-marks.js';
 import { createReadings } from './readings.js';
 
 /** Velas de margen entre la última y el eje. */
 const RIGHT_OFFSET = 6;
+
+/**
+ * Los altos con el panel de un indicador ampliado. El del precio no se puede quitar, porque sus velas
+ * ponen las horas: queda en los 2 px que la librería da como mínimo.
+ */
+const SOLO_WEIGHTS = [1e-4, 1];
 
 /** Gráfica del símbolo activo. Los precios en vivo entran con `series.update()`, sin React. */
 export function PriceChart() {
@@ -35,14 +41,22 @@ export function PriceChart() {
   const interval = useChartStore((state) => state.interval);
   const chartType = useChartStore((state) => state.chartType);
   const saved = useChartStore((state) => state.indicators);
+  const soloPane = useChartStore((state) => state.soloPane);
   // En celular no caben los paneles: salen con la gráfica ampliada (R4).
   const withPanes = useMediaQuery(DESKTOP_QUERY);
   const indicators = useMemo(() => placeIndicators(saved, withPanes), [saved, withPanes]);
+  const solo = findSoloPane(indicators, soloPane);
+  /** Los que se pintan. */
+  const shown = useMemo(
+    () => (solo === null ? indicators : indicators.filter(({ pane }) => pane === solo)),
+    [indicators, solo],
+  );
   const [readings] = useState(createReadings);
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const layerRef = useRef<IndicatorLayer | null>(null);
-  const priceLegendRef = useRef<HTMLUListElement>(null);
+  const priceRef = useRef<PriceSeries | null>(null);
+  const legendHeightRef = useRef(0);
   const [axes, setAxes] = useState({ paneWidth: 0, timeAxis: 0 });
   const [hasHistory, setHasHistory] = useState(false);
   /** Símbolo y temporalidad con el historial completo en el buffer: cambiar el tipo no lo repide. */
@@ -50,6 +64,21 @@ export function PriceChart() {
 
   const resizePanes = useCallback((weights: readonly number[]) => {
     chartRef.current?.panes().forEach((pane, i) => pane.setStretchFactor(weights[i] ?? 1));
+  }, []);
+
+  /** Las velas le dejan su lugar a la leyenda, también cuando se pliega o se despliega. */
+  const followLegend = useCallback((legend: HTMLDivElement | null) => {
+    if (!legend) return;
+    const observer = new ResizeObserver(() => {
+      legendHeightRef.current = legend.offsetHeight;
+      // Aunque no cambie nada, la librería calcula otra vez la escala.
+      priceRef.current?.applyOptions({});
+    });
+    observer.observe(legend);
+    return () => {
+      observer.disconnect();
+      legendHeightRef.current = 0;
+    };
   }, []);
 
   useEffect(() => {
@@ -118,9 +147,10 @@ export function PriceChart() {
     const history = candleBuffer.get(symbol);
     let colors = readColors(container);
     const addMarks = (series: PriceSeries) => {
+      priceRef.current = series;
       const getLast = () => candleBuffer.get(symbol).at(-1);
       series.attachPrimitive(createLastPrice(chart, series, getLast, () => colors));
-      const getLegendHeight = () => priceLegendRef.current?.offsetHeight ?? 0;
+      const getLegendHeight = () => legendHeightRef.current;
       series.attachPrimitive(createExtremes(chart, series, () => colors, getLegendHeight));
     };
 
@@ -219,9 +249,10 @@ export function PriceChart() {
     if (!chart || !container) return;
 
     const getColors = () => readColors(container);
-    const layer = createIndicatorLayer({ chart, indicators, symbol, readings, getColors });
+    const layer = createIndicatorLayer({ chart, indicators: shown, symbol, readings, getColors });
     layerRef.current = layer;
-    resizePanes(useChartStore.getState().paneWeights);
+    priceRef.current?.applyOptions({ visible: !solo });
+    resizePanes(solo ? SOLO_WEIGHTS : useChartStore.getState().paneWeights);
     const candles = candleBuffer.get(symbol);
     // Mientras no llegue el historial faltan velas: los valores que dependen de ellas serían falsos.
     const loaded = loadedRef.current === `${symbol}:${interval}`;
@@ -237,7 +268,7 @@ export function PriceChart() {
       layerRef.current = null;
       if (chartRef.current === chart) layer.remove();
     };
-  }, [symbol, interval, chartType, indicators, readings, resizePanes]);
+  }, [symbol, interval, chartType, shown, solo, readings, resizePanes]);
 
   return (
     // `isolate`: el `z-index` del divisor no sale de aquí, y no tapa un menú abierto encima.
@@ -254,13 +285,15 @@ export function PriceChart() {
       />
       <ChartPanes
         indicators={indicators}
+        solo={solo}
         symbol={symbol}
         readings={readings}
         axes={axes}
-        priceLegendRef={priceLegendRef}
+        priceLegendRef={followLegend}
         onResize={resizePanes}
       >
-        {!hasHistory && <p className="mx-4 mt-3 text-center text-muted">{t('chart.building')}</p>}
+        {/* A los lados queda libre más que el ancho del logo de TradingView. */}
+        {!hasHistory && <p className="mx-12 mt-3 text-center text-muted">{t('chart.building')}</p>}
       </ChartPanes>
     </div>
   );

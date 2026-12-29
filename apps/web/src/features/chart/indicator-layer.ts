@@ -59,10 +59,13 @@ function createPiece(
   /** Posición de la primera vela de `candles` en la gráfica. */
   firstLogical: () => number,
 ) {
-  const { id, params, pane } = indicator;
+  const { id, params, hidden = false } = indicator;
   const { lines, create } = INDICATORS[id];
+  // Con su panel ampliado los demás no están: el suyo es el que sigue al del precio.
+  const pane = Math.min(indicator.pane, chart.panes().length);
   const format = valueFormat(id, getInstrument(symbol).pricePrecision);
-  const quiet = QUIET.has(id);
+  // Con todo oculto, la librería inventaría una escala de −0,5 a 0,5.
+  const quiet = QUIET.has(id) || hidden;
   const levels = id === 'rsi' ? RSI_LEVELS : [];
   const offset = new Date().getTimezoneOffset();
   let calculator = create(params);
@@ -75,6 +78,7 @@ function createPiece(
   };
 
   const options = {
+    visible: !hidden,
     lastValueVisible: false,
     priceLineVisible: false,
     priceFormat: {
@@ -156,9 +160,10 @@ function createPiece(
           : colors()[lineToken(indicator, line)];
         return [{ value, text: format.formatter(value), color }];
       });
-    front.attachPrimitive(createPaneMarks(chart, front, levels, getLabels, colors));
+    // La librería seguiría pintando las marcas de una serie oculta.
+    if (!hidden) front.attachPrimitive(createPaneMarks(chart, front, levels, getLabels, colors));
   }
-  if (id === 'squeeze') {
+  if (id === 'squeeze' && !hidden) {
     const getSqueeze = () => {
       const first = firstLogical();
       return (logical: number) => points[logical - first]?.squeeze;

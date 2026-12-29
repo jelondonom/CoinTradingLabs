@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChartIndicator } from '../../stores/chart-store.js';
-import { indicatorName, placeIndicators } from './placed-indicator.js';
+import { findSoloPane, indicatorName, placeIndicators } from './placed-indicator.js';
 
 const make = (id: ChartIndicator['id'], params = {}): ChartIndicator => ({ id, params, color: 1 });
 
@@ -24,6 +24,30 @@ describe('placeIndicators', () => {
       ['ema-1', 0],
       ['ema-2', 0],
     ]);
+  });
+});
+
+describe('findSoloPane', () => {
+  const indicators: ChartIndicator[] = [
+    { ...make('ema'), color: 1 },
+    { ...make('rsi'), color: 2 },
+    { ...make('macd'), color: 3 },
+  ];
+  const wide = placeIndicators(indicators, true);
+
+  it('dice qué panel es el del indicador de ese color, o el del precio', () => {
+    expect([null, 0, 2, 3].map((pane) => findSoloPane(wide, pane as 0 | null))).toEqual([
+      null,
+      0,
+      1,
+      2,
+    ]);
+  });
+
+  it('si ese panel no está en la pantalla, se ven todos', () => {
+    // El 1 va sobre el precio, y el 6 no lo tiene nadie.
+    expect([findSoloPane(wide, 1), findSoloPane(wide, 6)]).toEqual([null, null]);
+    expect(findSoloPane(placeIndicators(indicators, false), 2)).toBeNull();
   });
 });
 

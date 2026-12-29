@@ -21,6 +21,8 @@ type PaneDividerProps = {
   name: string;
   /** Su alto, en % de los paneles. */
   share: number;
+  /** Los píxeles que deja libres a la izquierda, si ahí está el logo de TradingView. */
+  left?: number;
   /** `delta` son los píxeles que lleva hacia abajo. `done`, que ya se soltó. */
   onMove: (delta: number, done: boolean) => void;
 };
@@ -29,7 +31,7 @@ type PaneDividerProps = {
  * El divisor de arriba de un panel: se arrastra con el ratón o con el dedo, y con el teclado se mueve
  * con las flechas. Se ve de 9 px; con el dedo, la zona que lo agarra mide 44.
  */
-export function PaneDivider({ pane, name, share, onMove }: PaneDividerProps) {
+export function PaneDivider({ pane, name, share, left, onMove }: PaneDividerProps) {
   const drag = useRef<{ from: number; delta: number }>(null);
 
   const start = (event: PointerEvent<HTMLElement>) => {
@@ -69,6 +71,7 @@ export function PaneDivider({ pane, name, share, onMove }: PaneDividerProps) {
         onPointerMove={move}
         onLostPointerCapture={end}
         onKeyDown={press}
+        style={{ left }}
         className="group pointer-events-auto absolute inset-x-0 top-1/2 flex h-[0.5625rem] -translate-y-1/2 cursor-row-resize touch-none items-center focus-visible:-outline-offset-2! pointer-coarse:h-11"
       >
         <span className="flex h-[0.5625rem] flex-1 items-center justify-center border-y border-line bg-bg group-hover:bg-raised">

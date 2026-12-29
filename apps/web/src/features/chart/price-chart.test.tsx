@@ -5,12 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand';
 import type { CandlesRequest } from '../../lib/api/coin-api.js';
 import { candleBuffer } from '../../lib/ws/market-feed.js';
-import { useChartStore, type ChartIndicator, type ChartType } from '../../stores/chart-store.js';
+import {
+  PRICE_PANE,
+  useChartStore,
+  type ChartIndicator,
+  type ChartType,
+  type SoloPane,
+} from '../../stores/chart-store.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useThemeStore } from '../../stores/theme-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
 import { mount } from '../../testing/fake-dom.js';
 import { drawOn } from './fake-canvas.js';
+import { stubSize } from './fake-size.js';
 import { RECONNECT_JITTER_MS } from './load-history.js';
 import { PriceChart } from './price-chart.js';
 
@@ -23,7 +30,12 @@ const { library, screen, getCandles } = vi.hoisted(() => ({
     series: [] as object[],
     primitives: [] as ISeriesPrimitive[],
     /** Las series, en el orden en que quedan pintadas, y cuántas velas tiene cada una. */
-    drawn: [] as { type: string; pane: number | undefined; candles: number }[],
+    drawn: [] as {
+      type: string;
+      pane: number | undefined;
+      candles: number;
+      options: { visible: boolean };
+    }[],
     /** El alto que se le dio a cada panel, y si se queda aunque no tenga series. */
     weights: [] as number[],
     kept: [] as boolean[],
@@ -47,13 +59,17 @@ vi.mock('lightweight-charts', () => ({
       applyOptions: (changes: object) => library.chart.push(changes),
       addSeries: (type: string, seriesOptions: object, pane?: number) => {
         library.series.push(seriesOptions);
-        const drawn = { type, pane, candles: 0 };
+        const drawn = { type, pane, candles: 0, options: { visible: true, ...seriesOptions } };
         library.drawn.push(drawn);
         return {
           drawn,
+          options: () => drawn.options,
           setData: ({ length }: unknown[]) => (drawn.candles = length),
           update: () => undefined,
-          applyOptions: (changes: object) => library.series.push(changes),
+          applyOptions: (changes: object) => {
+            library.series.push(changes);
+            Object.assign(drawn.options, changes);
+          },
           attachPrimitive: (primitive: ISeriesPrimitive) => library.primitives.push(primitive),
           priceToCoordinate: () => 50,
           priceFormatter: () => ({ format: String }),
@@ -129,6 +145,7 @@ const setConnection = (connection: 'live' | 'reconnecting') =>
 const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
 
 let page: Awaited<ReturnType<typeof mount>>;
+let resize: ReturnType<typeof stubSize>;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -148,6 +165,7 @@ beforeEach(() => {
     fontSize: '11px',
     getPropertyValue: (name: string) => ` ${useThemeStore.getState().theme}${name}`,
   }));
+  resize = stubSize({ clientHeight: 500, offsetHeight: 52 });
 });
 
 afterEach(async () => {
@@ -276,8 +294,9 @@ describe('PriceChart: indicadores', () => {
   const ema1 = () => page.byTestId('indicator-ema-1')?.attributes.get('data-state');
   const value = () => page.byTestId('indicator-value-ema-1-value')?.attributes.get('data-value');
 
-  /** Tipo y panel de cada serie. */
-  const drawn = () => library.drawn.map(({ type, pane }) => [type, pane]);
+  /** Tipo y panel de cada serie que se ve. */
+  const drawn = () =>
+    library.drawn.filter(({ options }) => options.visible).map(({ type, pane }) => [type, pane]);
 
   beforeEach(() => useChartStore.setState({ indicators: [ema, volume], paneWeights: [2, 1.5] }));
 
@@ -311,25 +330,82 @@ describe('PriceChart: indicadores', () => {
     expect(library.kept).toEqual([true]);
   });
 
-  it('la leyenda no tapa el eje de precios, y las velas le dejan su lugar', async () => {
+  it('lo que va encima no tapa el eje de precios', async () => {
     page = await mount(<PriceChart />);
-    const legend = page.byTestId('indicator-ema-1')!.parentNode!;
-    expect(legend.style).toEqual({ maxWidth: '360px' });
+    const pane = page.byTestId('indicators-legend')!.parentNode!.parentNode!;
+    expect(pane.style).toEqual({ width: '360px' });
     library.width = 700;
     await act(async () => library.sizeListeners.forEach((listener) => listener()));
-    expect(legend.style).toEqual({ maxWidth: '700px' });
+    expect(pane.style).toEqual({ width: '700px' });
+  });
 
-    // 52 px de la leyenda y 7,5 del número del máximo, menos el 20 % que ya queda libre.
-    Object.assign(legend, { offsetHeight: 52 });
+  it('las velas le dejan su lugar a la leyenda mientras esté', async () => {
+    page = await mount(<PriceChart />);
     const [, extremes] = library.primitives;
-    const { margins } = extremes!.autoscaleInfo!(0 as never, 9 as never)!;
-    expect(margins?.above).toBe(19.5);
+    const above = () => extremes!.autoscaleInfo!(0 as never, 9 as never)!.margins?.above;
+    // 52 px de la leyenda y 7,5 del número del máximo, menos el 20 % que ya queda libre.
+    expect(above()).toBe(19.5);
+    await resize({ clientHeight: 500, offsetHeight: 42 });
+    expect(above()).toBe(9.5);
+    // Con esto la librería calcula otra vez la escala, sin esperar un precio.
+    expect(library.series.at(-1)).toEqual({});
+    await act(async () => useChartStore.getState().removeIndicator(ema.color));
+    expect(above()).toBe(0);
+  });
+
+  it('al cerrarse, ya nadie mide la leyenda ni los paneles', async () => {
+    page = await mount(<PriceChart />);
+    expect(await resize({ clientHeight: 400, offsetHeight: 52 })).toBe(2);
+    await page.unmount();
+    expect(await resize({ clientHeight: 300, offsetHeight: 52 })).toBe(0);
+  });
+
+  it('uno oculto no se pinta, y sigue en la leyenda con su valor', async () => {
+    respondWith(1, 2, 3, 4);
+    page = await mount(<PriceChart />);
+    await act(async () => useChartStore.getState().changeIndicator(ema.color, { hidden: true }));
+    expect(drawn()).toEqual([['candles', undefined]]);
+    expect([ema1(), value()]).toEqual(['ready', '105']);
+  });
+
+  it('al ampliar un panel queda solo el suyo, también después de cambiar el tipo', async () => {
+    screen.desktop = true;
+    page = await mount(<PriceChart />);
+    const show = (pane: SoloPane | null) =>
+      act(async () => useChartStore.getState().setSoloPane(pane));
+    const all = [
+      ['candles', undefined],
+      ['line', 0],
+      ['bars', 1],
+    ];
+    expect(drawn()).toEqual(all);
+
+    await show(volume.color);
+    expect(drawn()).toEqual([['bars', 1]]);
+    // El del precio no se puede quitar: queda en el mínimo de la librería.
+    expect(library.weights[0]! / library.weights[1]!).toBeLessThan(0.001);
+    await act(async () => useChartStore.getState().setChartType('line'));
+    expect(drawn()).toEqual([['bars', 1]]);
+    await act(async () => useChartStore.getState().setChartType('candles'));
+
+    await show(null);
+    expect(drawn()).toEqual(all);
+    expect(library.weights).toEqual([2, 1.5]);
+
+    await show(PRICE_PANE);
+    expect(drawn()).toEqual(all.slice(0, 2));
+    expect(library.weights).toEqual([2, 1.5]);
   });
 
   it('en celular no hay paneles ni divisores', async () => {
     page = await mount(<PriceChart />);
-    const testIds = page.testIds().filter((testId) => /^(pane|indicator)-/.test(testId));
-    expect(testIds).toEqual(['indicator-ema-1', 'indicator-value-ema-1-value']);
+    const testIds = page.testIds().filter((testId) => /^(pane-|indicator-.*-\d$)/.test(testId));
+    expect(testIds).toEqual([
+      'indicator-ema-1',
+      'indicator-toggle-ema-1',
+      'indicator-settings-ema-1',
+      'indicator-remove-ema-1',
+    ]);
   });
 
   it('esperan el historial: con las velas en vivo solas, el valor sería otro', async () => {
