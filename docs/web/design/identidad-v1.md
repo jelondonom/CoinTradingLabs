@@ -185,7 +185,7 @@ salen al rehacer cada pantalla.
 
 ## Íconos
 
-Son 31 dibujos propios en una cuadrícula de 20, con trazo de 1,5 y puntas rectas, como el corte de la C.
+Son dibujos propios en una cuadrícula de 20, con trazo de 1,5 y puntas rectas, como el corte de la C.
 Se ponen con `<Icon name="eye" />`, toman el color del texto y miden 14, 16, 18, 20 o 22 px (`size`).
 
 El ícono es solo dibujo. Un botón que no tiene más que un ícono lleva su nombre para el lector de
@@ -197,11 +197,15 @@ pantalla y al pasar el cursor.
 | Barra lateral de escritorio | `watchlist` (Seguimiento), `objects`, `ranking`, `panel-hide`, `panel-show`                           |
 | Barra de abajo, en celular  | `candles` (Terminal), `watchlist`, `ranking`, `account`                                               |
 | Lista de símbolos           | `star` y `star-filled` (favorito)                                                                     |
-| Dibujo                      | `cursor`, `trend`, `horizontal`, `rectangle`, `fibonacci`, `lock`, `trash`                            |
+| Dibujo                      | `cursor`, `trend`, `horizontal`, `rectangle`, `fibonacci`, `lock`, `trash`, `broom`                   |
 | Generales                   | `search`, `chevron-down`, `plus`, `sun`, `moon`, `warning`, `info`, `check`                           |
 
 Reemplazan los caracteres que hacían de ícono en V0.1 (⚠, ⓘ, ✓, ✕ y ▾). ▲ y ▼ siguen como texto,
 pegados a la cifra.
+
+Para borrar dibujos hay dos: `trash` borra el elegido y `broom`, todos los de la gráfica. En el boceto solo
+está la papelera, y borra todos. Se separaron porque la barra lleva los dos botones (`drawing-delete` y
+`drawings-clear`), y con dos papeleras iguales un error los borraría todos.
 
 ## Estados
 
