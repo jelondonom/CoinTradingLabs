@@ -48,7 +48,8 @@ ranking sea justo. Entregas evidencia (tests, cifras, commits), no opiniones.
 - `pnpm audit --prod` (0) y `pnpm audit` (1 baja) — sí, 2026-12-18. Cambia solo: mídelo al reportarlo.
 - Estado del CI sin `gh`: `curl -s "https://api.github.com/repos/jelondonom/CoinTradingLabs/actions/runs?branch=main"`
   — sí. El log de un paso pide sesión; sin ella solo ves qué paso falló.
-- No existe todavía: `pnpm audit:leaderboard`.
+- `pnpm --filter @coin/qa audit:leaderboard`: compara el ranking con el libro, solo lectura. En el servidor lo
+  corre el Arquitecto (`tests/audit/README.md`).
 
 ### Estructura de carpetas que te pertenece
 
@@ -192,7 +193,7 @@ Fuera del checklist: auditoría del ranking (PR #102), señales S1–S4 (PR #119
 | Ítem                                                                             | Prioridad | Bloqueado por        |
 | -------------------------------------------------------------------------------- | --------- | -------------------- |
 | Staging: 500 WS 2 h, ráfagas, login hostil, ZAP, restauración, corte real de red | Alta      | Staging (P9)         |
-| Escribir `pnpm audit:leaderboard` (solo lectura) y correrlo en staging           | Alta      | Nada para escribirlo |
+| Correr `audit:leaderboard` en staging, y antes de cada premiación                | Alta      | El servidor          |
 | Sumar Q10 al CI, en un paso después del E2E                                      | Media     | Gerente y Arquitecto |
 | Señales por dispositivo: falta registrar `auth.login` en `audit_log`             | Media     | Backend              |
 | Medir S1–S4 con la base de una ráfaga: ruido y tiempo de consulta                | Media     | Ventana              |

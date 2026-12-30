@@ -4,21 +4,23 @@
  *
  * Solo corre contra staging o contra el entorno local. Nunca contra producción ni terceros.
  *
- *   k6 run -e WS_URL=wss://staging.<dominio>/ws/market tests/load/ws-market-500.js
+ *   k6 run -e STAGING_HOST=<dominio de staging> tests/load/ws-market-500.js
  *
- * Variables (todas opcionales salvo WS_URL):
- *   WS_URL        URL completa del WebSocket de mercado.
+ * Variables:
+ *   WS_URL        URL completa del WebSocket de mercado en local.
+ *   STAGING_HOST  Dominio de staging, en vez de WS_URL.
  *   VUS           Conexiones simultáneas. Por defecto 500.
  *   RAMP_S        Segundos de subida hasta VUS. Por defecto 120.
  *   HOLD_S        Segundos sostenidos con todas las conexiones. Por defecto 7200 (criterio Go/No-Go).
  *   SYMBOLS       Símbolos a los que se suscribe cada conexión, separados por coma.
  *   STALE_OK      `true` si se espera que el feed esté caído (prueba de resiliencia).
  */
-import { check, fail, sleep } from 'k6';
+import { check, sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 import ws from 'k6/ws';
+import { targetUrl } from './target.ts';
 
-const WS_URL = __ENV.WS_URL;
+const WS_URL = targetUrl(__ENV, 'WS_URL');
 const VUS = Number(__ENV.VUS || 500);
 const RAMP_S = Number(__ENV.RAMP_S || 120);
 const HOLD_S = Number(__ENV.HOLD_S || 7200);
@@ -30,9 +32,6 @@ const SESSION_MS = 10 * 60 * 1000;
 const PING_EVERY_MS = 15 * 1000;
 /** Sin ningún tick en este tiempo, la conexión se cuenta como silenciosa. */
 const SILENCE_MS = 30 * 1000;
-
-const ALLOWED_HOST =
-  /^wss?:\/\/(localhost|127\.0\.0\.1|\[::1\]|([a-z0-9-]+\.)*staging\.[a-z0-9.-]+)(:\d+)?\//i;
 
 const connectTime = new Trend('ws_connect_ms', true);
 const subscribeTime = new Trend('ws_subscribe_ms', true);
@@ -72,10 +71,6 @@ export const options = {
 };
 
 export function setup() {
-  if (!WS_URL) fail('Falta WS_URL. Ejemplo: -e WS_URL=ws://localhost:3001/ws/market');
-  if (!ALLOWED_HOST.test(WS_URL)) {
-    fail(`WS_URL no es staging ni local: ${WS_URL}. Las pruebas de carga no corren en producción.`);
-  }
   // Las conexiones se cierran solas al terminar la prueba, para no contarlas como caídas.
   return { endsAt: Date.now() + (RAMP_S + HOLD_S) * 1000 };
 }
