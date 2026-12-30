@@ -23,6 +23,7 @@ import { registerCandlesRoute } from './gateway/candles-route.js';
 import { symbolStatus } from './gateway/stale-tracker.js';
 import { registerSummaryRoute } from './gateway/summary-route.js';
 import type { HistoryTarget } from './history/backfill.js';
+import { BINANCE_SOURCES, type BinanceMarket } from './normalizer/symbol-map.js';
 
 type Subscription = {
   symbols: Set<InstrumentSymbol>;
@@ -44,6 +45,8 @@ const MINUTE_MS = CANDLE_INTERVAL_MS['1m'];
  * anterior. Binance lo manda en unos 0,5 s (3 s en el peor caso medido). Los precios no esperan.
  */
 const HOLD_NEW_CANDLE_MS = 3_000;
+/** Si un feed pasa este tiempo sin ningún precio, `/health` lo da por caído. */
+const FEED_SILENCE_MS = 10_000;
 
 export type MarketDataApp = HistoryTarget & {
   server: FastifyInstance;
@@ -86,7 +89,8 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   /** `openTime` de la vela más nueva enviada de cada símbolo e intervalo: la web ignora las anteriores. */
   const sentCandles = new Map<string, number>();
   const candleStore = options.candleStore ?? new MemoryCandleStore();
-  let lastTickAt = 0;
+  /** Cuándo llegó el último precio de cada mercado de Binance; 0 si todavía ninguno. */
+  const lastTickAt: Record<BinanceMarket, number> = { spot: 0, futures: 0 };
   const confirmer = options.fetchCandle
     ? new VolumeConfirmer({
         fetchCandle: options.fetchCandle,
@@ -108,10 +112,19 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   registerSummaryRoute(server, candleSources);
 
   server.get('/health', async () => {
+    const now = Date.now();
+    const alive = (market: BinanceMarket) =>
+      lastTickAt[market] > 0 && now - lastTickAt[market] < FEED_SILENCE_MS;
+    const spot = alive('spot');
+    const futures = alive('futures');
+    // `feed` solo cae si no llega ningún precio (lo leen la alerta y la prueba de staging);
+    // `feed_spot` y `feed_futures` dicen cuál falla y degradan el servicio.
     const checks: HealthResponse['checks'] = {
-      feed: lastTickAt > 0 && Date.now() - lastTickAt < 10_000 ? 'up' : 'down',
+      feed: spot || futures ? 'up' : 'down',
+      feed_spot: spot ? 'up' : 'down',
+      feed_futures: futures ? 'up' : 'down',
     };
-    let degraded = false;
+    let degraded = !spot || !futures;
     for (const [name, check] of Object.entries(options.checks ?? {})) {
       const up = await check().catch(() => false);
       checks[name] = up ? 'up' : 'down';
@@ -191,7 +204,7 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
   }
 
   function publishTick(tick: Tick): void {
-    lastTickAt = Date.now();
+    lastTickAt[BINANCE_SOURCES[tick.symbol].market] = Date.now();
     lastTicks.set(tick.symbol, tick);
     const tickPayload = JSON.stringify({ type: 'tick', data: tick } satisfies MarketServerMessage);
     const candlePayloads = new Map<CandleInterval, string>();

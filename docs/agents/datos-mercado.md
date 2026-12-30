@@ -36,7 +36,7 @@ REST). Reportas solo al Gerente. Si tu servicio falla, nadie opera ni ve gráfic
 ### Comandos verificados (2026-12-18)
 
 - `pnpm install --frozen-lockfile` y `pnpm build:shared`: obligatorios en una carpeta nueva.
-- `pnpm --filter @coin/market-data test`: 256 tests, 27 archivos (2026-12-26). Sin Postgres se
+- `pnpm --filter @coin/market-data test`: 261 tests, 27 archivos (2026-12-30). Sin Postgres se
   saltan los de integración; con Docker abierto corren todos en bases `coin_md_test_*`.
 - `pnpm --filter @coin/market-data typecheck`, `pnpm --filter @coin/market-data build`, `pnpm lint`.
 - Prueba en vivo, tras compilar, desde `apps/market-data` (Git Bash):
@@ -167,6 +167,9 @@ Formato: **Situación** → práctica correcta, porque → evidencia.
 - Al Frontend: `/ws/market` (al suscribirse: `status` y último tick; velas según `candleSymbols`,
   ADR-0005) y `GET /market/candles`. Su unión de historial y vivo compara volúmenes
   (`apps/web/src/lib/ws/candle-buffer.ts:33`): avisa al Gerente antes de mandar volumen real.
+- Al Arquitecto: `GET /health` trae `feed`, `feed_spot` y `feed_futures`; un mercado 10 s sin
+  precios pone su chequeo en `down` y el servicio en `degraded` (2026-12-30). Las claves van en
+  minúscula porque `infra/scripts/alert-check.sh` las lee así.
 
 ## PARTE B — Estado al cerrar V0.1 (2026-12-18, `main` en `2cd8762`)
 
@@ -214,6 +217,7 @@ es un cálculo desde la primera vela que Binance entrega de cada símbolo:
 | `candles` crece sin límite; borrar es del Backend                           | Baja      | Backend    |
 | NFLX y LLY, cerca del 11–12 % de la noche en `stale` aun con umbral de 60 s | Baja      | Gerente    |
 | Licencia de Binance para mostrar precios a terceros (D-08)                  | Alta      | Gerente    |
+| La salud no vigila las velas de futuros: sin `/market` no hay volumen       | Media     | Datos      |
 
 Pendiente de staging: salida a Binance (3 WS y 2 REST, `docs/infra/p9-guia-gerente.md`, parte C;
 los de futuros van por `/public` los precios y por `/market` las velas), corte real de red, 500
