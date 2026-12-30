@@ -2,6 +2,7 @@ import { CANDLE_INTERVALS } from '@coin/shared';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountWithDialogs } from '../../components/ui/fake-dialog.js';
 import { useChartStore } from '../../stores/chart-store.js';
+import { useUiStore } from '../../stores/ui-store.js';
 import { ChartToolbar } from './chart-toolbar.js';
 
 let page: Awaited<ReturnType<typeof mountWithDialogs>>;
@@ -10,6 +11,7 @@ afterEach(async () => {
   await page.unmount();
   vi.unstubAllGlobals();
   useChartStore.setState(useChartStore.getInitialState(), true);
+  useUiStore.setState(useUiStore.getInitialState(), true);
 });
 
 it('cambia la temporalidad y marca la elegida', async () => {
@@ -32,4 +34,27 @@ it('cambia el tipo de gráfica con la lista del sistema', async () => {
   Object.assign(select, { value: 'area' });
   await page.send('change', select);
   expect(useChartStore.getState().chartType).toBe('area');
+});
+
+it('en celular, un botón abre y cierra los objetos', async () => {
+  page = await mountWithDialogs(<ChartToolbar />);
+  const button = page.byTestId('objects-open')!;
+  const isOpen = () => [
+    button.attributes.get('aria-expanded'),
+    useChartStore.getState().objectsOpen,
+  ];
+  expect(button.attributes.get('aria-label')).toBe('Indicadores');
+  expect(isOpen()).toEqual(['false', false]);
+  await page.pressTestId('objects-open');
+  expect(isOpen()).toEqual(['true', true]);
+  await page.pressTestId('objects-open');
+  expect(isOpen()).toEqual(['false', false]);
+});
+
+it('los objetos se abren junto al ticket, donde la gráfica es alta', async () => {
+  useUiStore.getState().setTab('history');
+  page = await mountWithDialogs(<ChartToolbar />);
+  await page.pressTestId('objects-open');
+  expect(useUiStore.getState().mobileTab).toBe('trade');
+  expect(useChartStore.getState().objectsOpen).toBe(true);
 });

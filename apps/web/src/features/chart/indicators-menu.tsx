@@ -1,16 +1,12 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { Button } from '../../components/ui/button.js';
 import { Field } from '../../components/ui/field.js';
-import { Icon } from '../../components/ui/icon.js';
 import { Menu, MenuOption } from '../../components/ui/menu.js';
 import { Notice } from '../../components/ui/notice.js';
 import { t } from '../../i18n/index.js';
 import { INDICATORS, type IndicatorId } from '../../lib/indicators/catalog.js';
 import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
 import { MAX_INDICATORS, useChartStore } from '../../stores/chart-store.js';
-
-/** `id` del botón que abre el menú: recibe el foco cuando se quita un indicador. */
-export const INDICATORS_BUTTON_ID = 'indicators-button';
 
 const IDS = Object.keys(INDICATORS) as IndicatorId[];
 
@@ -22,8 +18,13 @@ const simplify = (text: string) =>
     .toLowerCase()
     .trim();
 
-/** El botón "Indicadores" y su menú, que agrega uno a la gráfica. */
-export function IndicatorsMenu() {
+type IndicatorsMenuProps = Pick<
+  ComponentProps<typeof Button>,
+  'children' | 'className' | 'id' | 'variant'
+> & { 'data-testid': string };
+
+/** Un botón y el menú que abre, para agregar un indicador a la gráfica. */
+export function IndicatorsMenu({ children, ...props }: IndicatorsMenuProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const indicators = useChartStore((state) => state.indicators);
   const addIndicator = useChartStore((state) => state.addIndicator);
@@ -49,17 +50,8 @@ export function IndicatorsMenu() {
 
   return (
     <>
-      <Button
-        ref={button}
-        id={INDICATORS_BUTTON_ID}
-        variant="plain"
-        aria-label={t('indicators.title')}
-        aria-expanded={open}
-        data-testid="indicators-open"
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="indicators" />
-        <span className="max-lg:hidden">{t('indicators.title')}</span>
+      <Button {...props} ref={button} aria-expanded={open} onClick={() => setOpen(true)}>
+        {children}
       </Button>
       {open && (
         <Menu

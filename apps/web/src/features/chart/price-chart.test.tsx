@@ -288,6 +288,46 @@ describe('PriceChart: cambio de tema', () => {
   });
 });
 
+describe('PriceChart: objetos', () => {
+  const isOpen = () => page.testIds().includes('objects-tree');
+  const openObjects = () => act(async () => useChartStore.getState().setObjectsOpen(true));
+
+  it('en celular ocupan el lugar de la gráfica, que sigue siendo la misma', async () => {
+    page = await mount(<PriceChart />);
+    expect(isOpen()).toBe(false);
+    /** Una clase de lo que contiene la gráfica: oculta, no se ve ni recibe el foco. */
+    const isHidden = () =>
+      page.byTestId('chart')!.parentNode!.attributes.get('class')!.includes('invisible');
+    await openObjects();
+    expect([isOpen(), isHidden()]).toEqual([true, true]);
+    await act(async () => useChartStore.getState().setObjectsOpen(false));
+    expect([isOpen(), isHidden()]).toEqual([false, false]);
+    expect(library.created).toHaveLength(1);
+  });
+
+  it('se cierran al elegir otro símbolo, o al pasar a las posiciones', async () => {
+    page = await mount(<PriceChart />);
+    const { selectSymbol, setTab } = useUiStore.getState();
+    for (const choose of [() => setTab('positions'), () => selectSymbol('ETHUSD')]) {
+      // A la vez, como el botón de la barra: desde las posiciones también se abren.
+      await act(async () => {
+        setTab('trade');
+        useChartStore.getState().setObjectsOpen(true);
+      });
+      expect(isOpen()).toBe(true);
+      await act(async () => choose());
+      expect(isOpen()).toBe(false);
+    }
+  });
+
+  it('en escritorio no salen aquí: van en la columna derecha', async () => {
+    screen.desktop = true;
+    page = await mount(<PriceChart />);
+    await openObjects();
+    expect(isOpen()).toBe(false);
+  });
+});
+
 describe('PriceChart: indicadores', () => {
   const ema: ChartIndicator = { id: 'ema', params: { period: 3 }, color: 2 };
   const volume: ChartIndicator = { id: 'volume', params: {}, color: 4 };
