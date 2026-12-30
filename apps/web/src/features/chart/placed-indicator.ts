@@ -1,6 +1,6 @@
 import { t } from '../../i18n/index.js';
 import { INDICATORS, type IndicatorId } from '../../lib/indicators/catalog.js';
-import type { ChartIndicator } from '../../stores/chart-store.js';
+import { PRICE_PANE, type ChartIndicator, type SoloPane } from '../../stores/chart-store.js';
 
 /** Un indicador con su lugar en la gráfica. */
 export type PlacedIndicator = ChartIndicator &
@@ -31,13 +31,25 @@ export function placeIndicators(
   return placed;
 }
 
+/** El número del panel ampliado, o `null` si se ven todos. En celular no hay más que el del precio. */
+export function findSoloPane(
+  indicators: readonly PlacedIndicator[],
+  soloPane: SoloPane | null,
+): number | null {
+  if (soloPane === PRICE_PANE) return 0;
+  return indicators.find(({ color, pane }) => pane > 0 && color === soloPane)?.pane ?? null;
+}
+
 /** Sus números, en el orden en que los declara el indicador. */
 export function paramValues({ id, params }: ChartIndicator): number[] {
   return Object.keys(INDICATORS[id].params).map((name) => params[name]!);
 }
 
+/** Un número de un indicador, con coma: `1,5`. */
+export const formatParam = (value: number) => String(value).replace('.', ',');
+
 /** Nombre con sus números: `EMA 20`, `Squeeze 20 2 1,5`. */
 export function indicatorName(indicator: ChartIndicator): string {
-  const numbers = paramValues(indicator).map((value) => String(value).replace('.', ','));
+  const numbers = paramValues(indicator).map(formatParam);
   return [t(`indicators.name.${indicator.id}`), ...numbers].join(' ');
 }

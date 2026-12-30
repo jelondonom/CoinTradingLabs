@@ -7,14 +7,19 @@ export type ChartType = 'candles' | 'line' | 'area';
 
 /** Los colores de indicador de `index.css`: el 1 es `--chart-1`. */
 const COLORS = [1, 2, 3, 4, 5, 6] as const;
-type ChartColor = (typeof COLORS)[number];
+export type ChartColor = (typeof COLORS)[number];
+
+/** Cuántos indicadores caben: uno por color. */
+export const MAX_INDICATORS = COLORS.length;
 
 /** Un indicador puesto en la gráfica. */
 export type ChartIndicator = Readonly<{
   id: IndicatorId;
   params: IndicatorParams;
-  /** No cambia aunque se quiten otros. */
+  /** No cambia aunque se quiten otros. Como no se repite, también dice cuál es. */
   color: ChartColor;
+  /** Sigue en la leyenda, pero no se pinta. */
+  hidden?: boolean;
 }>;
 
 /** Clave de `localStorage` con los indicadores y los altos de sus paneles. */
@@ -24,43 +29,70 @@ export const CHART_KEY = 'coin.chart';
 const PRICE_WEIGHT = 3;
 
 type SavedChart = {
-  /** En el orden en que se pusieron. Hasta seis: uno por color. */
+  /** En el orden en que se pusieron. */
   indicators: readonly ChartIndicator[];
   /** Alto de cada panel frente a los demás. El primero es el del precio. */
   paneWeights: readonly number[];
 };
 
+/** El panel del precio, donde se espera el color del indicador que tiene el suyo. */
+export const PRICE_PANE = 0;
+export type SoloPane = ChartColor | typeof PRICE_PANE;
+
 type ChartState = SavedChart & {
   interval: CandleInterval;
   chartType: ChartType;
+  /** El panel ampliado, que se ve solo, o `null` si se ven todos. No se guarda. */
+  soloPane: SoloPane | null;
   setInterval: (interval: CandleInterval) => void;
   setChartType: (chartType: ChartType) => void;
-  /** Cambia los altos y los guarda en el navegador. */
+  setSoloPane: (soloPane: SoloPane | null) => void;
+  // Lo que sigue también queda guardado en el navegador.
+  /** Agrega uno con sus números iniciales. Con `MAX_INDICATORS` puestos no hace nada. */
+  addIndicator: (id: IndicatorId) => void;
+  removeIndicator: (color: ChartColor) => void;
+  /** Cambia los números de un indicador, o lo oculta. */
+  changeIndicator: (
+    color: ChartColor,
+    changes: Partial<Pick<ChartIndicator, 'params' | 'hidden'>>,
+  ) => void;
   setPaneWeights: (paneWeights: readonly number[]) => void;
 };
+
+/** Los colores que no usa ningún indicador, en orden. */
+const freeColors = (indicators: readonly ChartIndicator[]) =>
+  COLORS.filter((color) => !indicators.some((other) => other.color === color));
+
+/** Los que van en su propio panel, de arriba abajo. */
+const withOwnPane = (indicators: readonly ChartIndicator[]) =>
+  indicators.filter(({ id }) => INDICATORS[id].place === 'pane');
+
+/** Los números de un indicador: los de `given` que sirven y, para los demás, los iniciales. */
+function readParams(id: IndicatorId, given: Record<string, unknown> = {}): IndicatorParams {
+  const params = Object.entries(INDICATORS[id].params).map(([name, spec]) => {
+    const value = given[name];
+    return [name, isAllowed(spec, value) ? value : spec.default];
+  });
+  return Object.fromEntries(params);
+}
 
 /** Los indicadores guardados que se pueden pintar. Lo que falta o no sirve toma su valor inicial. */
 function readIndicators(saved: unknown): ChartIndicator[] {
   const indicators: ChartIndicator[] = [];
   for (const entry of Array.isArray(saved) ? saved.map(Object) : []) {
-    const free = COLORS.filter((color) => !indicators.some((other) => other.color === color));
+    const free = freeColors(indicators);
     if (free.length === 0) break;
     if (typeof entry.id !== 'string' || !Object.hasOwn(INDICATORS, entry.id)) continue;
     const id = entry.id as IndicatorId;
-    const given = Object(entry.params);
-    const params = Object.entries(INDICATORS[id].params).map(([name, spec]) => [
-      name,
-      isAllowed(spec, given[name]) ? given[name] : spec.default,
-    ]);
+    const params = readParams(id, Object(entry.params));
     const color = free.find((option) => option === entry.color) ?? free[0]!;
-    indicators.push({ id, params: Object.fromEntries(params), color });
+    indicators.push({ id, params, color, ...(entry.hidden === true && { hidden: true }) });
   }
   return indicators;
 }
 
 function readWeights(saved: unknown, indicators: readonly ChartIndicator[]): readonly number[] {
-  const ownPanes = indicators.filter(({ id }) => INDICATORS[id].place === 'pane');
-  const initial = [PRICE_WEIGHT, ...ownPanes.map(() => 1)];
+  const initial = [PRICE_WEIGHT, ...withOwnPane(indicators).map(() => 1)];
   const valid =
     Array.isArray(saved) &&
     saved.length === initial.length &&
@@ -89,14 +121,46 @@ function saveChart({ indicators, paneWeights }: SavedChart): void {
 }
 
 /** Estado propio de la gráfica. El símbolo activo es de toda la app: vive en `ui-store.ts`. */
-export const useChartStore = create<ChartState>((set, get) => ({
-  interval: '1m',
-  chartType: 'candles',
-  ...loadChart(),
-  setInterval: (interval) => set({ interval }),
-  setChartType: (chartType) => set({ chartType }),
-  setPaneWeights: (paneWeights) => {
-    set({ paneWeights });
+export const useChartStore = create<ChartState>((set, get) => {
+  const change = (changes: Partial<ChartState>) => {
+    set(changes);
     saveChart(get());
-  },
-}));
+  };
+  return {
+    interval: '1m',
+    chartType: 'candles',
+    soloPane: null,
+    ...loadChart(),
+    setInterval: (interval) => set({ interval }),
+    setChartType: (chartType) => set({ chartType }),
+    setSoloPane: (soloPane) => set({ soloPane }),
+    addIndicator: (id) => {
+      const { indicators, paneWeights } = get();
+      const [color] = freeColors(indicators);
+      if (!color) return;
+      const added = [...indicators, { id, params: readParams(id), color }];
+      if (INDICATORS[id].place === 'price') return change({ indicators: added });
+      // La parte del alto que le tocaría si nadie hubiera movido un divisor.
+      const total = paneWeights.reduce((sum, weight) => sum + weight, 0);
+      const weight = total / (PRICE_WEIGHT + paneWeights.length - 1);
+      // Con otro panel ampliado, el nuevo no se vería.
+      change({ indicators: added, paneWeights: [...paneWeights, weight], soloPane: null });
+    },
+    removeIndicator: (color) => {
+      const { indicators, paneWeights, soloPane } = get();
+      const pane = 1 + withOwnPane(indicators).findIndex((other) => other.color === color);
+      change({
+        indicators: indicators.filter((other) => other.color !== color),
+        paneWeights: pane ? paneWeights.filter((_, i) => i !== pane) : paneWeights,
+        soloPane: soloPane === color ? null : soloPane,
+      });
+    },
+    changeIndicator: (color, changes) =>
+      change({
+        indicators: get().indicators.map((indicator) =>
+          indicator.color === color ? { ...indicator, ...changes } : indicator,
+        ),
+      }),
+    setPaneWeights: (paneWeights) => change({ paneWeights }),
+  };
+});

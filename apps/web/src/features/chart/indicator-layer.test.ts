@@ -14,6 +14,7 @@ vi.mock('lightweight-charts', () => ({ HistogramSeries: 'barras', LineSeries: 'l
 
 type Data = { time: number; value: number; color?: string };
 type SeriesOptions = {
+  visible: boolean;
   color?: string;
   priceFormat: { tickmarksFormatter?: (values: number[]) => string[] };
   autoscaleInfoProvider: (original: () => object | null) => AutoscaleInfo | null;
@@ -50,7 +51,7 @@ function fakeSeries(type: string, options: SeriesOptions, pane: number) {
 }
 
 /** Una gráfica que anota lo que se le pide. La primera vela de la prueba está en `first`. */
-function fakeChart(first = 0) {
+function fakeChart(first = 0, paneCount = 3) {
   const drawn: ReturnType<typeof fakeSeries>[] = [];
   let onMove: ((event: { logical?: number }) => void) | undefined;
   const chart = {
@@ -60,7 +61,7 @@ function fakeChart(first = 0) {
     },
     removeSeries: (series: (typeof drawn)[number]) => drawn.splice(drawn.indexOf(series), 1),
     options: () => ({ layout: { fontSize: 10, fontFamily: 'sistema' } }),
-    panes: () => Array(3),
+    panes: () => Array(paneCount),
     paneSize: () => ({ width: 400, height: 100 }),
     timeScale: () => ({ timeToIndex: (time: number) => first + (time - timeOf(0)) / 60 }),
     subscribeCrosshairMove: (listener: typeof onMove) => (onMove = listener),
@@ -75,7 +76,7 @@ function fakeChart(first = 0) {
 }
 
 /** Pone esos indicadores, con sus números por defecto y los colores del 1 en adelante. */
-function open(ids: IndicatorId[], first?: number) {
+function open(ids: IndicatorId[], first?: number, hidden?: boolean) {
   const fake = fakeChart(first);
   const readings = createReadings();
   const palette = { theme: 'oscuro' };
@@ -87,7 +88,7 @@ function open(ids: IndicatorId[], first?: number) {
           name,
           spec.default,
         ]);
-        return { id, params: Object.fromEntries(params), color: (i + 1) as 1 };
+        return { id, params: Object.fromEntries(params), color: (i + 1) as 1, hidden };
       }),
       true,
     ),
@@ -278,6 +279,44 @@ describe('panel de un indicador', () => {
     // Sobre el precio no cambia nada.
     expect(scale(['ema'], 45, 55)).toEqual({ priceRange: { minValue: 45, maxValue: 55 } });
   });
+});
+
+describe('indicador oculto', () => {
+  it.each(ids)('%s no pinta nada, ni marcas ni números en el eje, y sigue calculando', (id) => {
+    const { layer, drawn, readings } = open([id], 0, true);
+    layer.setHistory(candles, false);
+    for (const { options, primitives } of drawn) {
+      expect(options.visible).toBe(false);
+      expect(primitives).toEqual([]);
+      expect(options.priceFormat.tickmarksFormatter?.([0.2, 0.4])).toEqual(['', '']);
+    }
+    expect(readings.getState()[`${id}-1`]?.point).toEqual(calculate(id, {}, candles).at(-1));
+  });
+
+  it('a la vista, sí', () => {
+    expect(open(['ema', 'rsi']).drawn.map(({ options }) => options.visible)).toEqual([true, true]);
+  });
+});
+
+it('con su panel ampliado, el tercero queda justo después del precio', () => {
+  const { chart, drawn } = fakeChart(0, 1);
+  const [, , macd] = placeIndicators(
+    [
+      { id: 'rsi', params: { period: 14 }, color: 1 },
+      { id: 'volume', params: {}, color: 2 },
+      { id: 'macd', params: { fast: 12, slow: 26, signal: 9 }, color: 3 },
+    ],
+    true,
+  );
+  expect(macd!.pane).toBe(3);
+  createIndicatorLayer({
+    chart,
+    indicators: [macd!],
+    symbol: 'BTCUSD',
+    readings: createReadings(),
+    getColors: () => ({}) as ChartColors,
+  });
+  expect(drawn.map(({ pane }) => pane)).toEqual([1, 1, 1]);
 });
 
 it('al quitarla no queda nada: ni líneas, ni valores, ni quien escuche el cursor', () => {

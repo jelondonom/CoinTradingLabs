@@ -11,7 +11,10 @@ const colors = { up: 'verde', down: 'rojo', text: 'texto', surface: 'fondo' } as
 const getColors = () => colors;
 
 /** Una gráfica con velas cada 10 px y el precio 0 abajo: un punto del precio es un píxel. */
-function chartWith(bars: object[], { from = 0, to = 39, height = PANE.height, panes = 1 } = {}) {
+function chartWith(
+  bars: object[],
+  { from = 0, to = 39, height = PANE.height, panes = 1, visible = true } = {},
+) {
   const chart = {
     options: () => ({ layout: { fontSize: 11, fontFamily: 'sistema' } }),
     panes: () => Array(panes),
@@ -22,6 +25,7 @@ function chartWith(bars: object[], { from = 0, to = 39, height = PANE.height, pa
     }),
   } as unknown as IChartApi;
   const series = {
+    options: () => ({ visible }),
     dataByIndex: (index: number) => bars[index] ?? null,
     priceToCoordinate: (price: number) => height - price,
     priceFormatter: () => ({ format: (price: number) => `$${price}` }),
@@ -41,8 +45,8 @@ const text = (content: string, x: number, y: number, look: object = {}) => ({
 });
 
 describe('último precio', () => {
-  function drawLast(last: Candle | undefined, ratio = 1) {
-    const { chart, series } = chartWith([]);
+  function drawLast(last: Candle | undefined, ratio = 1, visible = true) {
+    const { chart, series } = chartWith([], { visible });
     const primitive = createLastPrice(chart, series, () => last, getColors);
     return {
       line: drawOn({ ...PANE, ratio }, primitive.paneViews?.()),
@@ -85,12 +89,17 @@ describe('último precio', () => {
       expect(drawLast(last)).toEqual({ line: [], label: [] });
     }
   });
+
+  it('con el precio oculto, tampoco', () => {
+    expect(drawLast(candle(90, 100), 1, false)).toEqual({ line: [], label: [] });
+  });
 });
 
 describe('máximo y mínimo', () => {
   const bar = (high: number, low: number) => ({ high, low });
 
-  function drawExtremes(bars: object[], view?: { from: number; to: number }) {
+  type View = { from?: number; to?: number; height?: number; visible?: boolean };
+  function drawExtremes(bars: object[], view?: View) {
     const { chart, series } = chartWith(bars, view);
     return drawOn(PANE, createExtremes(chart, series, getColors, () => 0).paneViews?.());
   }
@@ -144,6 +153,10 @@ describe('máximo y mínimo', () => {
     expect(numbers([bar(100, 50)], { from: -20, to: 5 })).toEqual(['$100', '$50']);
   });
 
+  it('con el precio oculto no quedan números sueltos', () => {
+    expect(numbers([bar(100, 50)], { visible: false })).toEqual([]);
+  });
+
   it('va encima de las líneas de los indicadores', () => {
     const { chart, series } = chartWith([]);
     const views = createExtremes(chart, series, getColors, () => 0).paneViews?.();
@@ -158,10 +171,10 @@ describe('máximo y mínimo', () => {
   }
 
   it('en una gráfica baja deja libre la franja del logo de TradingView', () => {
-    // 29 px del logo y 7,5 del número, menos el 10 %.
+    // 30 px del logo y 7,5 del número, menos el 10 %.
     expect(margins({ height: 200 })).toEqual({
       priceRange: null,
-      margins: { above: 0, below: 16.5 },
+      margins: { above: 0, below: 17.5 },
     });
     expect(margins({ height: 500 })?.margins).toEqual({ above: 0, below: 0 });
   });
@@ -169,6 +182,19 @@ describe('máximo y mínimo', () => {
   it('con más paneles el logo está en el último: aquí solo estorba el divisor', () => {
     expect(margins({ height: 80, panes: 2 })?.margins?.below).toBe(3.5);
     expect(margins({ height: 200, panes: 2 })?.margins?.below).toBe(0);
+  });
+
+  it('si es tan baja que las velas quedarían aplastadas, la franja del logo no se aparta', () => {
+    // Los 37,5 px de abajo y el 20 % de arriba les dejarían menos de un tercio.
+    expect(margins({ height: 80 })?.margins).toEqual({ above: 0, below: 0 });
+    expect(margins({ height: 81 })?.margins?.below).toBeCloseTo(29.4);
+    // La leyenda sí conserva la suya.
+    expect(margins({ height: 110, legend: 44 })?.margins).toEqual({ above: 29.5, below: 0 });
+  });
+
+  it('sin esa franja el logo taparía el mínimo: queda el máximo', () => {
+    expect(numbers([bar(60, 10)], { height: 80 })).toEqual(['$60']);
+    expect(numbers([bar(60, 10)], { height: 81 })).toEqual(['$60', '$10']);
   });
 
   it('deja libre la franja de la leyenda, sin quitarles a las velas más de la mitad', () => {

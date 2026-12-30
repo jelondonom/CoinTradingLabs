@@ -1,9 +1,12 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountWithDialogs } from '../../components/ui/fake-dialog.js';
+import { DESKTOP_QUERY } from '../../lib/use-media-query.js';
 import { useChartStore, type ChartIndicator } from '../../stores/chart-store.js';
-import { mount } from '../../testing/fake-dom.js';
 import { ChartPanes } from './chart-panes.js';
-import { placeIndicators } from './placed-indicator.js';
+import { stubSize } from './fake-size.js';
+import { INDICATORS_BUTTON_ID } from './indicators-menu.js';
+import { findSoloPane, placeIndicators } from './placed-indicator.js';
 import { createReadings } from './readings.js';
 
 const saved: ChartIndicator[] = [
@@ -13,25 +16,47 @@ const saved: ChartIndicator[] = [
   { id: 'volume', params: {}, color: 4 },
 ];
 
-let page: Awaited<ReturnType<typeof mount>>;
+let page: Awaited<ReturnType<typeof mountWithDialogs>>;
+let resize: ReturnType<typeof stubSize>;
 let readings: ReturnType<typeof createReadings>;
 const onResize = vi.fn<(weights: readonly number[]) => void>();
 
-beforeEach(async () => {
+/** Lo mismo que hace la gráfica con lo guardado, y el botón "Indicadores" de la barra. */
+function Screen({ width }: { width: number }) {
+  const indicators = placeIndicators(
+    useChartStore((state) => state.indicators),
+    true,
+  );
+  return (
+    <>
+      <button type="button" id={INDICATORS_BUTTON_ID} />
+      <ChartPanes
+        indicators={indicators}
+        solo={findSoloPane(
+          indicators,
+          useChartStore((state) => state.soloPane),
+        )}
+        symbol="BTCUSD"
+        readings={readings}
+        axes={{ paneWidth: width, timeAxis: 28 }}
+        priceLegendRef={null}
+        onResize={onResize}
+      />
+    </>
+  );
+}
+
+/** Los cuatro paneles suman 600 px, y hay tres divisores de uno. */
+async function open({ height = 603, width = 800, media = [DESKTOP_QUERY] } = {}) {
+  vi.stubGlobal('getComputedStyle', () => ({ fontSize: '16px' }));
+  resize = stubSize({ clientHeight: height });
+  page = await mountWithDialogs(<Screen width={width} />, media);
+}
+
+beforeEach(() => {
   onResize.mockReset();
   readings = createReadings();
   useChartStore.setState({ indicators: saved, paneWeights: [3, 1, 1, 1] });
-  page = await mount(
-    <ChartPanes
-      indicators={placeIndicators(saved, true)}
-      symbol="BTCUSD"
-      readings={readings}
-      axes={{ paneWidth: 300, timeAxis: 28 }}
-      priceLegendRef={null}
-      onResize={onResize}
-    />,
-  );
-  vi.stubGlobal('getComputedStyle', () => ({ fontSize: '16px' }));
 });
 
 afterEach(async () => {
@@ -44,6 +69,8 @@ const get = (testId: string) => page.byTestId(testId)!;
 const attribute = (testId: string, name: string) => get(testId).attributes.get(name);
 
 describe('leyenda', () => {
+  beforeEach(() => open());
+
   const publish = (state: ReturnType<typeof readings.getState>) =>
     act(async () => readings.setState(state, true));
 
@@ -98,11 +125,187 @@ describe('leyenda', () => {
   });
 });
 
+describe('botones de un indicador', () => {
+  beforeEach(() => open());
+
+  const current = () => useChartStore.getState().indicators;
+
+  it('el ojo lo oculta y lo vuelve a mostrar: sigue en la leyenda', async () => {
+    expect(attribute('indicator-toggle-ema-1', 'aria-pressed')).toBe('true');
+    expect(attribute('indicator-toggle-ema-1', 'aria-label')).toBe('Ver EMA 20');
+    await page.pressTestId('indicator-toggle-ema-1');
+    expect(attribute('indicator-toggle-ema-1', 'aria-pressed')).toBe('false');
+    expect(current()).toEqual([{ ...saved[0], hidden: true }, ...saved.slice(1)]);
+    await page.pressTestId('indicator-toggle-ema-1');
+    expect(attribute('indicator-toggle-ema-1', 'aria-pressed')).toBe('true');
+  });
+
+  it('el engranaje abre sus números. Volumen no tiene, y no lo lleva', async () => {
+    expect(attribute('indicator-settings-squeeze-1', 'aria-expanded')).toBe('false');
+    await page.pressTestId('indicator-settings-squeeze-1');
+    expect(attribute('indicator-settings-squeeze-1', 'aria-expanded')).toBe('true');
+    expect(page.testIds()).toContain('indicator-param-channel');
+    expect(page.testIds()).not.toContain('indicator-settings-volume-1');
+  });
+
+  it('la X lo quita, y el foco pasa al botón "Indicadores"', async () => {
+    await page.pressTestId('indicator-remove-macd-1');
+    expect(current()).toEqual([saved[0], saved[2], saved[3]]);
+    expect(page.testIds()).not.toContain('indicator-macd-1');
+    expect(attribute('indicator-squeeze-1', 'data-pane')).toBe('1');
+    expect(page.focusedId()).toBe(INDICATORS_BUTTON_ID);
+  });
+});
+
+describe('lista del precio', () => {
+  /** Si la fila y su valor están a la vista. */
+  const shows = () => ({
+    row: !get('indicator-ema-1').parentNode!.attributes.has('hidden'),
+    value: !get('indicator-value-ema-1-value').parentNode!.attributes.has('hidden'),
+  });
+
+  beforeEach(() => readings.setState({ 'ema-1': { ready: true, point: { value: 105 } } }));
+
+  it('se pliega y se despliega con su botón, que cuenta los que van sobre el precio', async () => {
+    await open();
+    expect(get('indicators-legend').textContent).toBe('Indicadores 1');
+    expect([attribute('indicators-legend', 'aria-expanded'), shows().row]).toEqual(['true', true]);
+    await page.pressTestId('indicators-legend');
+    expect([attribute('indicators-legend', 'aria-expanded'), shows().row]).toEqual([
+      'false',
+      false,
+    ]);
+  });
+
+  it('en celular empieza plegada', async () => {
+    await open({ media: [] });
+    expect([attribute('indicators-legend', 'aria-expanded'), shows().row]).toEqual([
+      'false',
+      false,
+    ]);
+    await page.pressTestId('indicators-legend');
+    expect(shows()).toEqual({ row: true, value: true });
+  });
+
+  it('en celular no sale si la gráfica es muy baja para abrirla, y vuelve como estaba', async () => {
+    useChartStore.setState({ indicators: saved.slice(0, 1), paneWeights: [3] });
+    await open({ height: 106, media: [] });
+    await page.pressTestId('indicators-legend');
+    await resize({ clientHeight: 105 });
+    expect(page.testIds()).toEqual([]);
+    await resize({ clientHeight: 106 });
+    expect(attribute('indicators-legend', 'aria-expanded')).toBe('true');
+  });
+
+  it('en escritorio sale también en una gráfica muy baja', async () => {
+    await open({ height: 105 });
+    expect(page.testIds()).toContain('indicators-legend');
+  });
+
+  it('sin indicadores sobre el precio no sale', async () => {
+    useChartStore.setState({ indicators: saved.slice(1) });
+    await open();
+    expect(page.testIds()).not.toContain('indicators-legend');
+    expect(page.testIds()).toContain('indicator-macd-1');
+  });
+
+  it.each([
+    ['baja y angosta va en renglones, sin valores', { height: 403, width: 700 }, false],
+    ['baja y ancha caben los valores', { height: 403, width: 800 }, true],
+    ['alta y angosta va en columna, con valores', { height: 503, width: 700 }, true],
+    ['en celular, siempre con valores', { height: 403, width: 300, media: [] }, true],
+  ])('en una gráfica %s', async (_name, size, value) => {
+    await open(size);
+    expect(shows().value).toBe(value);
+    // El dato sigue en la página para quien lo lea de ahí.
+    expect(attribute('indicator-value-ema-1-value', 'data-value')).toBe('105');
+  });
+});
+
+describe('ampliar un panel', () => {
+  const panes = () => page.testIds().filter((testId) => testId.startsWith('pane-'));
+  const all = [
+    'pane-maximize-0',
+    ...[1, 2, 3].flatMap((pane) => [`pane-divider-${pane}`, `pane-maximize-${pane}`]),
+  ];
+
+  it.each([
+    [0, 'Ver solo el precio', 'indicator-ema-1'],
+    [2, 'Ver solo Squeeze 20 2 1,5', 'indicator-squeeze-1'],
+  ])('el %d queda solo, y con el mismo botón vuelven los demás', async (pane, name, row) => {
+    await open();
+    const button = `pane-maximize-${pane}`;
+    expect(panes()).toEqual(all);
+    expect([attribute(button, 'aria-label'), attribute(button, 'aria-pressed')]).toEqual([
+      name,
+      'false',
+    ]);
+
+    await page.pressTestId(button);
+    expect(panes()).toEqual([button]);
+    expect([attribute(button, 'aria-label'), attribute(button, 'aria-pressed')]).toEqual([
+      name,
+      'true',
+    ]);
+    const rows = page.testIds().filter((testId) => /^indicator-[a-z]+-\d$/.test(testId));
+    expect(rows).toEqual([row]);
+
+    await page.pressTestId(button);
+    expect(panes()).toEqual(all);
+  });
+
+  it('si solo hay uno, no hay nada que ampliar', async () => {
+    useChartStore.setState({ indicators: saved.slice(0, 1), paneWeights: [3] });
+    await open();
+    expect(panes()).toEqual([]);
+  });
+});
+
+describe('logo de TradingView', () => {
+  /** Lo que se corre a la derecha la leyenda de cada panel. */
+  const shifts = (...keys: string[]) =>
+    keys.map((key) => get(`indicator-${key}`).parentNode!.style.marginLeft || null);
+  /** Lo mismo, de cada divisor. */
+  const dividers = () => [1, 2, 3].map((pane) => get(`pane-divider-${pane}`).style.left || null);
+
+  it('en el último panel, si es muy bajo, la leyenda va a su lado', async () => {
+    // Paneles de 60 px: no caben los 32 de la leyenda y los 30 del logo.
+    await open({ height: 363 });
+    expect(shifts('macd-1', 'squeeze-1', 'volume-1')).toEqual([null, null, '45px']);
+    await resize({ clientHeight: 375 });
+    expect(shifts('macd-1', 'squeeze-1', 'volume-1')).toEqual([null, null, null]);
+  });
+
+  it('su divisor también, contando la zona que agarra el dedo', async () => {
+    // Paneles de 51 px: no caben los 22 del divisor y los 30 del logo.
+    await open({ height: 309 });
+    expect(dividers()).toEqual([null, null, '45px']);
+    await resize({ clientHeight: 315 });
+    expect(dividers()).toEqual([null, null, null]);
+  });
+
+  it('si el último panel mide menos que el logo, la leyenda de encima también', async () => {
+    await open({ height: 171 });
+    expect(shifts('macd-1', 'squeeze-1', 'volume-1')).toEqual([null, '45px', '45px']);
+    await resize({ clientHeight: 177 });
+    expect(shifts('macd-1', 'squeeze-1', 'volume-1')).toEqual([null, null, '45px']);
+  });
+
+  it('un panel ampliado es el último, y toma todo el alto', async () => {
+    useChartStore.setState({ soloPane: 2 });
+    await open({ height: 61 });
+    expect(shifts('macd-1')).toEqual(['45px']);
+    await resize({ clientHeight: 62 });
+    expect(shifts('macd-1')).toEqual([null]);
+  });
+});
+
 describe('divisores', () => {
-  /** Lanza un evento sobre el divisor `pane`. Los paneles suman 600 px y hay tres divisores de uno. */
+  beforeEach(() => open());
+
+  /** Lanza un evento sobre el divisor `pane`. */
   async function fire(pane: number, type: string, given: object) {
     const divider = Object.assign(get(`pane-divider-${pane}`), { setPointerCapture: vi.fn() });
-    Object.assign(divider.parentNode!.parentNode!, { clientHeight: 603 });
     const event = Object.assign(new Event(type, { cancelable: true }), given);
     Object.defineProperty(event, 'target', { value: divider });
     await act(async () => divider.ownerDocument.root.dispatchEvent(event));
