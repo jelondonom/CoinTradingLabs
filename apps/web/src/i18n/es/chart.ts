@@ -57,6 +57,15 @@ export const chart = {
   'indicators.about.squeeze': 'Momentum y compresión',
   'indicators.about.volume': 'Cuánto se movió en cada vela',
 
+  // El árbol de objetos.
+  'objects.title': 'Objetos',
+  'objects.open': 'Indicadores',
+  'objects.close': 'Cerrar',
+  'objects.add': 'Agregar indicador',
+  'objects.main': 'Gráfica principal',
+  'objects.pane': 'Panel {pane}',
+  'objects.empty': 'Aquí salen los indicadores que agregues.',
+
   // Los ajustes.
   'indicators.param.period': 'Cantidad de velas',
   'indicators.param.multiplier': 'Desviaciones',

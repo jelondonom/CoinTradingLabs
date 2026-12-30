@@ -14,6 +14,7 @@ import { LoginScreen } from './features/auth/login-screen.js';
 import { redirectFor } from './features/auth/session-redirect.js';
 import { session } from './features/auth/session.js';
 import { ChartToolbar } from './features/chart/chart-toolbar.js';
+import { ObjectsPanel } from './features/chart/objects-tree.js';
 import { PriceChart } from './features/chart/price-chart.js';
 import { Ranking } from './features/leaderboard/ranking-view.js';
 import { OrderTicket } from './features/order-ticket/order-ticket.js';
@@ -147,6 +148,7 @@ const SIDE_PANELS: readonly SidePanel[] = [
     nav: 'markets',
     content: () => <SymbolList />,
   },
+  { tab: 'objects', icon: 'objects', title: 'objects.title', content: () => <ObjectsPanel /> },
   {
     tab: 'ranking',
     icon: 'ranking',

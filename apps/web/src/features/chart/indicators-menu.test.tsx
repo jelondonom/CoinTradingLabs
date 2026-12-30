@@ -15,7 +15,10 @@ afterEach(async () => {
 
 /** Abre el menú. Sin `desktop`, en un celular. */
 async function open({ desktop = true } = {}) {
-  page = await mountWithDialogs(<IndicatorsMenu />, desktop ? [DESKTOP_QUERY] : []);
+  page = await mountWithDialogs(
+    <IndicatorsMenu data-testid="indicators-open">Indicadores</IndicatorsMenu>,
+    desktop ? [DESKTOP_QUERY] : [],
+  );
   Object.assign(document, { documentElement: { clientWidth: 1000, clientHeight: 800 } });
   const button = page.byTestId('indicators-open')!;
   Object.assign(button, {
@@ -50,9 +53,7 @@ describe('IndicatorsMenu', () => {
   it('se abre con todos, y dice si está abierto', async () => {
     await open();
     expect(options()).toEqual(Object.keys(INDICATORS));
-    const button = page.byTestId('indicators-open')!;
-    expect(button.attributes.get('aria-expanded')).toBe('true');
-    expect(button.attributes.get('aria-label')).toBe('Indicadores');
+    expect(page.byTestId('indicators-open')!.attributes.get('aria-expanded')).toBe('true');
   });
 
   it('al elegir uno lo agrega, se cierra y el foco vuelve al botón', async () => {

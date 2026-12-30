@@ -1,34 +1,38 @@
 import { CANDLE_INTERVALS } from '@coin/shared';
+import { Button } from '../../components/ui/button.js';
 import { Icon } from '../../components/ui/icon.js';
 import { Tab, Tabs } from '../../components/ui/tabs.js';
 import { t } from '../../i18n/index.js';
-import { useChartStore, type ChartType } from '../../stores/chart-store.js';
+import { useChartStore } from '../../stores/chart-store.js';
+import { useUiStore } from '../../stores/ui-store.js';
+import { ChartTypeSelect } from './chart-type-select.js';
 import { IndicatorsMenu } from './indicators-menu.js';
 
-const CHART_TYPES: readonly ChartType[] = ['candles', 'line', 'area'];
+/** `id` del botón de la barra que maneja los indicadores: "Indicadores" o, en celular, el de los objetos. */
+export const indicatorsButtonId = (isDesktop: boolean) =>
+  isDesktop ? 'indicators-button' : 'objects-button';
 
-/** Velas, línea o área. En celular solo cabe un ícono, y la lista del sistema se abre desde él. */
-function ChartTypeSelect() {
-  const chartType = useChartStore((state) => state.chartType);
-  const setChartType = useChartStore((state) => state.setChartType);
+/** Abre y cierra el árbol de objetos, que en celular ocupa el lugar de la gráfica. */
+function ObjectsButton() {
+  const objectsOpen = useChartStore((state) => state.objectsOpen);
+  const setObjectsOpen = useChartStore((state) => state.setObjectsOpen);
+  const setTab = useUiStore((state) => state.setTab);
   return (
-    // En celular la lista no se ve, y su anillo de foco lo muestra la etiqueta.
-    <label className="relative grid min-h-11 min-w-11 flex-none place-items-center rounded-control text-muted max-lg:has-focus-visible:outline-2 max-lg:has-focus-visible:-outline-offset-2 max-lg:has-focus-visible:outline-accent lg:ml-auto lg:min-h-8">
-      <Icon name="candles" size={20} className="lg:hidden" />
-      <span className="sr-only">{t('chart.type')}</span>
-      <select
-        data-testid="chart-type"
-        value={chartType}
-        onChange={(event) => setChartType(event.target.value as ChartType)}
-        className="rounded-control border border-control bg-surface px-2 text-13 text-text max-lg:absolute max-lg:inset-0 max-lg:opacity-0 lg:min-h-8"
-      >
-        {CHART_TYPES.map((option) => (
-          <option key={option} value={option}>
-            {t(`chart.${option}`)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Button
+      id={indicatorsButtonId(false)}
+      variant="plain"
+      aria-label={t('objects.open')}
+      aria-expanded={objectsOpen}
+      data-testid="objects-open"
+      onClick={() => {
+        // Junto al ticket la gráfica es alta. Con las posiciones o el historial, el árbol no cabría.
+        setTab('trade');
+        setObjectsOpen(!objectsOpen);
+      }}
+      className="lg:hidden"
+    >
+      <Icon name="indicators" />
+    </Button>
   );
 }
 
@@ -37,9 +41,8 @@ export function ChartToolbar() {
   const setInterval = useChartStore((state) => state.setInterval);
 
   return (
-    // En 360 px caben justo las seis temporalidades y los dos botones, de 44 px cada uno. Con menos ancho
-    // o con la letra grande se angostan, y si no basta se deslizan: otro renglón le quitaría alto a la
-    // gráfica.
+    // En 360 px caben justo las seis temporalidades y dos botones, de 44 px cada uno. Con menos ancho o con
+    // la letra grande se angostan, y si no basta se deslizan: otro renglón le quitaría alto a la gráfica.
     <div className="flex flex-none items-center border-b border-line px-1 py-1 lg:gap-1 lg:px-2">
       <Tabs
         label={t('chart.interval')}
@@ -57,8 +60,17 @@ export function ChartToolbar() {
           </Tab>
         ))}
       </Tabs>
-      <ChartTypeSelect />
-      <IndicatorsMenu />
+      <ChartTypeSelect data-testid="chart-type" className="ml-auto max-lg:hidden" />
+      <IndicatorsMenu
+        id={indicatorsButtonId(true)}
+        variant="plain"
+        data-testid="indicators-open"
+        className="max-lg:hidden"
+      >
+        <Icon name="indicators" />
+        {t('indicators.title')}
+      </IndicatorsMenu>
+      <ObjectsButton />
     </div>
   );
 }
