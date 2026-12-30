@@ -75,6 +75,19 @@ function defineRules(): void {
     await Promise.allSettled(ending.map((item) => item.finished));
   };
 
+  /**
+   * Safari lleva la pantalla hasta el control enfocado un instante después de darle el foco. Si en un
+   * segundo no se ve, deja de esperar y lo dice la regla.
+   */
+  const scrolledIntoView = async (el: Element): Promise<void> => {
+    const limit = performance.now() + 1_000;
+    while (performance.now() < limit) {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      if (el.contains(document.elementFromPoint(left + width / 2, top + height / 2))) return;
+      await new Promise(requestAnimationFrame);
+    }
+  };
+
   /** Cualquier color de CSS (`#hex`, `oklch`, `color-mix`…), como lo pinta el navegador. */
   const rgba = (color: string): Rgba => {
     const known = knownColors.get(color);
@@ -213,6 +226,7 @@ function defineRules(): void {
       visited.add(el);
       firstStop ??= el;
       await settled();
+      await scrolledIntoView(el);
 
       const problems: string[] = [];
       const { outlineStyle, outlineWidth, outlineColor, outlineOffset } = getComputedStyle(el);
