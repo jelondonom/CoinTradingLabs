@@ -9,7 +9,7 @@
  *   empezar un minuto (el límite es de ventana fija por minuto de reloj): exactamente
  *   `LIMIT_PER_MIN` pasan y el resto recibe 429.
  *
- * Criterios: p95 de `POST /orders` menor a 200 ms; 0 órdenes duplicadas (lo comprueba
+ * Criterios: p95 de `POST /orders` menor a 200 ms (en staging lo dice `server-times.ts`, QA10); 0 órdenes duplicadas (lo comprueba
  * `verify-orders.ts` en la base); 429 solo al pasar de 30 por minuto.
  *
  * Solo corre en local o contra staging. Nunca contra producción ni terceros.
@@ -17,8 +17,9 @@
  *   k6 run --summary-export <ruta>/orders-burst.json -e API_URL=http://localhost:3100 tests/load/orders-burst.js
  *
  * Variables:
- *   API_URL        URL base de la API (obligatoria).
- *   CODES_FILE     CSV `index,code` de `setup-load.ts`. Por defecto `./coin-qa-load.codes.csv`.
+ *   API_URL        URL base de la API en local.
+ *   STAGING_HOST   Dominio de staging, en vez de API_URL.
+ *   CODES_FILE     CSV con la columna `code`. Por defecto `./coin-qa-load.codes.csv`.
  *   ORDERS         Órdenes por cuenta en `steady`. Por defecto 20.
  *   REPLAY_RATE    Parte de las órdenes de `steady` que se reenvía. Por defecto 0.1.
  *   OVER_ACCOUNTS  Cuentas de `over_limit`. Por defecto 10.
@@ -29,22 +30,16 @@ import { check, fail, sleep } from 'k6';
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { Counter, Rate, Trend } from 'k6/metrics';
+import { p95Limit, readCodes, targetUrl } from './target.ts';
 
-const API_URL = __ENV.API_URL;
+const API_URL = targetUrl(__ENV, 'API_URL');
 const ORDERS = Number(__ENV.ORDERS || 20);
 const REPLAY_RATE = Number(__ENV.REPLAY_RATE || 0.1);
 const OVER_ACCOUNTS = Number(__ENV.OVER_ACCOUNTS || 10);
 const OVER_ORDERS = Number(__ENV.OVER_ORDERS || 40);
 const LIMIT_PER_MIN = Number(__ENV.LIMIT_PER_MIN || 30);
 
-const ALLOWED_HOST =
-  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|([a-z0-9-]+\.)*staging\.[a-z0-9.-]+)(:\d+)?$/i;
-
-const CODES = open(__ENV.CODES_FILE || './coin-qa-load.codes.csv')
-  .split('\n')
-  .slice(1)
-  .map((line) => line.trim().split(',')[1])
-  .filter(Boolean);
+const CODES = readCodes(open(__ENV.CODES_FILE || './coin-qa-load.codes.csv'));
 const STEADY_ACCOUNTS = CODES.length - OVER_ACCOUNTS;
 
 const orderTime = new Trend('order_ms', true);
@@ -74,10 +69,10 @@ export const options = {
     },
   },
   thresholds: {
-    order_ms: ['p(95)<200'],
+    order_ms: p95Limit(__ENV),
     // Por escenario, para ver si la latencia viene del uso normal o de la ráfaga sobre el límite.
-    'order_ms{scenario:steady}': ['p(95)<200'],
-    'order_ms{scenario:over_limit}': ['p(95)<200'],
+    'order_ms{scenario:steady}': p95Limit(__ENV),
+    'order_ms{scenario:over_limit}': p95Limit(__ENV),
     orders_replay_mismatch: ['count==0'],
     orders_steady_429: ['count==0'],
     orders_unexpected_status: ['count==0'],
@@ -87,10 +82,7 @@ export const options = {
 
 /** Entra con cada código y devuelve la cookie de sesión de cada cuenta, en el orden del CSV. */
 export function setup() {
-  if (!API_URL || !ALLOWED_HOST.test(API_URL)) {
-    fail(`API_URL debe ser localhost o staging, no ${API_URL}.`);
-  }
-  if (STEADY_ACCOUNTS < 1) fail('No hay cuentas: corre setup-load.ts primero.');
+  if (STEADY_ACCOUNTS < 1) fail(`Hacen falta más de ${OVER_ACCOUNTS} cuentas.`);
   const sessions = [];
   for (let start = 0; start < CODES.length; start += 50) {
     const batch = CODES.slice(start, start + 50).map((code) => [
