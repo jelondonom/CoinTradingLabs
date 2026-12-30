@@ -366,12 +366,16 @@ ingreso.
 
 ## Tamaños de pantalla
 
-| Proyecto de Playwright | Tamaño   | Detalle                                                           |
-| ---------------------- | -------- | ----------------------------------------------------------------- |
-| Celular                | 360×740  | Chromium, pantalla táctil (`hasTouch`)                            |
-| Escritorio             | 1280×800 | Chromium                                                          |
-| Celular WebKit         | 360×740  | Fase 2: la cookie del login (D-04) se comporta distinto en WebKit |
+| Proyecto de Playwright | Tamaño   | Detalle                                           |
+| ---------------------- | -------- | ------------------------------------------------- |
+| Celular                | 360×740  | Chromium, pantalla táctil (`hasTouch`)            |
+| Escritorio             | 1280×800 | Chromium                                          |
+| Celular                | 375×667  | WebKit, el motor de Safari, como un iPhone (QA13) |
+| Escritorio             | 1280×800 | WebKit, como una Mac (QA13)                       |
 
-Los acordó el Frontend (Q2) y coinciden con el checklist: "El flujo funciona en celular (360 px) y en
-escritorio". Si las pruebas corren contra `vite preview` (puerto 4173), `API_ALLOWED_ORIGINS` de la
-API tiene que incluir ese origen.
+Los de Chromium los acordó el Frontend (Q2) y coinciden con el checklist: "El flujo funciona en celular
+(360 px) y en escritorio". Los de WebKit van en un trabajo aparte del CI. El ingreso funciona igual, porque
+en `http://localhost` la cookie no es `Secure` (ADR-0004).
+
+Si las pruebas corren contra `vite preview` (puerto 4173), `API_ALLOWED_ORIGINS` de la API tiene que
+incluir ese origen.

@@ -32,8 +32,8 @@ La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed"
 - **Cómo encuentran las pruebas cada elemento:** con los `data-testid` de
   [`docs/qa/data-testid.md`](../../docs/qa/data-testid.md): reglas, nombres por pantalla y el flujo
   paso a paso. El alcance está en `docs/qa/plan.md` (riesgo R14 y paso 6).
-- **Tamaños de pantalla:** los dos en Chromium; el celular es táctil. WebKit en celular se suma en la
-  fase 2.
+- **Tamaños de pantalla:** los dos en Chromium; el celular es táctil. El Arquitecto suma al CI un trabajo
+  aparte con WebKit, el motor de Safari: un iPhone de 375×667 y una Mac de 1280×800 (QA13).
 - **Velas fijas:** el feed simulado no tiene historial. Las pruebas que necesitan una gráfica llena usan
   `reference-chart.ts`: 120 velas siempre iguales, sin las que llegan en vivo.
 
