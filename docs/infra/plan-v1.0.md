@@ -7,9 +7,10 @@ Fecha: 2026-12-23 · Dueño: Agente Arquitecto + DevOps · Fase: interfaz (D-38,
 | V1   | Propiedad de la web y división  | Nada                                           | Hecho (#131)          |
 | V2   | Regresión visual con Playwright | Tokens y componentes base de Diseño UI en main | Aprobado, sin activar |
 | V3   | Contrato 2.2 (ADR-0007)         | Nada                                           | Hecho                 |
+| V4   | Contrato 2.3, SL/TP (ADR-0008)  | Nada                                           | Hecho                 |
 
-Staging, simulacro, Telegram y el ruleset de `main` pasan a la versión siguiente (D-38). Su plan
-sigue en `docs/infra/plan-v0.1.md`.
+Staging y el simulacro vuelven a esta versión (D-42); Telegram y el ruleset de `main` siguen para la
+siguiente (D-38). Su plan está en `docs/infra/plan-v0.1.md`.
 
 ## V2 — Regresión visual (plan aprobado por el Gerente, 2026-12-23)
 
