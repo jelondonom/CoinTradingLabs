@@ -15,18 +15,27 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 |                        | Cancelar una compra o un cierre no envía nada; los montos rápidos escriben el monto                                                |
 |                        | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
 | `symbols.spec.ts`      | Buscar y elegir otro símbolo: la cabecera, la gráfica, el ticket y la orden pasan a él                                             |
+| `terminal.spec.ts`     | Barra derecha: cambia de pestaña, se oculta, y "Operar" trae el ticket con el foco del teclado                                     |
+|                        | Cambio de 24 h: el precio contra `open24h`, en la cabecera y en las 31 filas; sin resumen no hay número                            |
+|                        | Favoritos: suben, siguen al recargar y marcar no cambia el símbolo elegido                                                         |
+|                        | El puesto es el de la fila propia del ranking, y el resultado abierto, el de la posición                                           |
+| `indicators.spec.ts`   | Los ocho indicadores dicen el número de las fórmulas de control; con el cursor sobre la gráfica, el de esa vela (en tres de ellos) |
+|                        | El divisor cambia el alto de los paneles, con teclado y con ratón, y sigue al recargar                                             |
 | `screen-rules.spec.ts` | Ancho, contraste, tamaño para tocar, foco, Esc y logo de TradingView en cada pantalla (ver "Reglas de pantalla")                   |
+|                        | Lo mismo en la gráfica con indicadores puestos                                                                                     |
 |                        | Tema: abre en oscuro, el botón lo cambia, la elección sigue al recargar y el tema del sistema no cuenta                            |
 |                        | La muestra de componentes de Diseño UI (`components/ui/muestra.html`), con las mismas reglas: también lo que aún no está en la web |
-|                        | Los tres defectos ya corregidos, DEF-009 a DEF-011, para que no vuelvan                                                            |
+|                        | Los cuatro defectos ya corregidos, DEF-009 a DEF-012, para que no vuelvan, y DEF-013, que sigue abierto (`docs/qa/defectos.md`)    |
 
 La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed").
 
 - **Cómo encuentran las pruebas cada elemento:** con los `data-testid` de
   [`docs/qa/data-testid.md`](../../docs/qa/data-testid.md): reglas, nombres por pantalla y el flujo
   paso a paso. El alcance está en `docs/qa/plan.md` (riesgo R14 y paso 6).
-- **Tamaños de pantalla:** los dos en Chromium; el celular es táctil. WebKit en celular se suma en la
-  fase 2.
+- **Tamaños de pantalla:** los dos en Chromium; el celular es táctil. El Arquitecto suma al CI un trabajo
+  aparte con WebKit, el motor de Safari: un iPhone de 375×667 y una Mac de 1280×800 (QA13).
+- **Velas fijas:** el feed simulado no tiene historial. Las pruebas que necesitan una gráfica llena usan
+  `reference-chart.ts`: 120 velas siempre iguales, sin las que llegan en vivo.
 
 ## Reglas de pantalla
 
@@ -45,8 +54,9 @@ tamaños y en los dos temas, y mide dentro de la página, sin capturas (`screen-
 - Un fallo dice la pantalla, el tema, el elemento y cuánto midió.
 - El tema se pone como lo hace la web al abrir: `coin.theme` en el almacenamiento del navegador y
   `data-theme` en `<html>`. Si la página no cambia de tema, la prueba falla.
-- No ven el canvas de la gráfica, el texto sobre una imagen o un degradado, ni lo que tapa algo con
-  `pointer-events: none`. Eso queda para las capturas (V2 de `docs/infra/plan-v1.0.md`).
+- Las animaciones se llevan a su final antes de medir.
+- No ven el canvas de la gráfica ni el texto sobre una imagen o un degradado. Eso queda para las capturas
+  (V2 de `docs/infra/plan-v1.0.md`).
 
 ## En el CI
 
@@ -60,6 +70,30 @@ pnpm --filter @coin/qa exec playwright show-trace <ruta de trace.zip>
 El repo es público y cualquiera puede ver las trazas: las pruebas solo usan cuentas sintéticas. Será
 obligatorio para fusionar después de 10 corridas seguidas sin fallos falsos (P8.1 de
 `docs/infra/plan-v0.1.md`).
+
+## En Safari (WebKit)
+
+El trabajo "E2E en Safari (WebKit)" del CI corre estos mismos casos con el motor de los iPhone, en uno de
+375×667 y en una Mac de 1280×800. Su configuración es `playwright.webkit.config.ts`, del Arquitecto. Al
+principio informa sin bloquear; bloquea después de 10 corridas seguidas en verde (Gerente, 2026-12-29).
+
+Al escribir un caso, tres diferencias con Chromium:
+
+- **Safari no le da el foco a un botón al tocarlo.** Un paso de teclado empieza con el teclado:
+  `press('Enter')`, no `click()`.
+- **La pantalla llega al control enfocado un instante después.** Las reglas de foco lo esperan, hasta un
+  segundo.
+- **Tab no siempre pasa por los enlaces.** Una parada obligatoria es un botón o un campo.
+
+No es el Safari exacto de un iPhone: eso lo muestra el piloto, con teléfonos de verdad.
+
+En local, baja WebKit una vez y corre su configuración, nunca a la vez que la de Chromium (usan los mismos
+puertos y la misma base):
+
+```bash
+pnpm --filter @coin/qa exec playwright install webkit
+pnpm --filter @coin/qa exec playwright test -c e2e/playwright.webkit.config.ts
+```
 
 ## Cómo correrlo en local
 

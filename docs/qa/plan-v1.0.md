@@ -8,13 +8,13 @@ que un cambio visual no buscado se vea en el PR.
 
 ## Pasos
 
-| Paso | Qué                                                                   | Depende de                     | Estado                                       |
-| ---- | --------------------------------------------------------------------- | ------------------------------ | -------------------------------------------- |
-| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)                                 |
-| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho (#142)                                 |
-| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | Hecho (#143)                                 |
-| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | Los ocho hechos. Falta el número en pantalla |
-| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente                                    |
+| Paso | Qué                                                                   | Depende de                     | Estado                               |
+| ---- | --------------------------------------------------------------------- | ------------------------------ | ------------------------------------ |
+| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)                         |
+| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho (#142)                         |
+| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | Hecho (#143)                         |
+| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | Hecho: los ocho, también en pantalla |
+| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente                            |
 
 ## Lo que el rediseño no puede romper
 
@@ -32,8 +32,9 @@ Después de cada PR de indicadores, QA corre contra las funciones de la web las 
 sus fórmulas de control, y las deja en el CI (`tests/indicators/web.test.ts`). Revisa además que la vela
 en curso dé lo mismo que al cerrarse y que el historial recortado no muestre valores falsos.
 
-Falta comprobar que en pantalla `indicator-value-…` muestre el número calculado, cuando la gráfica pinte
-indicadores. Va con velas simuladas en el navegador, porque el feed simulado del E2E no tiene historial.
+En pantalla, `tests/e2e/indicators.spec.ts` compara cada `indicator-value-…` con la fórmula de control en la
+última vela y, en tres indicadores, también en la vela que señala el cursor. Usa velas fijas, porque el
+feed simulado del E2E no tiene historial.
 
 El volumen no se calcula: se comprueba que una vela grande sume lo mismo que sus minutos.
 
@@ -51,6 +52,30 @@ temporalidad.
 | Dibujos           | `data-drawings` sube al dibujar, baja al borrar y queda en 0 al borrar todos                                                   |
 | Celular           | Una sola gráfica y ningún `layout-<id>`                                                                                        |
 | Teclado           | El selector de indicadores y la barra de dibujo se usan sin ratón                                                              |
+
+## Stop loss y take profit
+
+Entran en la V1.0 (D-42), con el plan del Backend aprobado el 2026-12-29. Cada posición tiene como máximo un
+stop loss (SL) y un take profit (TP), y al dispararse venden toda la posición.
+
+| Qué                       | Qué se comprueba                                                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Precio contra línea       | El SL se dispara si el `bid` es igual o menor que la línea; el TP, si es igual o mayor. Vende al `bid` que cruzó, no al precio de la línea                  |
+| Poner y mover una línea   | Se rechaza una línea ya cruzada, un SL que no queda por debajo del TP, un precio viejo y una posición ajena. Quitarla siempre se puede                      |
+| Cierre manual a la vez    | Una sola venta. Gana el primero, y el cierre manual que llega tarde recibe 404 (D-27)                                                                       |
+| Compra o venta de parte   | La línea sigue en la posición                                                                                                                               |
+| Corte de precios          | Con un precio viejo no se dispara y la línea queda. Al volver, cuenta el precio nuevo                                                                       |
+| Reinicio de la API        | Las líneas se cargan otra vez y se comparan con el precio del momento                                                                                       |
+| Libro y ranking           | Es una venta normal en el libro, el saldo sigue siendo su suma y cuenta como orden en el desempate (D-25)                                                   |
+| Carga                     | 450 disparos juntos: una venta por cuenta y saldos exactos. En local y en staging                                                                           |
+| En pantalla, PC y celular | Arrastrar la línea pide confirmación al soltar, y cancelar la devuelve a su lugar. El precio también se puede escribir. En celular, con la gráfica ampliada |
+
+- **Orden:** las propiedades de QA entran antes que el PR del disparo del Backend, con `it.fails` en lo que el
+  motor todavía no cumple.
+- **Señales de multicuentas (S1 a S4):** si el precio cruza una línea popular, muchas cuentas venden en el
+  mismo segundo sin ponerse de acuerdo. Las cuatro señales miran solo las órdenes que envió una persona; los
+  cierres automáticos, que se reconocen por `trigger`, se cuentan aparte. El cambio entra cuando la base
+  guarde ese dato.
 
 ## Paso 5 — Capturas
 
@@ -92,10 +117,11 @@ las capturas base.
 
 ## Pendientes
 
-- **Pruebas de los nombres nuevos.** Los 26 del boceto se aprobaron el 2026-12-26
-  ([`data-testid.md`](data-testid.md)). Cada uno se prueba cuando su pieza entre a la web.
+- **Pruebas de los nombres nuevos.** Los que ya están en la web tienen prueba (`tests/e2e/README.md`). Los
+  demás se prueban cuando entre su pieza ([`data-testid.md`](data-testid.md)).
 - **Tema claro y oscuro.** Lo elige la persona con un botón (#153). Las capturas, como las reglas de
   pantalla, lo ponen con `coin.theme`.
 - **Rendimiento.** Gráficas mide su meta en celular: 50 fps con tres indicadores. QA la cita, no la mide.
 - **Carga.** Velas y ranking pasan en local con 450 PC ([`k6-lecturas-local.md`](k6-lecturas-local.md)).
-  Falta staging, ya con el resumen de mercado, que la prueba pide desde el 2026-12-27 (QA9).
+  Falta staging, ya con el resumen de mercado: [`plan-staging.md`](plan-staging.md), del 18 al 20 de enero.
+- **Personas de verdad.** Piloto el 23 de enero y simulacro el 30: [`plan-simulacro.md`](plan-simulacro.md).

@@ -18,6 +18,8 @@
 | DEF-009 | Baja                            | Web         | Cerrado (2026-12-25)                  | Esc no cierra la confirmación si antes se toca su texto                                     |
 | DEF-010 | Baja                            | Web         | Cerrado (2026-12-25)                  | En celular, el botón del símbolo en Posiciones mide menos de 44 px de ancho                 |
 | DEF-011 | Baja                            | Web         | Cerrado (2026-12-25)                  | En el tema claro, el texto de ejemplo de los campos se lee poco                             |
+| DEF-012 | Baja                            | Web         | Cerrado (2026-12-29)                  | En celular, con la letra muy grande, la confirmación de la compra se corta a la derecha     |
+| DEF-013 | Baja                            | Web         | Abierto (2026-12-29)                  | Con los paneles de indicadores bajos, la leyenda tapa el logo de TradingView                |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -470,3 +472,61 @@ pasan.
 | ----------------- | ------------ | ------------ | ------------- |
 | Buscador          | 3,34:1       | 5,83:1       | 7,45:1        |
 | Código de ingreso | 3,41:1       | 6,36:1       | 6,78:1        |
+
+## DEF-012: en celular, con la letra muy grande, la confirmación de la compra se corta a la derecha
+
+- **Severidad**: Baja. "Cancelar" y "Confirmar" se ven y funcionan; se corta el final de los números.
+- **Lo halló**: QA, el 2026-12-28, al revisar las ventanas nuevas.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/features/chart/chart-toolbar.tsx:36`, con `main` en `3553754`. El nombre del
+  selector de velas es solo para lectores de pantalla (`sr-only`, en `position: absolute`). `<main>`
+  (`apps/web/src/app.tsx:181`) no tiene `position`, así que no lo recorta: la página queda más ancha que
+  la pantalla y la ventana toma ese ancho.
+
+**Pasos**
+
+1. En un celular de 360×740, poner la letra al 150 %.
+2. Tocar "Comprar" en el ticket.
+
+**Resultado esperado**: la ventana cabe en la pantalla, con todos sus números.
+
+**Resultado real**: la página mide 415 px en una pantalla de 360, y la ventana también. Al monto, la
+cantidad, el precio y el costo se les corta el final. Con la letra al 130 % no pasa; al 145 % la página ya
+mide 401 px, y al 200 %, 552. También pasa con el zoom del navegador al 150 %.
+
+**Evidencia**: `tests/e2e/screen-rules.spec.ts`, caso `DEF-012`, en celular.
+
+**Cierre** (2026-12-29)
+
+- Corrección de Frontend Terminal en `7d4bc0b`: `<main>` pasa a `position: relative` y recorta esos textos.
+- Vuelto a probar con la web compilada y la API simulada en local: el caso da rojo en `main` en `3553754` y
+  verde con la corrección, con todo el resto del E2E en verde.
+- Con 12 combinaciones de pantalla (de 206 a 740 px de ancho) y de letra (de 100 a 200 %), la página mide lo
+  mismo que la pantalla y las ventanas de comprar y de cerrar caben enteras.
+- El anillo de foco de la barra de abajo va ahora por dentro de cada botón: se ve entero en los dos temas.
+
+## DEF-013: con los paneles de indicadores bajos, la leyenda tapa el logo de TradingView
+
+- **Severidad**: Baja. Hoy nadie lo ve: la web todavía no tiene el botón para poner indicadores. El aviso de
+  licencia del pie de la página sigue a la vista.
+- **Lo halló**: QA, el 2026-12-28, al revisar los paneles de la gráfica.
+- **Responsable de corregir**: Agente Gráficas + Indicadores.
+- **Dónde**: `apps/web/src/features/chart/chart-panes.tsx:80`, con `main` en `3553754`. La leyenda de cada
+  panel va arriba a la izquierda, y la librería pone el logo abajo a la izquierda del último panel. Si ese
+  panel es bajo, se encuentran.
+
+**Pasos**
+
+1. Con una página de 1366×633 (un portátil de 1366×768), guardar en `localStorage`, en `coin.chart`,
+   `{"indicators":[{"id":"rsi"},{"id":"macd"},{"id":"volume"}]}` y recargar.
+2. Mirar la esquina de abajo a la izquierda de la gráfica.
+
+**Resultado esperado**: el logo se ve entero. Lleva la atribución que pide la licencia de la gráfica.
+
+**Resultado real**: la leyenda tapa el 36 % del logo, y con cuatro paneles, el 71 %. A 1024×600 pasa desde
+el primer panel (9 %, y 64 % con dos). A 1920×950 no pasa.
+
+**Evidencia**: `tests/e2e/screen-rules.spec.ts`, caso `DEF-013` con `test.fail` solo en escritorio: en celular
+no hay paneles.
+
+**Para cerrarlo**: quien lo corrija borra la línea `test.fail(…)` de ese caso en su PR (D-21).

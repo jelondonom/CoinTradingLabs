@@ -4,15 +4,15 @@
  * Reglas de pantalla que se miden dentro de la página, sin capturas. Cada una devuelve la lista de
  * problemas, con el nombre del elemento: vacía es que pasa.
  *
- * Lo que no ven: el canvas de la gráfica, el texto sobre una imagen o un degradado, y lo que tapa
- * algo con `pointer-events: none`. Eso queda para las capturas (`docs/infra/plan-v1.0.md`, V2).
+ * Lo que no ven: el canvas de la gráfica y el texto sobre una imagen o un degradado. Eso queda para
+ * las capturas (`docs/infra/plan-v1.0.md`, V2).
  */
 import type { Locator, Page } from '@playwright/test';
 
 type FocusStop = { name: string; problems: string[] };
 
 type ScreenRules = {
-  /** Espera las animaciones en marcha. Va antes de medir: a mitad de camino nada es definitivo. */
+  /** Lleva al final las animaciones en marcha. Va antes de medir: a mitad de camino nada es definitivo. */
   settled: () => Promise<void>;
   /** Lo que se sale de los lados de la pantalla. */
   overflow: () => string[];
@@ -22,6 +22,8 @@ type ScreenRules = {
   lowContrastPlaceholders: () => Promise<string[]>;
   /** Controles con menos de `min` px de ancho o de alto. */
   smallTargets: (min: number) => string[];
+  /** De nueve puntos del elemento, cuántos están dentro de la pantalla y sin nada encima. */
+  visiblePoints: (el: Element) => number;
   /** Olvida las paradas de Tab ya vistas. */
   startWalk: () => void;
   /**
@@ -72,7 +74,22 @@ function defineRules(): void {
         (item) =>
           item.playState === 'running' && Number.isFinite(item.effect?.getComputedTiming().endTime),
       );
+    // Sin esperarlas: el nombre de un botón de ícono tarda medio segundo en salir, y hay decenas.
+    for (const item of ending) item.finish();
     await Promise.allSettled(ending.map((item) => item.finished));
+  };
+
+  /**
+   * Safari lleva la pantalla hasta el control enfocado un instante después de darle el foco. Si en un
+   * segundo no se ve, deja de esperar y lo dice la regla.
+   */
+  const scrolledIntoView = async (el: Element): Promise<void> => {
+    const limit = performance.now() + 1_000;
+    while (performance.now() < limit) {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      if (el.contains(document.elementFromPoint(left + width / 2, top + height / 2))) return;
+      await new Promise(requestAnimationFrame);
+    }
   };
 
   /** Cualquier color de CSS (`#hex`, `oklch`, `color-mix`…), como lo pinta el navegador. */
@@ -133,6 +150,29 @@ function defineRules(): void {
     const large = size >= 24 || (size >= 18.66 && Number(fontWeight) >= 700);
     const ratio = contrastIn(el, color);
     return ratio < (large ? 3 : 4.5) ? ratio.toFixed(2) : null;
+  };
+
+  /** Pinta algo propio: un fondo, un texto o un dibujo. Un contenedor transparente no tapa nada. */
+  const paints = (el: Element): boolean =>
+    isSeen(el) &&
+    (el.matches('canvas, img, svg') ||
+      rgba(getComputedStyle(el).backgroundColor)[3] > 0 ||
+      [...el.childNodes].some((child) => child instanceof Text && child.data.trim() !== ''));
+
+  /**
+   * Si `el` se ve en ese punto de la pantalla: no lo tapa nada que reciba el ratón, ni nada que pinte
+   * encima sin recibirlo, como la leyenda de la gráfica.
+   */
+  const isSeenAt = (el: Element, x: number, y: number): boolean => {
+    if (!el.contains(document.elementFromPoint(x, y))) return false;
+    // Lo que no recibe el ratón tampoco sale en `elementsFromPoint`: por un momento, todo lo recibe.
+    const style = document.createElement('style');
+    style.textContent = '* { pointer-events: auto !important }';
+    document.head.append(style);
+    const stack = document.elementsFromPoint(x, y);
+    style.remove();
+    const own = stack.findIndex((hit) => el.contains(hit));
+    return !stack.slice(0, own).some(paints);
   };
 
   /** Un control desactivado no tiene mínimo de contraste en WCAG. */
@@ -201,6 +241,15 @@ function defineRules(): void {
       return problems;
     },
 
+    visiblePoints(el) {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      const spread = [0.1, 0.5, 0.9];
+      const points = spread.flatMap((x) =>
+        spread.map((y) => isSeenAt(el, left + width * x, top + height * y)),
+      );
+      return points.filter(Boolean).length;
+    },
+
     startWalk() {
       visited = new WeakSet();
       firstStop = null;
@@ -213,6 +262,7 @@ function defineRules(): void {
       visited.add(el);
       firstStop ??= el;
       await settled();
+      await scrolledIntoView(el);
 
       const problems: string[] = [];
       const { outlineStyle, outlineWidth, outlineColor, outlineOffset } = getComputedStyle(el);
@@ -225,8 +275,8 @@ function defineRules(): void {
         if (ratio < 3) problems.push(`anillo de foco con contraste ${ratio.toFixed(2)}`);
       }
       const { left, top, width, height } = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(left + width / 2, top + height / 2);
-      if (!el.contains(hit)) problems.push('tapado o fuera de la pantalla');
+      const isUncovered = isSeenAt(el, left + width / 2, top + height / 2);
+      if (!isUncovered) problems.push('tapado o fuera de la pantalla');
       return { name: nameOf(el), problems };
     },
   };
@@ -271,12 +321,5 @@ export async function walkFocus(page: Page): Promise<{ stops: string[]; problems
 
 /** De nueve puntos del elemento, cuántos están dentro de la pantalla y sin nada encima. */
 export function visiblePoints(locator: Locator): Promise<number> {
-  return locator.evaluate((el) => {
-    const { left, top, width, height } = el.getBoundingClientRect();
-    const spread = [0.1, 0.5, 0.9];
-    const points = spread.flatMap((x) =>
-      spread.map((y) => document.elementFromPoint(left + width * x, top + height * y)),
-    );
-    return points.filter((hit) => el.contains(hit)).length;
-  });
+  return locator.evaluate((el) => window.screenRules.visiblePoints(el));
 }
