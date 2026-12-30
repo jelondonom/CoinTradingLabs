@@ -18,6 +18,8 @@ type UiState = {
   sideTab: SideTab;
   /** La columna derecha está a la vista. No se guarda: ahí está el ticket, y siempre se abre con él. */
   sideOpen: boolean;
+  /** En celular, la gráfica ocupa toda la pantalla. No se guarda, por lo mismo. */
+  chartExpanded: boolean;
   /** Elige un símbolo y vuelve a la terminal. */
   selectSymbol: (symbol: InstrumentSymbol) => void;
   setNav: (nav: NavSection) => void;
@@ -25,6 +27,7 @@ type UiState = {
   /** Elige la pestaña de la columna derecha y, si estaba oculta, la muestra. */
   setSideTab: (sideTab: SideTab) => void;
   toggleSide: () => void;
+  toggleChart: () => void;
   /** Trae el ticket a la vista, en los dos tamaños. */
   showTicket: () => void;
   /** Todo como al abrir la página, menos el símbolo. */
@@ -37,6 +40,7 @@ const START = {
   panelTab: 'positions',
   sideTab: 'watchlist',
   sideOpen: true,
+  chartExpanded: false,
 } as const;
 
 export const useUiStore = create<UiState>((set) => ({
@@ -47,6 +51,8 @@ export const useUiStore = create<UiState>((set) => ({
   setTab: (tab) => set(tab === 'trade' ? { mobileTab: tab } : { mobileTab: tab, panelTab: tab }),
   setSideTab: (sideTab) => set({ sideTab, sideOpen: true }),
   toggleSide: () => set((state) => ({ sideOpen: !state.sideOpen })),
-  showTicket: () => set({ nav: 'terminal', mobileTab: 'trade', sideOpen: true }),
+  toggleChart: () => set((state) => ({ chartExpanded: !state.chartExpanded })),
+  showTicket: () =>
+    set({ nav: 'terminal', mobileTab: 'trade', sideOpen: true, chartExpanded: false }),
   reset: () => set(START),
 }));

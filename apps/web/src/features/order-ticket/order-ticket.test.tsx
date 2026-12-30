@@ -231,6 +231,24 @@ describe('OrderTicket: el envío', () => {
     expect(useUiStore.getState().sideOpen).toBe(true);
   });
 
+  it('si la orden falla con la gráfica ampliada, la gráfica se reduce; si sale bien, no', async () => {
+    const expanded = () => useUiStore.getState().chartExpanded;
+    let answer: (result: ApiResult<Order>) => void = () => undefined;
+    placeOrder.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await show(true);
+    await page.press(BUY);
+    await page.press(t('ticket.confirmBuy'));
+    await act(async () => useUiStore.setState({ chartExpanded: true }));
+    await act(async () => answer(filled(placeOrder.mock.calls[0]![0])));
+    expect(expanded()).toBe(true);
+
+    await page.press(BUY);
+    await page.press(t('ticket.confirmBuy'));
+    await act(async () => answer({ ok: false, failure: { kind: 'network', reason: 'timeout' } }));
+    expect(attribute('ticket-result', 'data-state')).toBe('error');
+    expect(expanded()).toBe(false);
+  });
+
   it('si al terminar Vender queda desactivado, el foco pasa al monto', async () => {
     useAccountStore.setState({ positions: [aPosition()] });
     placeOrder.mockImplementation(async (order) => {

@@ -123,6 +123,16 @@ export async function mount(element: ReactNode) {
     testIds: () => page.root.all().flatMap((node) => node.attributes.get('data-testid') ?? []),
     byTestId: (testId: string) => withAttribute('data-testid', testId),
     byLabel: (label: string) => withAttribute('aria-label', label),
+    /** Si está en la página y a la vista: ni él ni nada de lo que lo contiene está oculto. */
+    visible: (testId: string) => {
+      let node = withAttribute('data-testid', testId) ?? null;
+      if (!node) return false;
+      for (; node; node = node.parentNode) {
+        const classes = node.attributes.get('class')?.split(' ') ?? [];
+        if (node.attributes.has('hidden') || classes.includes('hidden')) return false;
+      }
+      return true;
+    },
     focusedId: () => page.activeElement?.attributes.get('id'),
     focusedTestId: () => page.activeElement?.attributes.get('data-testid'),
     /** Pulsa el botón o el enlace que dice `label`, a la vista o para el lector de pantalla. */

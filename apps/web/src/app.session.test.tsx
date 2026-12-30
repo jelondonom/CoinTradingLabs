@@ -49,6 +49,13 @@ it('quien entra después de otro ve la columna derecha, con la lista y el ticket
   expect(useUiStore.getState()).toMatchObject({ sideOpen: true, sideTab: 'watchlist' });
 });
 
+it('quien entra después de otro ve el ticket, aunque la gráfica quedara ampliada', async () => {
+  await session('authenticated');
+  useUiStore.getState().toggleChart();
+  await session('anonymous');
+  expect(useUiStore.getState().chartExpanded).toBe(false);
+});
+
 it('entrar no cambia la sección', async () => {
   useUiStore.getState().setNav('ranking');
   await session('authenticated');

@@ -143,8 +143,9 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
     if (!outcome) return;
     const view = resultView(outcome);
     setResult({ view, intent });
-    // Si la columna se ocultó mientras se enviaba, vuelve: nadie puede creer que compró si no fue así.
-    if (view.state === 'error') useUiStore.setState({ sideOpen: true });
+    // Si el ticket se ocultó mientras se enviaba (la columna o la gráfica ampliada), vuelve: nadie puede
+    // creer que compró si no fue así.
+    if (view.state === 'error') useUiStore.setState({ sideOpen: true, chartExpanded: false });
   }
 
   const blockedReason = (side: OrderSide): string | null => {
@@ -245,7 +246,11 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
           error={belowMinimum && statusNode}
           onChange={(event) => changeAmount(event.target.value)}
         >
-          <div role="group" aria-label={t('ticket.quickAmounts')} className="flex gap-1.5">
+          <div
+            role="group"
+            aria-label={t('ticket.quickAmounts')}
+            className="flex flex-wrap gap-1.5"
+          >
             {QUICK_AMOUNTS.map((option) => (
               <Button
                 key={option}

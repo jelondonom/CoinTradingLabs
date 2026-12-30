@@ -1,7 +1,7 @@
 import { t } from '../i18n/index.js';
-import { cx } from '../lib/cx.js';
 import { useAccountStore } from '../stores/account-store.js';
 import { useUiStore, type PanelTab } from '../stores/ui-store.js';
+import { Tab, Tabs } from './ui/tabs.js';
 
 const MOBILE_TABS: readonly PanelTab[] = ['trade', 'positions', 'history'];
 /** En escritorio el ticket siempre está a la vista: no hace falta la pestaña de operar. */
@@ -17,7 +17,7 @@ export function panelTabId(tab: PanelTab): string {
  * escritorio arriba del panel inferior (regla 6 de `docs/qa/data-testid.md`). Cada forma marca su
  * propia pestaña activa: `mobileTab` en celular y `panelTab` en escritorio.
  */
-export function PanelTabs({ isDesktop }: { isDesktop: boolean }) {
+export function PanelTabs({ isDesktop, hidden }: { isDesktop: boolean; hidden?: boolean }) {
   const mobileTab = useUiStore((state) => state.mobileTab);
   const panelTab = useUiStore((state) => state.panelTab);
   const setTab = useUiStore((state) => state.setTab);
@@ -25,31 +25,22 @@ export function PanelTabs({ isDesktop }: { isDesktop: boolean }) {
   const active: PanelTab = isDesktop ? panelTab : mobileTab;
 
   return (
-    <div
-      role="group"
-      aria-label={t('tabs.label')}
-      className={cx('flex flex-none border-b border-line', !isDesktop && 'bg-surface')}
-    >
-      {(isDesktop ? DESKTOP_TABS : MOBILE_TABS).map((tab) => (
-        <button
-          key={tab}
-          id={panelTabId(tab)}
-          type="button"
-          data-testid={`tab-${tab}`}
-          aria-pressed={tab === active}
-          onClick={() => setTab(tab)}
-          className={cx(
-            isDesktop ? 'min-h-10 px-4 text-sm' : 'min-h-11 flex-1 text-sm',
-            tab === active
-              ? cx(isDesktop ? 'font-semibold' : 'font-bold', 'shadow-[inset_0_-3px_0_var(--text)]')
-              : 'text-muted',
-          )}
-        >
-          {tab === 'positions' && openPositions > 0
-            ? t('tabs.positionsCount', { n: openPositions })
-            : t(`tabs.${tab}`)}
-        </button>
-      ))}
+    <div hidden={hidden} className="flex-none border-b border-line bg-surface lg:px-1">
+      <Tabs label={t('tabs.label')}>
+        {(isDesktop ? DESKTOP_TABS : MOBILE_TABS).map((tab) => (
+          <Tab
+            key={tab}
+            id={panelTabId(tab)}
+            data-testid={`tab-${tab}`}
+            aria-pressed={tab === active}
+            onClick={() => setTab(tab)}
+          >
+            {tab === 'positions' && openPositions > 0
+              ? t('tabs.positionsCount', { n: openPositions })
+              : t(`tabs.${tab}`)}
+          </Tab>
+        ))}
+      </Tabs>
     </div>
   );
 }
