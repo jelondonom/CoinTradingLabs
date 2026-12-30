@@ -1,0 +1,118 @@
+name: Ensayo en Arm
+
+# Los scripts del servidor (docs/runbook.md, secciones 2 a 4) en una máquina Arm de GitHub, como la de
+# Oracle. Precios simulados: Binance bloquea Estados Unidos (D-06), donde suelen estar estas máquinas.
+#
+# Corre en los PR que cambian lo que llega al servidor, y a mano: Actions → Ensayo en Arm → Run workflow.
+# No puede ser obligatorio para fusionar: en los demás PR, GitHub lo dejaría en espera para siempre.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - infra/**
+      - apps/api/prisma/migrations/**
+      # Una dependencia nueva puede no tener versión para Arm.
+      - pnpm-lock.yaml
+      - .github/workflows/ensayo-arm.yml
+
+concurrency:
+  group: ensayo-arm-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ensayo:
+    name: Despliegue en Arm
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    defaults:
+      run:
+        # Con pipefail: un script que falla no se tapa con el `tee`.
+        shell: bash
+    env:
+      LOG: /tmp/ensayo.log
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # El ensayo despliega primero el commit anterior.
+          fetch-depth: 0
+
+      # Runbook §2. Los secretos son de esta máquina, que se borra al terminar.
+      - name: Preparar el servidor
+        run: |
+          touch "$LOG"
+          sudo mkdir -p /srv/coin/{env,backups,private}
+          sudo chown -R "$USER" /srv/coin
+          chmod 700 /srv/coin/env /srv/coin/backups /srv/coin/private
+          git clone --quiet "$GITHUB_WORKSPACE" /srv/coin/repo
+          umask 077
+          {
+            echo 'COIN_DOMAIN=localhost'
+            echo 'POSTGRES_USER=coin'
+            echo 'POSTGRES_DB=coin'
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
+            echo "AUTH_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo 'FEED=mock'
+            echo 'ALLOW_MOCK_FEED_IN_PRODUCTION=true'
+            echo 'LOG_LEVEL=info'
+          } >/srv/coin/env/coin.env
+
+      # En un PR, el commit anterior es `main`.
+      - name: Primer despliegue, con la versión anterior
+        run: /srv/coin/repo/infra/scripts/deploy.sh "$(git rev-parse HEAD^1)" 2>&1 | tee -a "$LOG"
+
+      # Para que las migraciones y la restauración tengan saldos que cuadrar.
+      - name: Competencia y cuentas ficticias
+        run: |
+          cp apps/api/src/scripts/fixtures/asistentes.ejemplo.csv /srv/coin/private/asistentes.csv
+          correr() {
+            /srv/coin/bin/compose.sh run --rm --user "$(id -u):$(id -g)" \
+              -v /srv/coin/private:/private api node "dist/scripts/$1.js" "${@:2}" 2>&1 | tee -a "$LOG"
+          }
+          correr create-competition --name Ensayo \
+            --starts-at "$(date -u -d '-1 hour' +%FT%TZ)" \
+            --two-day-cutoff-at "$(date -u -d '+2 days' +%FT%TZ)" \
+            --ends-at "$(date -u -d '+30 days' +%FT%TZ)"
+          correr import-accounts /private/asistentes.csv /private/asistentes.codes.csv
+
+      - name: Segundo despliegue, con este commit
+        run: /srv/coin/bin/deploy.sh "$(git rev-parse HEAD)" 2>&1 | tee -a "$LOG"
+
+      - name: Prueba de humo y alertas
+        run: |
+          /srv/coin/bin/smoke-staging.sh 2>&1 | tee -a "$LOG"
+          /srv/coin/bin/alert-check.sh 2>&1 | tee -a "$LOG"
+          if grep -q ALERTA "$LOG"; then
+            echo '::error::Hay una alerta con todo sano.'
+            exit 1
+          fi
+
+      # Lo más parecido a reiniciar la máquina: los contenedores arrancan solos, todos a la vez.
+      - name: Reiniciar Docker
+        run: |
+          sudo systemctl restart docker
+          timeout 120 bash -c 'until /srv/coin/bin/smoke-staging.sh; do sleep 5; done' 2>&1 | tee -a "$LOG"
+
+      - name: Volver atrás
+        run: /srv/coin/bin/rollback.sh 2>&1 | tee -a "$LOG"
+
+      - name: Respaldar y restaurar
+        run: |
+          respaldo="$(/srv/coin/bin/db-backup.sh manual 2> >(tee -a "$LOG" >&2))"
+          /srv/coin/bin/db-restore.sh "$respaldo" --yes 2>&1 | tee -a "$LOG"
+
+      # Leer el registro pide una cuenta de GitHub; estos avisos se ven en la página de la corrida.
+      - name: Resumen
+        if: always()
+        run: |
+          { grep -oE '(desplegado|rollback a|restaurado:) .*' "$LOG" || true; } |
+            while IFS= read -r line; do echo "::notice title=Ensayo::$line"; done
+
+      # Sin el progreso de Docker (líneas que empiezan con un espacio), que tapa la causa.
+      - name: Qué falló
+        if: failure()
+        run: |
+          final="$(sed '/^ [^ >]/d; s/%/%25/g' "$LOG" | tail -n 40 | awk '{ printf "%s%%0A", $0 }')"
+          echo "::error title=Últimas líneas::$final"
