@@ -1,11 +1,23 @@
 # P9 — Guía del Gerente: Oracle Cloud y prueba de salida a Binance
 
-Fecha: 2026-12-10 · Autor: Agente Arquitecto + DevOps · La sigue: el Gerente.
+Fecha: 2026-12-10 · Corregida: 2026-12-29 · Autor: Agente Arquitecto + DevOps · La sigue: el dueño,
+del 4 al 6 de enero de 2027.
 
-Lo que el Gerente hace con sus manos antes de que el Arquitecto prepare staging (P9). Decisiones:
-D-34 (Oracle, Ampere A1), y las del Gerente del 2026-12-10 (D-35 a D-37): la cuenta de Oracle ya
-existe y se queda en **Free Tier**, la región es la de origen de esa cuenta, no hay plan B de pago
-y Telegram se deja para junio de 2027.
+Lo que haces con tus manos antes de que el Arquitecto prepare staging, del 7 al 14 de enero (V5 de
+`docs/infra/plan-v1.0.md`). Decisiones:
+
+- **D-34:** Oracle, con una máquina Ampere A1.
+- **D-35:** Telegram se deja para junio de 2027.
+- **D-36:** solo el nivel gratuito (**Free Tier**), con la cuenta que ya existe y en su región de
+  origen. No hay plan B de pago.
+
+| Parte   | Qué                                         | Cuándo                                         |
+| ------- | ------------------------------------------- | ---------------------------------------------- |
+| A, B, C | Aviso de 1 USD, máquina y prueba de Binance | Del 4 al 6 de enero                            |
+| E       | Puertos, IP y dominio                       | Del 4 al 6 de enero, si la C pasa              |
+| G       | Dejarme entrar: la llave en `ssh-agent`     | G.1, una vez. G.2, cada día que yo trabaje ahí |
+| F       | Llaves gpg para la copia externa            | Cuando yo te avise; no hace falta en enero     |
+| D       | Telegram                                    | En junio de 2027                               |
 
 Los nombres de botones y menús salen de la documentación oficial de Oracle
 (<https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/launchinginstance.htm>, consultada el
@@ -14,13 +26,13 @@ se corrige con lo que veas.
 
 Reglas:
 
-- **Nada de "Upgrade" ni "Pay As You Go":** la cuenta se queda en Free Tier (D-37).
+- **Nada de "Upgrade" ni "Pay As You Go":** la cuenta se queda en Free Tier (D-36).
 - **Lo secreto nunca va a un chat ni al repo:** la llave privada SSH, su frase de paso y, en junio,
   el token del bot. Van a tu gestor de contraseñas.
 - Para encontrar una página de la consola, lo más fácil es escribir su nombre en la **barra de
   búsqueda** de arriba (por ejemplo, `Budgets` o `Instances`).
 
-Tiempo: unos 45 minutos. Costo esperado: 0 USD.
+Tiempo estimado: unos 45 minutos, y 5 más para la parte G. Costo esperado: 0 USD.
 
 ## Límites del Free Tier que importan
 
@@ -58,10 +70,10 @@ Si algo empieza a cobrar, te llega un correo.
 
 **Listo:** el presupuesto aparece en la lista de Budgets.
 
-**Región de origen:** anótala y mándamela. Es la que muestra la consola arriba a la derecha al
-entrar, y aparece en los detalles de la cuenta (busca `Tenancy details`). Si está en **Estados
-Unidos**, avísame antes de seguir: Binance bloquea ese país (D-06) y la prueba de la parte C
-seguramente falla.
+**Región de origen:** debe ser **Colombia Central (Bogota)**, `sa-bogota-1`. Es la que muestra la
+consola arriba a la derecha al entrar, y aparece en los detalles de la cuenta (busca
+`Tenancy details`). Si ves otra, avísame antes de seguir. En **Estados Unidos**, por ejemplo, Binance
+está bloqueado (D-06) y la prueba de la parte C seguramente falla.
 
 ## B. Crear la máquina (será staging si la prueba pasa)
 
@@ -141,11 +153,11 @@ caso:
 2. Borra la máquina: lista de **Instances** → menú de tres puntos de `coin-staging` →
    **Terminate**. Marca **Permanently delete the attached boot volume** y pulsa **Terminate
    Instance**. Sin esa casilla, Oracle guarda el disco.
-3. No hay plan B de pago (D-35): el Gerente decide cómo seguir.
+3. No hay plan B de pago (D-36): el Gerente decide cómo seguir.
 
 ## D. Telegram: bot, grupo y chat_id (junio de 2027)
 
-Pospuesto hasta junio de 2027 (D-36). Mientras tanto, `alert-check.sh` deja los avisos solo en el
+Pospuesto hasta junio de 2027 (D-35). Mientras tanto, `alert-check.sh` deja los avisos solo en el
 log del servidor (runbook §9). Los pasos quedan aquí para ese momento:
 
 1. En Telegram, abre **@BotFather** (el que tiene la insignia de verificado) y envía `/newbot`.
@@ -176,8 +188,8 @@ log del servidor (runbook §9). Los pasos quedan aquí para ese momento:
 
 ## E. Red y dominio de staging (después de la prueba de Binance)
 
-Se hace en este orden: E.1, E.2 y E.3. Al terminar, me mandas lo de la última sección y yo empiezo
-el despliegue por SSH, solo con tu OK. El firewall dentro del servidor lo abro yo.
+Se hace en este orden: E.1, E.2 y E.3. Al terminar, sigue la parte G y me mandas lo de la última
+sección. El 7 de enero empiezo yo por SSH, solo con tu OK. El firewall dentro del servidor lo abro yo.
 
 Nombres tomados de la documentación oficial de Oracle, consultada el 2026-12-12:
 <https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/update-securitylist.htm> y
@@ -354,11 +366,62 @@ gpg --output $HOME\Desktop\prueba-abierta.txt --decrypt $HOME\Desktop\prueba.txt
 El último comando pide la frase. **Listo:** `prueba-abierta.txt` dice `prueba`. Después borra los
 tres archivos de prueba.
 
+## G. Dejarme entrar: la llave en `ssh-agent`
+
+Los comandos del servidor los corro yo desde tu PC (S1 de `docs/infra/plan-v0.1.md`). Tu llave tiene una
+frase de paso que yo nunca veo: la escribes tú, y Windows guarda la llave abierta en su programa
+`ssh-agent`. Sin este paso no puedo entrar.
+
+Los comandos para habilitarlo y cargar la llave son de la documentación oficial de Microsoft, consultada el
+2026-12-29:
+<https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement>.
+Cambia `Automatic` por `Manual`, para que el programa solo corra los días en que hace falta.
+
+### G.1 Una sola vez: habilitar `ssh-agent`
+
+Windows lo trae deshabilitado. Busca **PowerShell** en el menú de inicio, ábrelo con **Ejecutar como
+administrador** y pega:
+
+```powershell
+Set-Service ssh-agent -StartupType Manual
+```
+
+Cierra esa ventana. Todo lo demás va en una PowerShell normal.
+
+### G.2 Cada día que yo trabaje en el servidor
+
+1. Carga la llave. Te pide la frase de paso:
+
+   ```powershell
+   Start-Service ssh-agent
+   ssh-add $HOME\.ssh\coin-oracle
+   ```
+
+   **Listo:** sale `Identity added: …`.
+
+2. Comprueba que entras **sin** que te pida la frase. Si pregunta si confías en el servidor, escribe
+   `yes`. Sal con `exit`:
+
+   ```powershell
+   ssh ubuntu@<IP pública>
+   ```
+
+3. Escríbeme tu OK en el chat y deja el PC prendido, sin suspender, hasta que te avise.
+4. Cuando te avise, quita la llave:
+
+   ```powershell
+   ssh-add -d $HOME\.ssh\coin-oracle
+   ```
+
+   **Listo:** sale `Identity removed: …`. Quítala cada día: mientras está cargada, cualquier programa
+   abierto con tu usuario puede entrar al servidor sin la frase.
+
 ## Qué mandarle al Arquitecto
 
-- La región de origen de la cuenta.
-- Las 4 líneas de la prueba de Binance.
+- La región de origen de la cuenta, si no es `sa-bogota-1`.
+- Las 5 líneas de la prueba de Binance.
 - Después de E: la IP pública, si quedó reservada o efímera, y que `nslookup` ya da esa IP.
+- Después de G: que `ssh ubuntu@<IP pública>` entra sin pedir la frase.
 - Después de F: la huella de la llave y que `coin-respaldos-publica.asc` está en tu escritorio.
 - Lo que en la consola se vio distinto a esta guía.
 - Nada secreto: ni la llave privada, ni frases de paso, ni tokens (tampoco el de DuckDNS), ni
