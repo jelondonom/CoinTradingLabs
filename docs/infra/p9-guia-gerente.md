@@ -372,7 +372,8 @@ Los comandos del servidor los corro yo desde tu PC (S1 de `docs/infra/plan-v0.1.
 frase de paso que yo nunca veo: la escribes tú, y Windows guarda la llave abierta en su programa
 `ssh-agent`. Sin este paso no puedo entrar.
 
-Comandos tomados de la documentación oficial de Microsoft, consultada el 2026-12-29:
+Los comandos para habilitarlo y cargar la llave son de la documentación oficial de Microsoft, consultada el
+2026-12-29:
 <https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement>.
 Cambia `Automatic` por `Manual`, para que el programa solo corra los días en que hace falta.
 
