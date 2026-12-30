@@ -127,3 +127,63 @@ jobs:
           path: /tmp/coin-qa-e2e-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Las mismas pruebas con el motor de Safari, el de todos los iPhone (docs/infra/plan-v1.0.md, V6).
+  # Informa y no bloquea: si falla, la corrida sigue en verde. Tras 10 corridas seguidas en verde se
+  # quita `continue-on-error` y pasa a bloquear (WK2, Gerente, 2026-12-29).
+  e2e-safari:
+    name: E2E en Safari (WebKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    # Los mismos servicios que los trabajos de arriba.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: coin
+          POSTGRES_PASSWORD: coin
+          POSTGRES_DB: coin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost -U coin -d coin"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:shared
+      - name: Instalar WebKit
+        run: pnpm --filter @coin/qa exec playwright install --with-deps webkit
+      # `github`: cada fallo sale también como aviso en la página de la corrida, sin abrir el registro.
+      - name: E2E en iPhone y Mac
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://coin:coin@localhost:5432/coin
+        run: >-
+          pnpm --filter @coin/qa exec playwright test -c e2e/playwright.webkit.config.ts
+          --forbid-only --workers=1 --global-timeout=600000 --reporter=list,github
+      # Como las del trabajo de arriba: solo cuentas sintéticas de una base que ya se borró.
+      - name: Guardar trazas y capturas
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-safari-trazas
+          path: /tmp/coin-qa-e2e-results/
+          retention-days: 7
+          if-no-files-found: ignore
