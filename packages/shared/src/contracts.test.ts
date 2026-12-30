@@ -21,6 +21,7 @@ import {
   ORDERS_PATH,
   ORDER_REJECT_REASONS,
   POSITIONS_PATH,
+  POSITION_PROTECTION_ROUTE,
   SYMBOLS,
   accountClientMessageSchema,
   accountResponseSchema,
@@ -46,6 +47,8 @@ import {
   ordersResponseSchema,
   parseWsMessage,
   placeOrderRequestSchema,
+  positionProtectionPath,
+  positionProtectionRequestSchema,
   positionSchema,
   positionsResponseSchema,
   staleAfterMs,
@@ -80,6 +83,8 @@ const order = {
   status: 'filled',
   filledPrice: 60_000,
   rejectReason: null,
+  trigger: null,
+  triggerPrice: null,
   createdAt: now,
   filledAt: now,
 };
@@ -94,6 +99,8 @@ const position = {
   marketPrice: 61_000,
   unrealizedPnl: 500,
   realizedPnl: 0,
+  stopLoss: null,
+  takeProfit: null,
   openedAt: now,
   updatedAt: now,
 };
@@ -741,6 +748,116 @@ describe('contrato 2.2', () => {
       }
       expect(marketSummaryResponseSchema.safeParse({ symbols: [summary] }).success).toBe(false);
       expect(marketSummaryResponseSchema.safeParse({ ts: now }).success).toBe(false);
+    });
+  });
+});
+
+describe('contrato 2.3', () => {
+  it('solo agrega: CONTRACT_VERSION sigue en 2', () => {
+    expect(CONTRACT_VERSION).toBe(2);
+  });
+
+  describe('stop loss y take profit (D-42)', () => {
+    const protect = (body: unknown) => positionProtectionRequestSchema.safeParse(body).success;
+    const stopped = {
+      ...order,
+      side: 'sell',
+      clientOrderId: null,
+      // Un salto de precio: la venta sale al `bid` del tick, por debajo de la línea.
+      filledPrice: 57_950,
+      trigger: 'stop_loss',
+      triggerPrice: 58_000,
+    };
+
+    it('una respuesta sin los campos nuevos sigue valiendo y sale en null', () => {
+      // Al pasar por JSON, lo que está en undefined no viaja: así responde una API anterior.
+      const old = (value: object, fields: object): unknown =>
+        JSON.parse(JSON.stringify({ ...value, ...fields }));
+      const oldPosition = old(position, { stopLoss: undefined, takeProfit: undefined });
+      const oldOrder = old(order, { trigger: undefined, triggerPrice: undefined });
+      expect(oldPosition).not.toHaveProperty('stopLoss');
+      expect(oldOrder).not.toHaveProperty('trigger');
+      expect(positionSchema.parse(oldPosition)).toEqual(position);
+      expect(orderSchema.parse(oldOrder)).toEqual(order);
+    });
+
+    it('la posición lleva una línea, las dos o ninguna; nunca en 0 ni negativa', () => {
+      for (const lines of [
+        { stopLoss: 58_000, takeProfit: 65_000 },
+        { stopLoss: 58_000, takeProfit: null },
+        { stopLoss: null, takeProfit: 65_000 },
+      ]) {
+        expect(positionSchema.parse({ ...position, ...lines })).toEqual({ ...position, ...lines });
+      }
+      expect(positionSchema.safeParse({ ...position, stopLoss: 0 }).success).toBe(false);
+      expect(positionSchema.safeParse({ ...position, takeProfit: -1 }).success).toBe(false);
+    });
+
+    it('la función de ruta arma la misma que registra el servidor', () => {
+      expect(positionProtectionPath(id)).toBe(`/positions/${id}/protection`);
+      expect(positionProtectionPath(id)).toBe(POSITION_PROTECTION_ROUTE.replace(':id', id));
+      expect(positionProtectionPath('a/b')).toBe('/positions/a%2Fb/protection');
+    });
+
+    it('el cuerpo lleva siempre las dos líneas: precio, o null para quitarla', () => {
+      expect(protect({ stopLoss: 58_000, takeProfit: 65_000 })).toBe(true);
+      expect(protect({ stopLoss: 58_000, takeProfit: null })).toBe(true);
+      expect(protect({ stopLoss: null, takeProfit: null })).toBe(true);
+      expect(protect({ stopLoss: 58_000 })).toBe(false);
+      expect(protect({ takeProfit: 65_000 })).toBe(false);
+      expect(protect({})).toBe(false);
+      for (const bad of [0, -1, Number.NaN, Infinity, '58000', '', true]) {
+        expect(protect({ stopLoss: bad, takeProfit: null }), String(bad)).toBe(false);
+        expect(protect({ stopLoss: null, takeProfit: bad }), String(bad)).toBe(false);
+      }
+    });
+
+    it('el esquema no compara las líneas: eso es invalid_protection, del servidor', () => {
+      expect(protect({ stopLoss: 65_000, takeProfit: 58_000 })).toBe(true);
+      expect(protect({ stopLoss: 58_000.123456, takeProfit: null })).toBe(true);
+    });
+
+    it('invalid_protection es un 422 de la API, no un motivo de rechazo de orden', () => {
+      const body = { error: { code: 'invalid_protection', message: 'La línea ya está cruzada.' } };
+      expect(apiErrorSchema.parse(body)).toEqual(body);
+      expect(API_ERROR_HTTP_STATUS.invalid_protection).toBe(422);
+      expect(ORDER_REJECT_REASONS).not.toContain('invalid_protection');
+    });
+
+    it('un cierre automático dice qué línea lo disparó y no lleva clientOrderId', () => {
+      expect(orderSchema.parse(stopped)).toEqual(stopped);
+      const taken = { ...stopped, trigger: 'take_profit', triggerPrice: 57_900 };
+      expect(orderSchema.parse(taken)).toEqual(taken);
+      expect(orderSchema.safeParse({ ...stopped, trigger: 'trailing_stop' }).success).toBe(false);
+      expect(orderSchema.safeParse({ ...stopped, triggerPrice: 0 }).success).toBe(false);
+    });
+
+    it('el cliente no puede hacer pasar su orden por un cierre automático', () => {
+      const request = { symbol: 'BTCUSD', side: 'sell', type: 'market', quantity: 0.5 };
+      const parsed = placeOrderRequestSchema.parse({
+        ...request,
+        clientOrderId: id,
+        trigger: 'stop_loss',
+        triggerPrice: 58_000,
+      });
+      expect(parsed).toEqual({ ...request, clientOrderId: id });
+    });
+
+    it('WS de cuenta: los mensajes de siempre llevan las líneas y el disparo', () => {
+      const guarded = { ...position, stopLoss: 58_000, takeProfit: 65_000 };
+      const messages = [
+        { type: 'position.update', data: guarded },
+        { type: 'order.filled', data: stopped },
+        {
+          type: 'account.snapshot',
+          account: accountView,
+          positions: [guarded],
+          orders: [stopped],
+        },
+      ];
+      for (const message of messages) {
+        expect(accountServerMessageSchema.parse(message)).toEqual(message);
+      }
     });
   });
 });

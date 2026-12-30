@@ -44,6 +44,8 @@ const ORDER_OK: Order = {
   status: 'filled',
   filledPrice: 60010.5,
   rejectReason: null,
+  trigger: null,
+  triggerPrice: null,
   createdAt: 1,
   filledAt: 1,
 };

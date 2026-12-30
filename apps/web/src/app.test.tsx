@@ -86,6 +86,12 @@ describe('AppView: una sola copia de cada pieza que cambia con el ancho', () => 
     });
   }
 
+  it('los textos solo para lector de pantalla no ensanchan la página: `<main>` los recorta (DEF-012)', () => {
+    for (const isDesktop of [false, true]) {
+      expect(render(isDesktop)).toMatch(/<main class="relative [^"]*overflow-y-auto/);
+    }
+  });
+
   it('la pestaña de operar solo existe en celular', () => {
     const operar = `>${t('tabs.trade')}</button>`;
     expect(count(render(false), operar)).toBe(1);
