@@ -15,6 +15,8 @@ const ORDER: Order = {
   status: 'filled',
   filledPrice: 42_828.1,
   rejectReason: null,
+  trigger: null,
+  triggerPrice: null,
   createdAt: 1,
   filledAt: 1,
 };

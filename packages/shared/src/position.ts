@@ -29,6 +29,12 @@ export const positionSchema = z.object({
   marketPrice: priceSchema,
   unrealizedPnl: moneySchema,
   realizedPnl: moneySchema,
+  /**
+   * Stop loss y take profit (D-42): el precio de cada línea, o `null` si no tiene. Cubren toda la
+   * posición. Se cambian con `PUT /positions/:id/protection`.
+   */
+  stopLoss: priceSchema.nullable().default(null),
+  takeProfit: priceSchema.nullable().default(null),
   openedAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -53,3 +59,25 @@ export const closePositionRequestSchema = z.object({
   clientOrderId: idSchema,
 });
 export type ClosePositionRequest = z.infer<typeof closePositionRequestSchema>;
+
+/**
+ * `PUT /positions/:id/protection` (D-42): fija el stop loss y el take profit de una posición
+ * abierta. Responde 200 con la posición (`positionSchema`).
+ */
+export const POSITION_PROTECTION_ROUTE = '/positions/:id/protection';
+export const positionProtectionPath = (positionId: string): string =>
+  `/positions/${encodeURIComponent(positionId)}/protection`;
+
+/**
+ * Siempre el estado completo: los dos campos son obligatorios y `null` quita esa línea. Este
+ * esquema solo pide precios válidos; el servidor responde 422:
+ * - `invalid_protection` si una línea ya está cruzada, si el stop loss no queda por debajo del take
+ *   profit o si un precio trae más decimales que `pricePrecision`;
+ * - `no_price` o `stale_price` si se pone o se mueve una línea sin precio vigente. Quitar una línea
+ *   siempre se puede.
+ */
+export const positionProtectionRequestSchema = z.object({
+  stopLoss: priceSchema.nullable(),
+  takeProfit: priceSchema.nullable(),
+});
+export type PositionProtectionRequest = z.infer<typeof positionProtectionRequestSchema>;

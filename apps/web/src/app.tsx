@@ -114,6 +114,8 @@ function BottomNav() {
           className={cx(
             // Con la letra muy grande, "Seguimiento" pasa a dos líneas en vez de sacar a "Cuenta".
             'min-w-0 flex-1 text-xs wrap-break-word hyphens-auto',
+            // Por fuera, `<main>` taparía el borde de arriba del anillo de foco.
+            'focus-visible:-outline-offset-2!',
             section === nav ? 'font-bold shadow-[inset_0_3px_0_var(--text)]' : 'text-muted',
           )}
         >
@@ -178,7 +180,9 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
       <TopBar isDesktop={isDesktop} />
       <ConnectionBanner />
       <SessionBanner />
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      {/* `relative`: sin él, los textos `sr-only` (position: absolute) escapan del recorte y ensanchan la
+          página. En celular, la confirmación toma ese ancho y se corta (DEF-012). */}
+      <main className="relative min-h-0 flex-1 overflow-y-auto">
         <div
           className={
             isDesktop
