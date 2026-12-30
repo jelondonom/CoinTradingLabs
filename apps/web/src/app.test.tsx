@@ -73,7 +73,7 @@ const BOTH_WIDTHS = [
 ];
 
 const WIDTHS = [
-  { name: 'celular', isDesktop: false, expected: [...BOTH_WIDTHS, 'tab-trade'] },
+  { name: 'celular', isDesktop: false, expected: [...BOTH_WIDTHS, 'tab-trade', 'chart-expand'] },
   {
     name: 'escritorio',
     isDesktop: true,

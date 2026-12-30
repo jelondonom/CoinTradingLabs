@@ -245,7 +245,11 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
           error={belowMinimum && statusNode}
           onChange={(event) => changeAmount(event.target.value)}
         >
-          <div role="group" aria-label={t('ticket.quickAmounts')} className="flex gap-1.5">
+          <div
+            role="group"
+            aria-label={t('ticket.quickAmounts')}
+            className="flex flex-wrap gap-1.5"
+          >
             {QUICK_AMOUNTS.map((option) => (
               <Button
                 key={option}

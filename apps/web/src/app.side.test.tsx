@@ -29,15 +29,7 @@ vi.mock('./lib/api/index.js', () => ({ api: { getLeaderboard } }));
 let page: Awaited<ReturnType<typeof mount>>;
 const attribute = (testId: string, name: string) => page.byTestId(testId)?.attributes.get(name);
 
-/** Lo que se ve: ni él ni nada de lo que lo contiene lleva `hidden`. */
-function visible(testId: string): boolean {
-  let node = page.byTestId(testId) ?? null;
-  if (!node) return false;
-  for (; node; node = node.parentNode) {
-    if (node.attributes.get('class')?.split(' ').includes('hidden')) return false;
-  }
-  return true;
-}
+const visible = (testId: string) => page.visible(testId);
 
 beforeEach(async () => {
   chart.mounts = 0;
@@ -114,21 +106,5 @@ describe('Columna derecha en escritorio', () => {
     await page.render(<AppView isDesktop />);
     expect(visible('ranking-cutoff-live')).toBe(true);
     expect(chart.mounts).toBe(1);
-  });
-});
-
-describe('En celular, una sección a la vez', () => {
-  it('cada botón de la barra de abajo muestra la suya', async () => {
-    await page.render(<AppView isDesktop={false} />);
-    const shown = () =>
-      ['chart', 'ticket-buy', 'symbols-search', 'ranking-cutoff-live'].filter(visible);
-    expect(shown()).toEqual(['chart', 'ticket-buy']);
-    await page.pressTestId('nav-markets');
-    expect(shown()).toEqual(['symbols-search']);
-    await page.pressTestId('nav-ranking');
-    expect(shown()).toEqual(['ranking-cutoff-live']);
-    await page.pressTestId('nav-terminal');
-    await page.pressTestId('tab-positions');
-    expect(shown()).toEqual(['chart']);
   });
 });

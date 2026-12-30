@@ -1,7 +1,9 @@
 import { useEffect, type ReactNode } from 'react';
 import type { IconName } from './assets/icons.js';
+import { BottomNav } from './components/bottom-nav.js';
 import { ConnectionBanner } from './components/connection-status.js';
 import { ErrorBoundary } from './components/error-boundary.js';
+import { ExpandChartButton } from './components/expand-chart.js';
 import { OpenTicketButton, SkipLink, TICKET_SECTION_ID } from './components/go-to-ticket.js';
 import { PageNotices } from './components/page-notices.js';
 import { PanelTabs } from './components/panel-tabs.js';
@@ -34,8 +36,6 @@ import { useHistoryStore } from './stores/history-store.js';
 import { useLeaderboardStore } from './stores/leaderboard-store.js';
 import { useSessionStore } from './stores/session-store.js';
 import { useUiStore, type NavSection, type SideTab } from './stores/ui-store.js';
-
-const NAV: readonly NavSection[] = ['terminal', 'markets', 'ranking', 'account'];
 
 /** `id` de la sección de la gráfica: recibe el foco cuando se quita "Reintentar". */
 const CHART_SECTION_ID = 'chart-section';
@@ -77,11 +77,18 @@ function ChartBoundary({ message, children }: { message: MessageKey; children: R
  * debajo del otro. El ancho base del símbolo es fijo para que la fila no se parta y se vuelva a unir
  * con cada precio.
  */
-function ChartHeader({ isDesktop }: { isDesktop: boolean }) {
+function ChartHeader({ isDesktop, expanded }: { isDesktop: boolean; expanded: boolean }) {
   const ticketHidden = useUiStore((state) => isDesktop && !state.sideOpen);
   return (
     <div className="flex-none lg:flex lg:flex-wrap">
-      <SymbolHeader isDesktop={isDesktop} className="lg:grow-[999] lg:basis-80" />
+      <SymbolHeader isDesktop={isDesktop} className="lg:grow-[999] lg:basis-80">
+        {!isDesktop && (
+          <div className="-mr-3 ml-auto flex items-center">
+            {expanded && <OpenTicketButton />}
+            <ExpandChartButton />
+          </div>
+        )}
+      </SymbolHeader>
       <div className="lg:grid lg:grow">
         <ChartBoundary message="errors.chartControlsFailed">
           <ChartToolbar />
@@ -93,36 +100,6 @@ function ChartHeader({ isDesktop }: { isDesktop: boolean }) {
         </div>
       )}
     </div>
-  );
-}
-
-function BottomNav() {
-  const nav = useUiStore((state) => state.nav);
-  const setNav = useUiStore((state) => state.setNav);
-  return (
-    <nav
-      aria-label={t('nav.label')}
-      className="flex h-14 flex-none border-t border-line bg-surface lg:hidden"
-    >
-      {NAV.map((section) => (
-        <button
-          key={section}
-          type="button"
-          data-testid={`nav-${section}`}
-          aria-current={section === nav ? 'page' : undefined}
-          onClick={() => setNav(section)}
-          className={cx(
-            // Con la letra muy grande, "Seguimiento" pasa a dos líneas en vez de sacar a "Cuenta".
-            'min-w-0 flex-1 text-xs wrap-break-word hyphens-auto',
-            // Por fuera, `<main>` taparía el borde de arriba del anillo de foco.
-            'focus-visible:-outline-offset-2!',
-            section === nav ? 'font-bold shadow-[inset_0_3px_0_var(--text)]' : 'text-muted',
-          )}
-        >
-          {t(`nav.${section}`)}
-        </button>
-      ))}
-    </nav>
   );
 }
 
@@ -168,16 +145,20 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
   const mobileTab = useUiStore((state) => state.mobileTab);
   const sideTab = useUiStore((state) => state.sideTab);
   const sideOpen = useUiStore((state) => state.sideOpen);
+  const chartExpanded = useUiStore((state) => state.chartExpanded);
   const sessionStatus = useSessionStore((state) => state.status);
   const onTerminal = isDesktop || nav === 'terminal';
+  /** En celular, la gráfica ampliada deja la terminal solo con ella. */
+  const expanded = !isDesktop && onTerminal && chartExpanded;
   /** En celular, el ticket y las posiciones se turnan bajo la gráfica. */
-  const trading = !isDesktop && onTerminal && mobileTab === 'trade';
+  const trading = !isDesktop && onTerminal && !expanded && mobileTab === 'trade';
+  const listing = onTerminal && !expanded && !trading;
   const ticketVisible = isDesktop ? sideOpen : trading;
 
   return (
     <div className="flex h-dvh flex-col bg-bg text-text">
       {isDesktop && <SkipLink />}
-      <TopBar isDesktop={isDesktop} />
+      <TopBar isDesktop={isDesktop} hidden={expanded} />
       <ConnectionBanner />
       <SessionBanner />
       {/* `relative`: sin él, los textos `sr-only` (position: absolute) escapan del recorte y ensanchan la
@@ -191,8 +172,8 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
                   'flex flex-col',
                   // La terminal llena la pantalla y los avisos quedan al bajar. Operando, crece si el
                   // ticket no cabe; en las otras pestañas, la lista se desplaza sola.
-                  trading ? 'min-h-full' : 'h-full',
-                  onTerminal && !trading && 'min-h-112',
+                  trading || expanded ? 'min-h-full' : 'h-full',
+                  listing && 'min-h-112',
                 )
           }
         >
@@ -210,23 +191,24 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
                 'flex flex-col bg-surface',
                 isDesktop && 'min-h-0 flex-1',
                 // `basis-0`: con la base automática, la gráfica no se achicaría cuando el ticket crece.
-                !isDesktop && (trading ? 'min-h-60 grow basis-0' : 'h-[28dvh] flex-none'),
+                !isDesktop && (listing ? 'min-h-[28dvh] flex-none' : 'grow basis-0'),
               )}
             >
               <h2 className="sr-only">{t('chart.title')}</h2>
-              <ChartHeader isDesktop={isDesktop} />
-              <div className="min-h-0 flex-1">
+              <ChartHeader isDesktop={isDesktop} expanded={expanded} />
+              {/* Con menos alto, en un celular bajo o acostado, el logo de TradingView saldría cortado. */}
+              <div className="min-h-24 flex-1 lg:min-h-0">
                 <ChartBoundary message="errors.chartFailed">
                   <PriceChart />
                 </ChartBoundary>
               </div>
             </section>
 
-            {!isDesktop && <PanelTabs isDesktop={false} />}
+            {!isDesktop && <PanelTabs isDesktop={false} hidden={expanded} />}
 
             <section
               className={cx(
-                trading ? 'hidden' : 'flex',
+                listing ? 'flex' : 'hidden',
                 'min-h-0 flex-col',
                 isDesktop ? 'h-50 flex-none border-t border-line' : 'flex-1',
               )}
@@ -276,10 +258,10 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
 
           {!isDesktop && nav === 'account' && <AccountTab status={sessionStatus} />}
         </div>
-        {!isDesktop && onTerminal && <PageNotices />}
+        {!isDesktop && onTerminal && !expanded && <PageNotices />}
       </main>
       {isDesktop && <PageNotices />}
-      <BottomNav />
+      <BottomNav hidden={expanded} />
     </div>
   );
 }
