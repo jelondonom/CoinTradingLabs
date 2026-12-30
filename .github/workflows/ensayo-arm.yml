@@ -110,9 +110,9 @@ jobs:
           { grep -oE '(desplegado|rollback a|restaurado:) .*' "$LOG" || true; } |
             while IFS= read -r line; do echo "::notice title=Ensayo::$line"; done
 
-      # Sin las líneas de progreso de los contenedores, que tapan la causa.
+      # Sin el progreso de Docker (líneas que empiezan con un espacio), que tapa la causa.
       - name: Qué falló
         if: failure()
         run: |
-          final="$(sed '/^ Container /d; s/%/%25/g' "$LOG" | tail -n 40 | awk '{ printf "%s%%0A", $0 }')"
+          final="$(sed '/^ [^ >]/d; s/%/%25/g' "$LOG" | tail -n 40 | awk '{ printf "%s%%0A", $0 }')"
           echo "::error title=Últimas líneas::$final"
