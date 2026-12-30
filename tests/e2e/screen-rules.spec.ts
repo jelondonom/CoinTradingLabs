@@ -194,7 +194,8 @@ test('teclado: el foco se ve en cada parada y Esc cancela sin perderlo', async (
 
   if (isMobile(testInfo)) {
     await test.step('cuenta', async () => {
-      await page.getByTestId('nav-account').click();
+      // Con el teclado: Safari no le da el foco a un botón al tocarlo, y Tab seguiría desde otro lado.
+      await page.getByTestId('nav-account').press('Enter');
       await expectVisibleFocus(page, 'cuenta', accountButtons);
     });
   }
