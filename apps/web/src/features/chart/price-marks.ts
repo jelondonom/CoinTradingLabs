@@ -2,17 +2,20 @@ import type { Candle } from '@coin/shared';
 import type { IChartApi, ISeriesApi, ISeriesPrimitive, Logical, Time } from 'lightweight-charts';
 import type { ChartColors } from './chart-colors.js';
 import { HALF_DIGIT, drawAxisLabel, fontOf, hairline, viewsOf } from './draw.js';
-import { DIVIDER_COVER } from './pane-heights.js';
+import { DIVIDER_COVER, LOGO } from './pane-heights.js';
 
 /** La serie del precio, en cualquiera de sus tres tipos. */
 export type PriceSeries = ISeriesApi<'Candlestick' | 'Line' | 'Area'>;
+
+/** Con el panel de un indicador ampliado, el precio se oculta. La librería seguiría pintando sus marcas. */
+const isShown = (series: PriceSeries) => series.options().visible;
 
 /** Largo de la línea que une un número con su vela, y espacio entre los dos. */
 const LEADER = 20;
 const GAP = 4;
 
-/** Alto que ocupa el logo de TradingView, abajo a la izquierda, contando su margen. */
-const LOGO_HEIGHT = 29;
+/** La parte del alto que conservan las velas. Con menos, la franja del logo no se aparta. */
+const MIN_CANDLES = 1 / 3;
 
 /**
  * El último precio: una línea punteada y su etiqueta en el eje. Las de la librería no sirven. La
@@ -27,7 +30,7 @@ export function createLastPrice(
 ): ISeriesPrimitive<Time> {
   /** Dónde va y de qué color, o nada si no cabe en la escala: en el borde parecería el precio de ahí. */
   const place = (height: number) => {
-    const last = getLast();
+    const last = isShown(series) ? getLast() : undefined;
     const y = last ? series.priceToCoordinate(last.close) : null;
     if (!last || y === null || y < 0 || y > height) return undefined;
     const { up, down } = getColors();
@@ -99,8 +102,27 @@ export function createExtremes(
   /** Alto de la leyenda que hay sobre el precio. */
   getLegendHeight: () => number,
 ): ISeriesPrimitive<Time> {
+  /**
+   * Lo que queda libre, además de los márgenes de la escala: arriba, la franja de la leyenda, y
+   * abajo, la del logo de TradingView. Ahí los números quedarían tapados. Con más paneles, la
+   * librería pone el logo en el último, y aquí solo estorba el divisor. `fits` dice si la franja de
+   * abajo cupo.
+   */
+  const getRoom = () => {
+    const { scaleMargins } = series.priceScale().options();
+    const { height } = chart.paneSize();
+    const halfNumber = chart.options().layout.fontSize / 2 + 2;
+    const top = scaleMargins.top * height;
+    const bottom = scaleMargins.bottom * height;
+    // Con una leyenda larga en una gráfica baja, las velas conservan la mitad.
+    const legend = Math.max(Math.min(getLegendHeight() + halfNumber, height / 2), top);
+    const logo = (chart.panes().length > 1 ? DIVIDER_COVER : LOGO.height) + halfNumber;
+    const fits = height - legend - logo >= height * MIN_CANDLES;
+    return { above: legend - top, below: fits ? Math.max(0, logo - bottom) : 0, fits };
+  };
+
   const views = viewsOf((scope) => {
-    const extremes = findExtremes(chart, series);
+    const extremes = isShown(series) && findExtremes(chart, series);
     if (!extremes) return;
     const place = ({ index, price }: Extreme) => ({
       x: chart.timeScale().logicalToCoordinate(index) ?? 0,
@@ -120,8 +142,9 @@ export function createExtremes(
     context.lineJoin = 'round';
     context.lineWidth = 3 * verticalPixelRatio;
 
-    // Con la escala muy apretada no caben los dos: queda el máximo.
-    const marks = low.y - high.y < fontSize + 2 ? [high] : [high, low];
+    // Con la escala muy apretada no caben los dos, y sin su franja, el logo taparía el mínimo.
+    const both = low.y - high.y >= fontSize + 2 && getRoom().fits;
+    const marks = both ? [high, low] : [high];
     for (const mark of marks) {
       // Hacia el centro, que es donde siempre hay espacio.
       const side = mark.x > mediaSize.width / 2 ? -1 : 1;
@@ -140,21 +163,9 @@ export function createExtremes(
   }, 'top');
   return {
     paneViews: () => views,
-    // Deja libre la franja de la leyenda, arriba, y la del logo de TradingView, abajo: ahí los
-    // números quedarían tapados. Con más paneles, la librería pone el logo en el último.
     autoscaleInfo: () => {
-      const { scaleMargins } = series.priceScale().options();
-      const { height } = chart.paneSize();
-      const halfNumber = chart.options().layout.fontSize / 2 + 2;
-      const bottom = chart.panes().length > 1 ? DIVIDER_COVER : LOGO_HEIGHT;
-      // Con una leyenda larga en una gráfica baja, las velas conservan la mitad.
-      const legend = Math.min(getLegendHeight() + halfNumber, height / 2);
-      const above = legend - scaleMargins.top * height;
-      const below = bottom + halfNumber - scaleMargins.bottom * height;
-      return {
-        priceRange: null,
-        margins: { above: Math.max(0, above), below: Math.max(0, below) },
-      };
+      const { above, below } = getRoom();
+      return { priceRange: null, margins: { above, below } };
     },
   };
 }

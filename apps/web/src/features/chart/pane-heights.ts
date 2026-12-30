@@ -1,6 +1,15 @@
 /** Lo que un divisor tapa de cada uno de los dos paneles que separa, en píxeles. */
 export const DIVIDER_COVER = 4;
 
+/** Con el dedo, lo que la zona que agarra un divisor entra en cada panel, en `rem`. */
+export const DIVIDER_REACH = 1.375;
+
+/**
+ * La esquina de abajo a la izquierda del último panel, donde va el logo de TradingView. Nada la puede
+ * tapar. Mide 35 × 19 y su margen, 10; de alto lleva uno más, porque la librería redondea los paneles.
+ */
+export const LOGO = { width: 45, height: 30 };
+
 /** Lo mínimo que mide un panel, en `rem`: el del precio y el de un indicador. */
 const MIN_PRICE = 5;
 const MIN_INDICATOR = 3.5;

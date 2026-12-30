@@ -50,6 +50,8 @@ const BOTH_WIDTHS = [
   'header-change',
   'chart',
   ...CANDLE_INTERVALS.map((interval) => `chart-interval-${interval}`),
+  'chart-type',
+  'indicators-open',
   'ticket-amount',
   'ticket-estimate',
   'ticket-quick-100',
