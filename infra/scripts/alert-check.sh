@@ -7,7 +7,7 @@
 # Revisa tres cosas:
 # 1. en los logs de `api`: el aviso de login del 50 % del techo de fallos de una IP y la foto del
 #    ranking vencida (más de 15 min tarde; la decisión es del Gerente);
-# 2. el feed de precios (`/market/health` con "feed":"down");
+# 2. los feeds de precios, spot y futuros por separado (checks `feed…` de `/market/health`);
 # 3. la salud de `api` y `market-data` por Caddy (`degraded` o sin respuesta).
 # Avisa al pasar de bien a mal y al recuperarse; mientras siga mal, un recordatorio cada
 # $COIN_ALERT_REMIND_SECONDS (900). Durante un deploy, un rollback o una restauración no revisa la
@@ -33,7 +33,7 @@ DEFAULT_BODY='{"text":"%s","content":"%s"}'
 LOGIN_PATTERN='pasó del 50 % de su techo'
 # Campo fijo que la API pone en el error de una foto del ranking vencida (tarea 9 del Backend).
 RANKING_PATTERN='"alert":"leaderboard_snapshot_expired"'
-# market-data dice "feed":"down" hasta su primer tick: recién arrancado no es una caída.
+# Un feed está en "down" hasta su primer tick: recién arrancado no es una caída.
 FEED_GRACE_SECONDS=60
 
 domain="$(env_value COIN_DOMAIN)"
@@ -200,39 +200,35 @@ fetch_health() {
     "https://$domain$1" 2>/dev/null || true
 }
 
-# Nombres de los checks en "down", separados por coma.
-down_checks() {
-  grep -o '"[a-z_]*":"down"' <<<"$1" | sed 's/^"\([a-z_]*\)".*/\1/' | tr '\n' ',' | sed 's/,$//'
-}
-
 api_state() {
   local body
   body="$(fetch_health /api/health)"
   if [[ "$body" == *'"status":"ok"'* ]]; then
     echo ok
   elif [[ "$body" == *'"status":"degraded"'* ]]; then
-    echo "API degradada (caído: $(down_checks "$body")). Runbook §5.1 y §5.3."
+    echo "API degradada (caído: $(down_checks "$body" | paste -sd ,)). Runbook §5.1 y §5.3."
   else
     echo "la API no responde por Caddy. Runbook §5.1."
   fi
 }
 
-# El feed caído no cambia el `status` de market-data: se mira aparte.
+# Los feeds van aparte de los demás checks: dice cuál cayó, y no cuentan en el primer minuto.
 market_state() {
-  local body uptime problems=()
+  local body uptime down feeds others problems=()
   body="$(fetch_health /market/health)"
   if [[ "$body" != *'"status":'* ]]; then
     echo "market-data no responde por Caddy. Runbook §5.2."
     return 0
   fi
   uptime="$(sed -n 's/.*"uptimeSeconds":\([0-9]*\).*/\1/p' <<<"$body")"
-  if [[ "$body" == *'"feed":"down"'* ]] && [ "${uptime:-0}" -ge "$FEED_GRACE_SECONDS" ]; then
-    problems+=("feed de precios caído")
+  down="$(down_checks "$body")"
+  if grep -q '^feed' <<<"$down" && [ "${uptime:-0}" -ge "$FEED_GRACE_SECONDS" ]; then
+    # `feed_spot` y `feed_futures` son "spot" y "futuros"; `feed` solo no dice cuál.
+    feeds="$(sed -n 's/^feed_futures$/futuros/p; s/^feed_//p' <<<"$down" | paste -sd ,)"
+    problems+=("feed de precios caído${feeds:+: $feeds}")
   fi
-  if [[ "$body" == *'"status":"degraded"'* ]]; then
-    # El feed ya va aparte: no se repite en la lista.
-    problems+=("market-data degradado (caído: $(down_checks "${body//'"feed":"down"'/}"))")
-  fi
+  others="$(sed '/^feed/d' <<<"$down" | paste -sd ,)"
+  if [ -n "$others" ]; then problems+=("market-data degradado (caído: $others)"); fi
   if [ "${#problems[@]}" -eq 0 ]; then
     echo ok
   elif [ "${#problems[@]}" -eq 1 ]; then

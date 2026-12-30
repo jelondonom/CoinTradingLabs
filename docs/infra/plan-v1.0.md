@@ -10,7 +10,7 @@ Fecha: 2026-12-23 · Dueño: Agente Arquitecto + DevOps · Fase: interfaz (D-38,
 | V4   | Contrato 2.3, SL/TP (ADR-0008)  | Nada                                           | Hecho                 |
 | V5   | Staging, 7 al 14 de enero       | La guía P9, que hace el dueño del 4 al 6       | Aprobado              |
 | V6   | E2E con el motor de Safari      | Nada                                           | Aprobado              |
-| V7   | Alerta por feed de precios      | La salud por feed, de Datos                    | Aprobado              |
+| V7   | Alerta por feed de precios      | La salud por feed, de Datos                    | Hecho                 |
 
 Staging y el simulacro vuelven a esta versión (D-42): son el paso V5. Telegram y el ruleset de `main`
 siguen para la siguiente (D-38); el plan de esos dos está en `docs/infra/plan-v0.1.md`.
@@ -87,5 +87,7 @@ siguen para la siguiente (D-38); el plan de esos dos está en `docs/infra/plan-v
   los 31 símbolos), no sale ninguna alerta.
 - **Reparto:** Datos informa cada feed por separado en `/market/health`; el Arquitecto lo suma a
   `infra/scripts/alert-check.sh`.
+- **Despliegue (G7, Gerente, 2026-12-30):** si market-data queda `degraded`, `deploy.sh` avisa y sigue. Solo
+  vuelve atrás si falla la API o si market-data no responde.
 - **Fecha:** antes de las pruebas de QA del 18 de enero. El corte de red de la prueba 7 debe verse en la
   alerta (hasta junio de 2027, en el registro del servidor: D-35).

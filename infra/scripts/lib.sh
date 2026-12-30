@@ -131,7 +131,12 @@ container_of() {
     --filter "label=com.docker.compose.service=$1"
 }
 
+# Nombres de los checks en "down" de una respuesta de /health, uno por línea.
+down_checks() { grep -oE '"[^"]+":"down"' <<<"$1" | cut -d '"' -f 2 || true; }
+
 # Salud por Caddy, como la ve un participante. --resolve: funciona antes de cambiar el DNS.
+# Falla si la API no está en "ok" o si market-data no responde. Si market-data sigue "degraded" al
+# terminar la espera, por ejemplo por un feed de precios caído, avisa y pasa (Gerente, 2026-12-30).
 check_health() {
   local domain path body attempt
   local insecure=()
@@ -144,6 +149,10 @@ check_health() {
       "https://$domain$path" 2>/dev/null)" && [[ "$body" == *'"status":"ok"'* ]]; do
       attempt=$((attempt + 1))
       if [ "$attempt" -ge "${COIN_HEALTH_ATTEMPTS:-20}" ]; then
+        if [ "$path" = /market/health ] && [[ "$body" == *'"status":"degraded"'* ]]; then
+          log "AVISO: market-data quedó degradado (caído: $(down_checks "$body" | paste -sd ,)). Sigo; runbook §5.2."
+          continue 2
+        fi
         log "salud: $path no responde ok"
         return 1
       fi
