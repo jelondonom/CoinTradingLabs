@@ -40,6 +40,8 @@ const filled = ({ symbol, side, clientOrderId }: PlaceOrderRequest): ApiResult<O
     status: 'filled',
     filledPrice: ASK,
     rejectReason: null,
+    trigger: null,
+    triggerPrice: null,
     createdAt: 1,
     filledAt: 1,
   },

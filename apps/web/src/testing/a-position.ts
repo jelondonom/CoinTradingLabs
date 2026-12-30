@@ -12,6 +12,8 @@ export function aPosition(overrides: Partial<Position> = {}): Position {
     marketPrice: 47_166.98,
     unrealizedPnl: 0,
     realizedPnl: 0,
+    stopLoss: null,
+    takeProfit: null,
     openedAt: 1,
     updatedAt: 2,
     ...overrides,

@@ -16,6 +16,7 @@ export const API_ERROR_MESSAGE: Record<ApiErrorCode, MessageKey> = {
   no_price: 'errors.noPrice',
   stale_price: 'errors.stalePrice',
   market_closed: 'errors.marketClosed',
+  invalid_protection: 'errors.invalidProtection',
   validation_error: 'errors.validationError',
   unauthorized: 'errors.sessionExpired',
   not_found: 'errors.notFound',

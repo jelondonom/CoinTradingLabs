@@ -35,6 +35,10 @@ export const ORDER_REJECT_REASONS = [
 export const orderRejectReasonSchema = z.enum(ORDER_REJECT_REASONS);
 export type OrderRejectReason = z.infer<typeof orderRejectReasonSchema>;
 
+/** Línea de la posición que dispara un cierre automático (D-42). */
+export const orderTriggerSchema = z.enum(['stop_loss', 'take_profit']);
+export type OrderTrigger = z.infer<typeof orderTriggerSchema>;
+
 /**
  * Cuerpo de `POST /orders`. Se indica `quantity` (unidades del activo) o `amountUsd` (monto en
  * USD), exactamente uno de los dos. Con `amountUsd` el servidor calcula la cantidad con
@@ -59,7 +63,10 @@ export type PlaceOrderRequest = z.infer<typeof placeOrderRequestSchema>;
 export const orderSchema = z.object({
   id: idSchema,
   accountId: idSchema,
-  /** Obligatorio desde el contrato v2; `null` solo en órdenes anteriores. */
+  /**
+   * Obligatorio en lo que envía el cliente desde el contrato v2. Es `null` en un cierre automático
+   * (`trigger`, D-42), que nadie envía, y en las órdenes anteriores a v2.
+   */
   clientOrderId: idSchema.nullable(),
   symbol: symbolSchema,
   side: orderSideSchema,
@@ -76,6 +83,13 @@ export const orderSchema = z.object({
   status: orderStatusSchema,
   filledPrice: priceSchema.nullable(),
   rejectReason: orderRejectReasonSchema.nullable(),
+  /** Qué línea disparó este cierre automático (D-42); `null` si la orden la envió el cliente. */
+  trigger: orderTriggerSchema.nullable().default(null),
+  /**
+   * Precio de la línea que se disparó; `null` sin `trigger`. No es el de ejecución: la venta sale
+   * al `bid` del tick que cruzó la línea (`filledPrice`).
+   */
+  triggerPrice: priceSchema.nullable().default(null),
   createdAt: timestampSchema,
   filledAt: timestampSchema.nullable(),
 });
