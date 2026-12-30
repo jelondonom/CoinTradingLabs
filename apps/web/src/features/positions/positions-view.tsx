@@ -295,7 +295,10 @@ export function PositionsView({ isDesktop }: { isDesktop: boolean }) {
       if (outcome.kind === 'order' && outcome.order.status === 'filled') {
         returnFocus.current = { kind: 'result' };
       }
-      setResult({ view: closeResultView(outcome), intent });
+      const view = closeResultView(outcome);
+      setResult({ view, intent });
+      // Como en el ticket: una falla no puede quedar detrás de la gráfica ampliada.
+      if (view.state === 'error') useUiStore.setState({ chartExpanded: false });
     }
     setClose({ confirmId: null, sendingId: null });
   }
