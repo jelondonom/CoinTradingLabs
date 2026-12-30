@@ -8,13 +8,13 @@ que un cambio visual no buscado se vea en el PR.
 
 ## Pasos
 
-| Paso | Qué                                                                   | Depende de                     | Estado                                       |
-| ---- | --------------------------------------------------------------------- | ------------------------------ | -------------------------------------------- |
-| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)                                 |
-| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho (#142)                                 |
-| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | Hecho (#143)                                 |
-| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | Los ocho hechos. Falta el número en pantalla |
-| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente                                    |
+| Paso | Qué                                                                   | Depende de                     | Estado                               |
+| ---- | --------------------------------------------------------------------- | ------------------------------ | ------------------------------------ |
+| 1    | E2E de los nombres sin prueba, cambio de símbolo y reglas de pantalla | Nada                           | Hecho (#133)                         |
+| 2    | Este plan y los 13 nombres de la V1.0                                 | Nada                           | Hecho (#142)                         |
+| 3    | Valores de TA-Lib 0.8.4 y fórmulas de control (D-40)                  | Nada                           | Hecho (#143)                         |
+| 4    | Comparar los indicadores de la web con los de control                 | Paso 3 y cada PR de Gráficas   | Hecho: los ocho, también en pantalla |
+| 5    | Capturas en `tests/visual/`                                           | Que el Arquitecto active su V2 | Pendiente                            |
 
 ## Lo que el rediseño no puede romper
 
@@ -32,8 +32,9 @@ Después de cada PR de indicadores, QA corre contra las funciones de la web las 
 sus fórmulas de control, y las deja en el CI (`tests/indicators/web.test.ts`). Revisa además que la vela
 en curso dé lo mismo que al cerrarse y que el historial recortado no muestre valores falsos.
 
-Falta comprobar que en pantalla `indicator-value-…` muestre el número calculado, cuando la gráfica pinte
-indicadores. Va con velas simuladas en el navegador, porque el feed simulado del E2E no tiene historial.
+En pantalla, `tests/e2e/indicators.spec.ts` compara cada `indicator-value-…` con la fórmula de control en la
+última vela y, en tres indicadores, también en la vela que señala el cursor. Usa velas fijas, porque el
+feed simulado del E2E no tiene historial.
 
 El volumen no se calcula: se comprueba que una vela grande sume lo mismo que sus minutos.
 
@@ -92,8 +93,8 @@ las capturas base.
 
 ## Pendientes
 
-- **Pruebas de los nombres nuevos.** Los 26 del boceto se aprobaron el 2026-12-26
-  ([`data-testid.md`](data-testid.md)). Cada uno se prueba cuando su pieza entre a la web.
+- **Pruebas de los nombres nuevos.** Los que ya están en la web tienen prueba (`tests/e2e/README.md`). Los
+  demás se prueban cuando entre su pieza ([`data-testid.md`](data-testid.md)).
 - **Tema claro y oscuro.** Lo elige la persona con un botón (#153). Las capturas, como las reglas de
   pantalla, lo ponen con `coin.theme`.
 - **Rendimiento.** Gráficas mide su meta en celular: 50 fps con tres indicadores. QA la cita, no la mide.
