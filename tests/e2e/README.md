@@ -61,6 +61,30 @@ El repo es público y cualquiera puede ver las trazas: las pruebas solo usan cue
 obligatorio para fusionar después de 10 corridas seguidas sin fallos falsos (P8.1 de
 `docs/infra/plan-v0.1.md`).
 
+## En Safari (WebKit)
+
+El trabajo "E2E en Safari (WebKit)" del CI corre estos mismos casos con el motor de los iPhone, en uno de
+375×667 y en una Mac de 1280×800. Su configuración es `playwright.webkit.config.ts`, del Arquitecto. Al
+principio informa sin bloquear; bloquea después de 10 corridas seguidas en verde (Gerente, 2026-12-29).
+
+Al escribir un caso, tres diferencias con Chromium:
+
+- **Safari no le da el foco a un botón al tocarlo.** Un paso de teclado empieza con el teclado:
+  `press('Enter')`, no `click()`.
+- **La pantalla llega al control enfocado un instante después.** Las reglas de foco lo esperan, hasta un
+  segundo.
+- **Tab no siempre pasa por los enlaces.** Una parada obligatoria es un botón o un campo.
+
+No es el Safari exacto de un iPhone: eso lo muestra el piloto, con teléfonos de verdad.
+
+En local, baja WebKit una vez y corre su configuración, nunca a la vez que la de Chromium (usan los mismos
+puertos y la misma base):
+
+```bash
+pnpm --filter @coin/qa exec playwright install webkit
+pnpm --filter @coin/qa exec playwright test -c e2e/playwright.webkit.config.ts
+```
+
 ## Cómo correrlo en local
 
 Una vez por máquina, baja Chromium (unos 150 MB, fuera del repo):
