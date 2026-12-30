@@ -166,12 +166,23 @@ describe('cambios', () => {
     expect(indicators).toEqual([ema(20, 1)]);
   });
 
-  it('un panel ampliado no se guarda', async () => {
-    const { setSoloPane, setPaneWeights, now, saved } = await openGiven({ id: 'rsi', color: 1 });
+  it('ni un panel ampliado ni los objetos abiertos se guardan', async () => {
+    const { setSoloPane, setObjectsOpen, setPaneWeights, now, saved } = await openGiven({
+      id: 'rsi',
+      color: 1,
+    });
     setSoloPane(1);
+    setObjectsOpen(true);
     setPaneWeights([2, 2]);
-    expect(now().soloPane).toBe(1);
+    expect(now()).toMatchObject({ soloPane: 1, objectsOpen: true });
     expect(Object.keys(saved())).toEqual(['indicators', 'paneWeights']);
+  });
+
+  it('elegir una temporalidad cierra los objetos: en celular tapan la gráfica', async () => {
+    const { setObjectsOpen, setInterval, now } = await openGiven();
+    setObjectsOpen(true);
+    setInterval('5m');
+    expect(now()).toMatchObject({ interval: '5m', objectsOpen: false });
   });
 
   it('se vuelven a ver todos si se quita el ampliado o llega otro panel, y nada más', async () => {

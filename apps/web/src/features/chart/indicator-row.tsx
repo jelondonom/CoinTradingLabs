@@ -1,15 +1,13 @@
 import { getInstrument, type InstrumentSymbol } from '@coin/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
-import { IconButton } from '../../components/ui/button.js';
 import { t, type MessageKey } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
-import { focusById } from '../../lib/focus.js';
 import { INDICATORS } from '../../lib/indicators/catalog.js';
-import { useChartStore } from '../../stores/chart-store.js';
-import { IndicatorSettings } from './indicator-settings.js';
+import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
+import { indicatorsButtonId } from './chart-toolbar.js';
+import { IndicatorActions, IndicatorTrace, Trace } from './indicator-parts.js';
 import { lineToken, valueFormat } from './indicator-style.js';
-import { INDICATORS_BUTTON_ID } from './indicators-menu.js';
 import { indicatorName, paramValues, type PlacedIndicator } from './placed-indicator.js';
 import type { Readings } from './readings.js';
 
@@ -35,13 +33,6 @@ type ValueProps = {
   symbol: InstrumentSymbol;
   readings: Readings;
 };
-
-/** El trazo que muestra de qué color es una línea. */
-function Trace({ background }: { background: string }) {
-  return (
-    <span aria-hidden="true" className="h-[0.1875rem] w-3.5 flex-none" style={{ background }} />
-  );
-}
 
 /**
  * El valor de una línea. Cambia con cada precio y con cada movimiento del cursor, así que se
@@ -78,50 +69,6 @@ function LineValue({ indicator, line, symbol, readings }: ValueProps & { line: s
   return <span ref={ref} data-testid={`indicator-value-${key}-${line}`} className="tabular-nums" />;
 }
 
-/** El ojo, el engranaje y la X de un indicador. */
-function Actions({ indicator }: { indicator: PlacedIndicator }) {
-  const { id, key, color, hidden = false } = indicator;
-  const changeIndicator = useChartStore((state) => state.changeIndicator);
-  const removeIndicator = useChartStore((state) => state.removeIndicator);
-  const [adjusting, setAdjusting] = useState(false);
-  const name = indicatorName(indicator);
-
-  return (
-    // Encima de la zona que agarra el divisor, que con el dedo llega hasta aquí.
-    <span className="pointer-events-auto relative z-20 flex">
-      <IconButton
-        size="row"
-        icon={hidden ? 'eye-off' : 'eye'}
-        label={t('indicators.show', { name })}
-        aria-pressed={!hidden}
-        data-testid={`indicator-toggle-${key}`}
-        onClick={() => changeIndicator(color, { hidden: !hidden })}
-      />
-      {Object.keys(INDICATORS[id].params).length > 0 && (
-        <IconButton
-          size="row"
-          icon="settings"
-          label={t('indicators.settings', { name })}
-          aria-expanded={adjusting}
-          data-testid={`indicator-settings-${key}`}
-          onClick={() => setAdjusting(true)}
-        />
-      )}
-      <IconButton
-        size="row"
-        icon="close"
-        label={t('indicators.remove', { name })}
-        data-testid={`indicator-remove-${key}`}
-        onClick={() => {
-          focusById(INDICATORS_BUTTON_ID);
-          removeIndicator(color);
-        }}
-      />
-      {adjusting && <IndicatorSettings indicator={indicator} onClose={() => setAdjusting(false)} />}
-    </span>
-  );
-}
-
 type RowProps = ValueProps & {
   /** Sin valores: solo el nombre y los botones. */
   compact?: boolean;
@@ -130,6 +77,7 @@ type RowProps = ValueProps & {
 /** Un indicador en la leyenda: su trazo, su nombre con sus números, sus valores y sus botones. */
 export function IndicatorRow({ indicator, symbol, readings, compact = false }: RowProps) {
   const { id, key, pane, hidden } = indicator;
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const ready = useStore(readings, (all) => all[key]?.ready ?? false);
   const own = `var(--${lineToken(indicator, '')})`;
   const { lines } = INDICATORS[id];
@@ -145,11 +93,7 @@ export function IndicatorRow({ indicator, symbol, readings, compact = false }: R
         hidden && 'text-muted',
       )}
     >
-      <Trace
-        background={
-          id === 'volume' ? 'linear-gradient(90deg, var(--up) 50%, var(--down) 50%)' : own
-        }
-      />
+      <IndicatorTrace indicator={indicator} />
       <span className="font-semibold">{indicatorName(indicator)}</span>
       {lines.map((line, i) => {
         const name = LINE_NAMES[line];
@@ -173,7 +117,13 @@ export function IndicatorRow({ indicator, symbol, readings, compact = false }: R
       })}
       {!ready && <span className="text-muted">{t('indicators.insufficient')}</span>}
       {id === 'volume' && <span className="text-muted">{t('indicators.volumeSource')}</span>}
-      <Actions indicator={indicator} />
+      <IndicatorActions
+        indicator={indicator}
+        prefix="indicator"
+        focusOnRemove={indicatorsButtonId(isDesktop)}
+        // Encima de la zona que agarra el divisor, que con el dedo llega hasta aquí.
+        className="pointer-events-auto relative z-20"
+      />
     </li>
   );
 }

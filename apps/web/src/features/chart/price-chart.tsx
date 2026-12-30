@@ -8,6 +8,7 @@ import {
 } from 'lightweight-charts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n/index.js';
+import { cx } from '../../lib/cx.js';
 import { api } from '../../lib/api/index.js';
 import { formatPrice } from '../../lib/format.js';
 import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
@@ -22,6 +23,7 @@ import { areaColors, candleColors, layoutColors, lineColors, readColors } from '
 import { ChartPanes } from './chart-panes.js';
 import { createIndicatorLayer, type IndicatorLayer } from './indicator-layer.js';
 import { createHistoryLoader, isReconnect } from './load-history.js';
+import { ObjectsSheet } from './objects-tree.js';
 import { findSoloPane, placeIndicators } from './placed-indicator.js';
 import { createExtremes, createLastPrice, type PriceSeries } from './price-marks.js';
 import { createReadings } from './readings.js';
@@ -44,6 +46,9 @@ export function PriceChart() {
   const soloPane = useChartStore((state) => state.soloPane);
   // En celular no caben los paneles: salen con la gráfica ampliada (R4).
   const withPanes = useMediaQuery(DESKTOP_QUERY);
+  const trading = useUiStore((state) => state.mobileTab === 'trade');
+  const setObjectsOpen = useChartStore((state) => state.setObjectsOpen);
+  const objectsOpen = useChartStore((state) => state.objectsOpen) && !withPanes;
   const indicators = useMemo(() => placeIndicators(saved, withPanes), [saved, withPanes]);
   const solo = findSoloPane(indicators, soloPane);
   /** Los que se pintan. */
@@ -61,6 +66,13 @@ export function PriceChart() {
   const [hasHistory, setHasHistory] = useState(false);
   /** Símbolo y temporalidad con el historial completo en el buffer: cambiar el tipo no lo repide. */
   const loadedRef = useRef<string | null>(null);
+
+  // Quien cambia de símbolo quiere ver su gráfica.
+  useEffect(() => setObjectsOpen(false), [symbol, setObjectsOpen]);
+  // Con las posiciones o el historial, la gráfica es tan baja que del árbol se vería una fila.
+  useEffect(() => {
+    if (!trading) setObjectsOpen(false);
+  }, [trading, setObjectsOpen]);
 
   const resizePanes = useCallback((weights: readonly number[]) => {
     chartRef.current?.panes().forEach((pane, i) => pane.setStretchFactor(weights[i] ?? 1));
@@ -272,7 +284,8 @@ export function PriceChart() {
 
   return (
     // `isolate`: el `z-index` del divisor no sale de aquí, y no tapa un menú abierto encima.
-    <div className="relative isolate h-full w-full">
+    // `invisible`: con los objetos en su lugar, la gráfica conserva su tamaño y no recibe el foco.
+    <div className={cx('relative isolate h-full w-full', objectsOpen && 'invisible')}>
       <div
         ref={containerRef}
         // `isolate`: los lienzos de la librería llevan `z-index` y taparían la leyenda.
@@ -295,6 +308,7 @@ export function PriceChart() {
         {/* A los lados queda libre más que el ancho del logo de TradingView. */}
         {!hasHistory && <p className="mx-12 mt-3 text-center text-muted">{t('chart.building')}</p>}
       </ChartPanes>
+      {objectsOpen && <ObjectsSheet />}
     </div>
   );
 }

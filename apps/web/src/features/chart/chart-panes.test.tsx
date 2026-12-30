@@ -4,8 +4,8 @@ import { mountWithDialogs } from '../../components/ui/fake-dialog.js';
 import { DESKTOP_QUERY } from '../../lib/use-media-query.js';
 import { useChartStore, type ChartIndicator } from '../../stores/chart-store.js';
 import { ChartPanes } from './chart-panes.js';
+import { indicatorsButtonId } from './chart-toolbar.js';
 import { stubSize } from './fake-size.js';
-import { INDICATORS_BUTTON_ID } from './indicators-menu.js';
 import { findSoloPane, placeIndicators } from './placed-indicator.js';
 import { createReadings } from './readings.js';
 
@@ -21,7 +21,7 @@ let resize: ReturnType<typeof stubSize>;
 let readings: ReturnType<typeof createReadings>;
 const onResize = vi.fn<(weights: readonly number[]) => void>();
 
-/** Lo mismo que hace la gráfica con lo guardado, y el botón "Indicadores" de la barra. */
+/** Lo mismo que hace la gráfica con lo guardado, y los dos botones de la barra: uno por ancho. */
 function Screen({ width }: { width: number }) {
   const indicators = placeIndicators(
     useChartStore((state) => state.indicators),
@@ -29,7 +29,8 @@ function Screen({ width }: { width: number }) {
   );
   return (
     <>
-      <button type="button" id={INDICATORS_BUTTON_ID} />
+      <button type="button" id={indicatorsButtonId(true)} />
+      <button type="button" id={indicatorsButtonId(false)} />
       <ChartPanes
         indicators={indicators}
         solo={findSoloPane(
@@ -153,7 +154,14 @@ describe('botones de un indicador', () => {
     expect(current()).toEqual([saved[0], saved[2], saved[3]]);
     expect(page.testIds()).not.toContain('indicator-macd-1');
     expect(attribute('indicator-squeeze-1', 'data-pane')).toBe('1');
-    expect(page.focusedId()).toBe(INDICATORS_BUTTON_ID);
+    expect(page.focusedId()).toBe(indicatorsButtonId(true));
+  });
+
+  it('un doble clic en la X quita uno solo, aunque el siguiente suba a ese lugar', async () => {
+    await page.pressTestId('indicator-remove-macd-1');
+    const second = new Event('click', { cancelable: true });
+    document.dispatchEvent(Object.defineProperty(second, 'detail', { value: 2 }));
+    expect(second.defaultPrevented).toBe(true);
   });
 });
 
@@ -185,6 +193,9 @@ describe('lista del precio', () => {
     ]);
     await page.pressTestId('indicators-legend');
     expect(shows()).toEqual({ row: true, value: true });
+    // "Indicadores" es de escritorio: al quitar uno, el foco va al botón de los objetos.
+    await page.pressTestId('indicator-remove-ema-1');
+    expect(page.focusedId()).toBe(indicatorsButtonId(false));
   });
 
   it('en celular no sale si la gráfica es muy baja para abrirla, y vuelve como estaba', async () => {

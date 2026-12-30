@@ -44,9 +44,13 @@ type ChartState = SavedChart & {
   chartType: ChartType;
   /** El panel ampliado, que se ve solo, o `null` si se ven todos. No se guarda. */
   soloPane: SoloPane | null;
+  /** En celular, el árbol de objetos está en el lugar de la gráfica. No se guarda. */
+  objectsOpen: boolean;
+  /** Cambia la temporalidad y, si no se veía la gráfica, la muestra. */
   setInterval: (interval: CandleInterval) => void;
   setChartType: (chartType: ChartType) => void;
   setSoloPane: (soloPane: SoloPane | null) => void;
+  setObjectsOpen: (objectsOpen: boolean) => void;
   // Lo que sigue también queda guardado en el navegador.
   /** Agrega uno con sus números iniciales. Con `MAX_INDICATORS` puestos no hace nada. */
   addIndicator: (id: IndicatorId) => void;
@@ -130,10 +134,12 @@ export const useChartStore = create<ChartState>((set, get) => {
     interval: '1m',
     chartType: 'candles',
     soloPane: null,
+    objectsOpen: false,
     ...loadChart(),
-    setInterval: (interval) => set({ interval }),
+    setInterval: (interval) => set({ interval, objectsOpen: false }),
     setChartType: (chartType) => set({ chartType }),
     setSoloPane: (soloPane) => set({ soloPane }),
+    setObjectsOpen: (objectsOpen) => set({ objectsOpen }),
     addIndicator: (id) => {
       const { indicators, paneWeights } = get();
       const [color] = freeColors(indicators);

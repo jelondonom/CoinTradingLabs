@@ -14,10 +14,13 @@ import { Logo } from './ui/logo.js';
  * Barra superior. En celular solo caben el patrimonio y el tema: las demás cifras, el puesto y "Salir"
  * van en "Cuenta". Con letra grande, lo que no cabe baja a otra línea.
  */
-export function TopBar({ isDesktop }: { isDesktop: boolean }) {
+export function TopBar({ isDesktop, hidden }: { isDesktop: boolean; hidden?: boolean }) {
   const authenticated = useSessionStore((state) => state.status === 'authenticated');
   return (
-    <header className="flex min-h-12 flex-none flex-wrap items-center gap-x-3 border-b border-line bg-surface pl-3 lg:min-h-14 lg:gap-x-4 lg:pr-3 lg:pl-4">
+    <header
+      hidden={hidden}
+      className="flex min-h-12 flex-none flex-wrap items-center gap-x-3 border-b border-line bg-surface px-3 lg:min-h-14 lg:gap-x-4 lg:pl-4"
+    >
       <h1 className="flex">
         <Logo full={isDesktop} className="h-7.5 lg:h-8.5" />
       </h1>
@@ -34,7 +37,10 @@ export function TopBar({ isDesktop }: { isDesktop: boolean }) {
           </Figure>
         )}
       </dl>
-      <ThemeToggle />
+      {/* En celular su zona de toque llega hasta el borde. */}
+      <div className="-mr-3 lg:mr-0">
+        <ThemeToggle />
+      </div>
       {isDesktop && authenticated && <LogoutButton />}
     </header>
   );

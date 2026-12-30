@@ -52,6 +52,7 @@ const BOTH_WIDTHS = [
   ...CANDLE_INTERVALS.map((interval) => `chart-interval-${interval}`),
   'chart-type',
   'indicators-open',
+  'objects-open',
   'ticket-amount',
   'ticket-estimate',
   'ticket-quick-100',
@@ -73,11 +74,11 @@ const BOTH_WIDTHS = [
 ];
 
 const WIDTHS = [
-  { name: 'celular', isDesktop: false, expected: [...BOTH_WIDTHS, 'tab-trade'] },
+  { name: 'celular', isDesktop: false, expected: [...BOTH_WIDTHS, 'tab-trade', 'chart-expand'] },
   {
     name: 'escritorio',
     isDesktop: true,
-    expected: [...BOTH_WIDTHS, 'tab-watchlist', 'tab-ranking', 'sidebar-toggle'],
+    expected: [...BOTH_WIDTHS, 'tab-watchlist', 'tab-objects', 'tab-ranking', 'sidebar-toggle'],
   },
 ];
 
