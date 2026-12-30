@@ -25,7 +25,7 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 |                        | Lo mismo en la gráfica con indicadores puestos                                                                                     |
 |                        | Tema: abre en oscuro, el botón lo cambia, la elección sigue al recargar y el tema del sistema no cuenta                            |
 |                        | La muestra de componentes de Diseño UI (`components/ui/muestra.html`), con las mismas reglas: también lo que aún no está en la web |
-|                        | Los cuatro defectos ya corregidos, DEF-009 a DEF-012, para que no vuelvan, y DEF-013, que sigue abierto (`docs/qa/defectos.md`)    |
+|                        | Los cinco defectos ya corregidos, DEF-009 a DEF-013, para que no vuelvan (`docs/qa/defectos.md`)                                   |
 
 La caída del feed (Q10) va aparte, en `feed-down.q10.ts` (ver "Caída del feed").
 

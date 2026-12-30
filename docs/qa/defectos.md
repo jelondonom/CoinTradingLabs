@@ -19,7 +19,7 @@
 | DEF-010 | Baja                            | Web         | Cerrado (2026-12-25)                  | En celular, el botón del símbolo en Posiciones mide menos de 44 px de ancho                 |
 | DEF-011 | Baja                            | Web         | Cerrado (2026-12-25)                  | En el tema claro, el texto de ejemplo de los campos se lee poco                             |
 | DEF-012 | Baja                            | Web         | Cerrado (2026-12-29)                  | En celular, con la letra muy grande, la confirmación de la compra se corta a la derecha     |
-| DEF-013 | Baja                            | Web         | Abierto (2026-12-29)                  | Con los paneles de indicadores bajos, la leyenda tapa el logo de TradingView                |
+| DEF-013 | Baja                            | Web         | Cerrado (2026-12-30)                  | Con los paneles de indicadores bajos, la leyenda tapa el logo de TradingView                |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -530,3 +530,19 @@ el primer panel (9 %, y 64 % con dos). A 1920×950 no pasa.
 no hay paneles.
 
 **Para cerrarlo**: quien lo corrija borra la línea `test.fail(…)` de ese caso en su PR (D-21).
+
+**Cierre** (2026-12-30)
+
+- Corrección de Gráficas en el PR #180: la esquina del logo queda reservada. Si el último panel es bajo, su leyenda
+  empieza a la derecha del logo.
+- Ese PR entró antes que el caso `DEF-013`, así que QA borró la línea `test.fail(…)`.
+- Vuelto a probar en `635175e`, con la web compilada y la API simulada en local. El caso da rojo contra la web
+  anterior (`a0419ad`) y verde contra la de hoy, en Chromium y en WebKit.
+- La parte del logo que tapa la leyenda, igual en los dos navegadores:
+
+| Página   | Paneles | Antes | Ahora |
+| -------- | ------- | ----- | ----- |
+| 1366×633 | 3       | 36 %  | 0 %   |
+| 1366×633 | 4       | 71 %  | 0 %   |
+| 1024×600 | 1       | 9 %   | 0 %   |
+| 1024×600 | 2       | 64 %  | 0 %   |

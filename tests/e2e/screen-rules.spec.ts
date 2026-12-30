@@ -350,6 +350,5 @@ test('DEF-013: con tres paneles de indicadores, la leyenda no tapa el logo de Tr
   // Lo que le queda a la página en un portátil de 1366×768. En celular no hay paneles.
   if (!isMobile(testInfo)) await page.setViewportSize({ width: 1366, height: 633 });
   await openReferenceChart(page, [{ id: 'rsi' }, { id: 'macd' }, { id: 'volume' }]);
-  test.fail(!isMobile(testInfo), 'DEF-013: la leyenda del último panel queda encima');
   await expectChartLogos(page);
 });
