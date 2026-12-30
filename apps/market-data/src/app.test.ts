@@ -225,6 +225,75 @@ describe('market-data', () => {
     expect(healthResponseSchema.parse(response.json()).service).toBe('market-data');
   });
 
+  describe('GET /health por feed', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** `BTCUSD` es de spot y `XAUUSD` de futuros. */
+    const publish = (target: MarketDataApp, ...symbols: InstrumentSymbol[]) => {
+      for (const symbol of symbols) {
+        target.publishTick({ symbol, bid: 99, ask: 101, last: 100, ts: 60_000 });
+      }
+    };
+    const health = async (target: MarketDataApp) => {
+      const response = await target.server.inject({ method: 'GET', url: '/health' });
+      expect(response.statusCode).toBe(200);
+      return healthResponseSchema.parse(response.json());
+    };
+    const bothUp = { feed: 'up', feed_spot: 'up', feed_futures: 'up' };
+
+    it('sin precios está degradado y con spot y futuros dice ok', async () => {
+      app = await buildApp();
+      expect(await health(app)).toMatchObject({
+        status: 'degraded',
+        checks: { feed: 'down', feed_spot: 'down', feed_futures: 'down' },
+      });
+      publish(app, 'BTCUSD', 'XAUUSD');
+      expect(await health(app)).toMatchObject({ status: 'ok', checks: bothUp });
+    });
+
+    it.each([
+      { cae: 'futuros', llega: 'BTCUSD', feed_spot: 'up', feed_futures: 'down' },
+      { cae: 'spot', llega: 'XAUUSD', feed_spot: 'down', feed_futures: 'up' },
+    ] as const)('si cae solo $cae lo dice y queda degradado', async (caso) => {
+      app = await buildApp();
+      publish(app, caso.llega);
+      expect(await health(app)).toMatchObject({
+        status: 'degraded',
+        checks: { feed: 'up', feed_spot: caso.feed_spot, feed_futures: caso.feed_futures },
+      });
+    });
+
+    it('un feed que pasa 10 s sin precios cae, y vuelve con el siguiente', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(1_000_000);
+      app = await buildApp();
+      publish(app, 'BTCUSD', 'XAUUSD');
+      vi.setSystemTime(1_009_999);
+      expect(await health(app)).toMatchObject({ status: 'ok', checks: bothUp });
+
+      vi.setSystemTime(1_010_000);
+      publish(app, 'BTCUSD');
+      expect(await health(app)).toMatchObject({
+        status: 'degraded',
+        checks: { feed: 'up', feed_spot: 'up', feed_futures: 'down' },
+      });
+
+      publish(app, 'XAUUSD');
+      expect(await health(app)).toMatchObject({ status: 'ok', checks: bothUp });
+    });
+
+    it('otro chequeo caído degrada aunque haya precios', async () => {
+      app = await buildApp({ checks: { redis: () => Promise.resolve(false) } });
+      publish(app, 'BTCUSD', 'XAUUSD');
+      expect(await health(app)).toMatchObject({
+        status: 'degraded',
+        checks: { ...bothUp, redis: 'down' },
+      });
+    });
+  });
+
   it('entrega ticks y velas solo de los símbolos suscritos', async () => {
     app = await buildApp();
     const client = await connect(app);
