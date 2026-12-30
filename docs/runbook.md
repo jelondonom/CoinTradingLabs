@@ -35,9 +35,9 @@ Reglas que no cambian:
 `restart`, `exec`). **Ojo:** `restart` no vuelve a leer `coin.env`. Después de cambiar una variable
 hay que recrear el servicio: `compose.sh up -d --no-deps --wait <servicio>`.
 
-Salud correcta: `"status":"ok"`. La API revisa `postgres` y `redis`; market-data revisa `redis`.
-Si algo falla, el estado es `"degraded"` y `checks` dice qué. El feed de precios no cambia el
-estado: se mira en `checks.feed` (`up` o `down`, caso 5.2).
+Salud correcta: `"status":"ok"`. Si algo falla, el estado es `"degraded"` y `checks` dice qué.
+La API revisa `postgres` y `redis`; market-data, `redis`, `database` y sus dos feeds de precios de
+Binance: `feed_spot` y `feed_futures`. `feed` solo cae si caen los dos (caso 5.2).
 
 ## 2. Preparar un servidor
 
@@ -91,9 +91,14 @@ Hace, en orden: revisa `coin.env` → build de las imágenes del commit → resp
 migraciones → semilla de producción (los 31 instrumentos; no crea cuentas) → arranque → salud por
 Caddy. Al final escribe `desplegado <commit> en N s`.
 
-- **Si la salud falla**, vuelve solo al commit anterior y termina con
-  `el despliegue de X falló; sigue Y`. La plataforma sigue arriba con la versión anterior: revisar
-  los logs del commit fallido sin prisa.
+- **Si la salud falla** (la API no está en `ok` o market-data no responde), vuelve solo al commit
+  anterior y termina con `el despliegue de X falló; sigue Y`. La plataforma sigue arriba con la
+  versión anterior: revisar los logs del commit fallido sin prisa.
+- **Si market-data sigue `degraded` después de un minuto**, no vuelve atrás: escribe un `AVISO` con
+  lo que está caído y sigue. `rollback.sh` y `db-restore.sh` hacen lo mismo.
+  - `feed_spot` o `feed_futures`: es de Binance, no del commit. Caso 5.2.
+  - `redis` o `database`: puede ser el commit. Revisar los logs de market-data y, si es eso, volver
+    atrás (3.2).
 - **Si el commit trae una migración no compatible** (ADR-0006) y la salud falla, no vuelve solo.
   Muestra dos pasos; se hacen en ese orden:
 
@@ -118,7 +123,7 @@ Caddy. Al final escribe `desplegado <commit> en N s`.
   ```
 
   Revisa como un participante: HTTPS y que el certificado no venza en 14 días, `/api/health`,
-  `/market/health` con el feed arriba, el WebSocket de mercado y un precio fresco. Escribe una
+  `/market/health` con los feeds arriba, el WebSocket de mercado y un precio fresco. Escribe una
   línea `ok` o `FALLA` por revisión y termina con `todo ok`, o con `ERROR` y código 1.
   - Si falla el certificado o HTTPS: los logs de Caddy (`compose.sh logs --since 1h caddy`).
   - Si falla `/api/health` o `/market/health`: casos 5.1 a 5.3.
@@ -242,18 +247,19 @@ la **llave pública** gpg del Gerente y lo sube al Object Storage como `<respald
 
 ### 5.2 Caída del feed de precios
 
-- **Síntoma:** en la web todos los símbolos se ven obsoletos (`stale`); `/market/health` da
-  `"feed":"down"`; el motor rechaza órdenes con `stale_price`.
+- **Síntoma:** `/market/health` da `"degraded"` y dice cuál cayó: `feed_spot` (las criptomonedas y
+  EURUSD) o `feed_futures` (acciones, metales y energía). En la web, esos símbolos se ven obsoletos
+  (`stale`) y el motor rechaza sus órdenes con `stale_price`.
 - **Revisar:** `compose.sh logs --since 10m market-data` (desconexiones de Binance) y la salida a
   Binance desde el servidor con los comandos de la prueba de `docs/hosting-opciones.md`.
 - **Qué hacer:**
   1. Si Binance responde desde el servidor: `compose.sh restart market-data`.
   2. Si Binance no responde (`451`, `403` o `timeout`): es la red del proveedor o un bloqueo. Avisar
-     al Gerente. Mientras tanto la plataforma no ejecuta órdenes, y así debe ser: con precios viejos
-     no se opera.
+     al Gerente. Mientras tanto la plataforma no ejecuta órdenes de esos símbolos, y así debe ser: con
+     precios viejos no se opera.
   3. Precios simulados (`FEED=mock` con `ALLOW_MOCK_FEED_IN_PRODUCTION=true`) **solo con orden
      explícita del Gerente**: cambian los resultados de la competencia.
-- **Listo:** `"feed":"up"` y los símbolos vuelven a moverse en la web.
+- **Listo:** `/market/health` en `"ok"` y los símbolos vuelven a moverse en la web.
 
 ### 5.3 Caída de la base
 
@@ -399,7 +405,7 @@ por eso esos archivos nunca salen de `/srv/coin/private/` ni van a los respaldos
 | ------------------------- | ------------------------------------------------------ | ------------- |
 | `ALERTA login`            | una IP pasa del 50 % de su techo de fallos (con la IP) | 6             |
 | `ALERTA ranking`          | la foto de un corte no se tomó: más de 15 min tarde    | 5.5           |
-| `feed de precios caído`   | `/market/health` con `"feed":"down"`                   | 5.2           |
+| `feed de precios caído`   | cayó spot, futuros o los dos (dice cuál)               | 5.2           |
 | `API degradada`           | `/api/health` con `"degraded"` (dice qué check cayó)   | 5.1, 5.3      |
 | `… no responde por Caddy` | la API o market-data no contestan (o Caddy está caído) | 5.1, 5.2, 5.4 |
 
@@ -407,7 +413,7 @@ por eso esos archivos nunca salen de `/srv/coin/private/` ni van a los respaldos
   cada 15 minutos (`SIGUE`).
 - No revisa la salud mientras corre un deploy, un rollback o una restauración: esas caídas son
   esperadas. Los avisos de login y del ranking sí salen. En los primeros 60 segundos de market-data tampoco
-  avisa del feed: hasta el primer precio dice `"feed":"down"`.
+  avisa de los feeds: cada uno dice `"down"` hasta su primer precio.
 - Si el webhook falla, lo reintenta en el minuto siguiente y escribe `ERROR` en el log.
 - **El canal es solo del equipo que opera la plataforma, nunca de los participantes:** la IP al
   50 % del techo o el feed caído darían pistas a quien quiera hacer trampa.
