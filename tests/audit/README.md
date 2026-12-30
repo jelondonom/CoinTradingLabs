@@ -20,8 +20,36 @@ del Go/No-Go).
 pnpm --filter @coin/qa exec vitest run audit/leaderboard-audit.integration.test.ts
 ```
 
-Para staging y el evento: `pnpm audit:leaderboard`, de solo lectura, en el paso 5 de
-`docs/qa/plan.md`.
+### A mano: staging y antes de premiar
+
+`audit-leaderboard.ts` hace la misma comparación contra un servidor, sin escribir en la base: abre una
+transacción de solo lectura. Dice cuántas cuentas revisó y cada diferencia, y sale con 1 si hay alguna. No
+muestra nombres ni códigos.
+
+- **Un corte** (`two_day`, `thirty_day`): la foto entera, con los precios que quedaron en `audit_log`. Es la
+  de antes de premiar (D-19).
+- **En vivo** (`live`): lo que ve cada cuenta del archivo de códigos: el top 50 y su puesto. Solo con cuentas
+  de prueba, porque inicia sesión con ellas, y sin nadie operando.
+
+En el servidor lo corre el Arquitecto con el OK del Gerente. Va dentro de la imagen de las migraciones, que
+trae el repo entero, así que ninguna clave sale de ahí:
+
+```sh
+/srv/coin/bin/compose.sh run --rm -w /repo/tests migrate \
+  ../node_modules/.bin/tsx audit/audit-leaderboard.ts --competition <id> --cutoff two_day
+
+/srv/coin/bin/compose.sh run --rm -w /repo/tests -v /srv/coin/private:/private:ro \
+  -e REDIS_URL=redis://redis:6379 -e API_URL=http://api:3000 migrate \
+  ../node_modules/.bin/tsx audit/audit-leaderboard.ts --competition <id> --cutoff live \
+  --codes /private/carga.codes.csv
+```
+
+En local, con `DATABASE_URL` (y en vivo, `REDIS_URL` y `API_URL`) definidas:
+`pnpm --filter @coin/qa audit:leaderboard --competition <id> --cutoff two_day`.
+
+`audit-leaderboard.integration.test.ts` le pone daños a propósito, en su base `coin_qa_audit_cli`: un
+centavo, un puesto o un retorno de más, una cuenta que falta o que sobra, un saldo sin su libro, un corte
+movido y una respuesta mala de la API.
 
 ## Señales de multicuentas
 

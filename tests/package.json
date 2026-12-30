@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "audit:leaderboard": "tsx audit/audit-leaderboard.ts",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "e2e:q10": "playwright test -c e2e/playwright.q10.config.ts"
   },
