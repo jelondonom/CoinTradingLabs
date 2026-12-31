@@ -91,6 +91,7 @@ describe.skipIf(!databaseUrl)('WS de cuenta contra Postgres', () => {
             loginFailuresPerDevicePer15Min: 10,
             ordersPerMinute: 1000,
             ordersPerDay: 10000,
+            protectionsPerMinute: 60,
           },
         ),
       },

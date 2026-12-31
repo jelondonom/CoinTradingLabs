@@ -40,6 +40,17 @@ export function invalidQuantity(message: string): AppError {
   return new AppError('invalid_quantity', message);
 }
 
+/**
+ * 422 al poner o mover un stop loss o un take profit (D-42): `invalid_protection` si la línea no
+ * sirve; `no_price` o `stale_price` si no hay precio vigente contra qué revisarla.
+ */
+export function protectionRefused(
+  code: Extract<ApiErrorCode, 'invalid_protection' | 'no_price' | 'stale_price'>,
+  message: string,
+): AppError {
+  return new AppError(code, message);
+}
+
 /** 429 con `Retry-After` en segundos (D-13). */
 export function rateLimited(message: string, retryAfterSeconds: number): AppError {
   return new AppError('rate_limited', message, { 'retry-after': String(retryAfterSeconds) });
