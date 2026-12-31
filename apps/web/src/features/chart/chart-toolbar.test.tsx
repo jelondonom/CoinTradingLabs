@@ -58,3 +58,12 @@ it('los objetos se abren junto al ticket, donde la gráfica es alta', async () =
   expect(useUiStore.getState().mobileTab).toBe('trade');
   expect(useChartStore.getState().objectsOpen).toBe(true);
 });
+
+it('con la gráfica ampliada siempre caben: la pestaña no cambia', async () => {
+  useUiStore.getState().setTab('history');
+  useUiStore.getState().toggleChart();
+  page = await mountWithDialogs(<ChartToolbar />);
+  await page.pressTestId('objects-open');
+  expect(useUiStore.getState().mobileTab).toBe('history');
+  expect(useChartStore.getState().objectsOpen).toBe(true);
+});

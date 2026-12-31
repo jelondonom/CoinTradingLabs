@@ -60,7 +60,7 @@ function fakeChart(first = 0, paneCount = 3) {
       return drawn.at(-1);
     },
     removeSeries: (series: (typeof drawn)[number]) => drawn.splice(drawn.indexOf(series), 1),
-    options: () => ({ layout: { fontSize: 10, fontFamily: 'sistema' } }),
+    options: () => ({ layout: { fontSize: 11, fontFamily: 'sistema' } }),
     panes: () => Array(paneCount),
     paneSize: () => ({ width: 400, height: 100 }),
     timeScale: () => ({ timeToIndex: (time: number) => first + (time - timeOf(0)) / 60 }),
@@ -76,7 +76,7 @@ function fakeChart(first = 0, paneCount = 3) {
 }
 
 /** Pone esos indicadores, con sus números por defecto y los colores del 1 en adelante. */
-function open(ids: IndicatorId[], first?: number, hidden?: boolean) {
+function open(ids: IndicatorId[], first?: number, hidden?: boolean, isDesktop = true) {
   const fake = fakeChart(first);
   const readings = createReadings();
   const palette = { theme: 'oscuro' };
@@ -99,6 +99,7 @@ function open(ids: IndicatorId[], first?: number, hidden?: boolean) {
       const { theme } = palette;
       return new Proxy({}, { get: (_, name) => `${theme}-${String(name)}-` }) as ChartColors;
     },
+    isDesktop,
   });
   return { ...fake, layer, readings, palette };
 }
@@ -265,17 +266,19 @@ describe('panel de un indicador', () => {
   });
 
   it('la escala deja lugar a la leyenda, y en el RSI siempre se ven 30 y 70', () => {
-    const scale = (all: IndicatorId[], minValue: number, maxValue: number) => {
-      const { options } = open(all).drawn.at(-1)!;
+    const scale = (ids: IndicatorId[], minValue: number, maxValue: number, isDesktop = true) => {
+      const { options } = open(ids, 0, false, isDesktop).drawn.at(-1)!;
       return options.autoscaleInfoProvider(() => ({ priceRange: { minValue, maxValue } }));
     };
-    const margins = { above: 24, below: 8 };
+    const margins = { above: 26.4, below: 8 };
     expect(scale(['rsi'], 45, 55)).toEqual({ priceRange: { minValue: 30, maxValue: 70 }, margins });
     expect(scale(['rsi'], 20, 90)).toEqual({ priceRange: { minValue: 20, maxValue: 90 }, margins });
     expect(scale(['macd'], 5, 9)).toEqual({ priceRange: { minValue: 5, maxValue: 9 }, margins });
     // El volumen se apoya en el divisor o, en el último de los tres paneles, en el borde.
-    expect(scale(['volume'], 0, 9)?.margins).toEqual({ above: 24, below: 4 });
-    expect(scale(['rsi', 'volume'], 0, 9)?.margins).toEqual({ above: 24, below: 0 });
+    expect(scale(['volume'], 0, 9)?.margins).toEqual({ ...margins, below: 4 });
+    expect(scale(['rsi', 'volume'], 0, 9)?.margins).toEqual({ ...margins, below: 0 });
+    // En celular el nombre se toca, y baja más.
+    expect(scale(['macd'], 5, 9, false)?.margins).toEqual({ ...margins, above: 40 });
     // Sobre el precio no cambia nada.
     expect(scale(['ema'], 45, 55)).toEqual({ priceRange: { minValue: 45, maxValue: 55 } });
   });
@@ -315,6 +318,7 @@ it('con su panel ampliado, el tercero queda justo después del precio', () => {
     symbol: 'BTCUSD',
     readings: createReadings(),
     getColors: () => ({}) as ChartColors,
+    isDesktop: true,
   });
   expect(drawn.map(({ pane }) => pane)).toEqual([1, 1, 1]);
 });

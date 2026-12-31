@@ -18,7 +18,7 @@ import {
   type ValueLabel,
 } from './indicator-marks.js';
 import { barOpacity, lineToken, valueFormat } from './indicator-style.js';
-import { DIVIDER_COVER } from './pane-heights.js';
+import { DIVIDER_COVER, legendRoom } from './pane-heights.js';
 import type { PlacedIndicator } from './placed-indicator.js';
 import type { Reading, Readings } from './readings.js';
 
@@ -27,6 +27,9 @@ const QUIET: ReadonlySet<IndicatorId> = new Set(['rsi', 'macd', 'squeeze']);
 
 /** Las rayas fijas del RSI, que sí llevan su número. */
 const RSI_LEVELS = [70, 30];
+
+/** La letra de los ejes, en `rem`. */
+const AXIS_FONT = 0.6875;
 
 /** Separación entre los números del eje tan grande que solo cabe el cero. */
 const ONLY_ZERO = 1e6;
@@ -37,6 +40,7 @@ type LayerOptions = {
   symbol: InstrumentSymbol;
   readings: Readings;
   getColors: () => ChartColors;
+  isDesktop: boolean;
 };
 
 /** Los indicadores pintados en la gráfica. */
@@ -52,7 +56,7 @@ export type IndicatorLayer = {
 
 /** Un indicador: su cálculo, sus líneas y las marcas de su panel. */
 function createPiece(
-  { chart, symbol }: LayerOptions,
+  { chart, symbol, isDesktop }: LayerOptions,
   indicator: PlacedIndicator,
   candles: () => readonly Candle[],
   colors: () => ChartColors,
@@ -98,8 +102,11 @@ function createPiece(
           maxValue: Math.max(maxValue, ...levels),
         },
         margins: {
-          // Arriba va la leyenda; en un panel muy bajo, solo una parte del alto.
-          above: Math.min(chart.options().layout.fontSize * 2.4, chart.paneSize(pane).height * 0.3),
+          above: legendRoom(
+            chart.paneSize(pane).height,
+            chart.options().layout.fontSize / AXIS_FONT,
+            isDesktop,
+          ),
           // Las barras del volumen se apoyan en el borde del panel o en el divisor.
           below: id === 'volume' ? (isLast ? 0 : DIVIDER_COVER) : 8,
         },

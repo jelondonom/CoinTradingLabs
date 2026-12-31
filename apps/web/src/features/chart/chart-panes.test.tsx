@@ -233,6 +233,92 @@ describe('lista del precio', () => {
   });
 });
 
+describe('leyenda de un panel en celular', () => {
+  const shown = (testId: string) => page.testIds().includes(testId) && page.visible(testId);
+
+  beforeEach(() =>
+    readings.setState({
+      'macd-1': { ready: true, point: { macd: 48.2, signal: 60.3, histogram: -12.1 } },
+      'volume-1': { ready: true, point: { value: 64.7 } },
+    }),
+  );
+
+  it('sus botones salen al tocar el nombre, en lugar de los valores', async () => {
+    await open({ media: [] });
+    const name = 'indicator-options-macd-1';
+    const state = () => [
+      attribute(name, 'aria-expanded'),
+      shown('indicator-value-macd-1-macd'),
+      ...['toggle', 'settings', 'remove'].map((action) => shown(`indicator-${action}-macd-1`)),
+    ];
+    expect(attribute(name, 'aria-label')).toBe('Opciones de MACD 12 26 9');
+    expect(state()).toEqual(['false', true, false, false, false]);
+    await page.pressTestId(name);
+    expect(state()).toEqual(['true', false, true, true, true]);
+    expect(shown('indicator-remove-squeeze-1')).toBe(false);
+    await page.pressTestId(name);
+    expect(state()).toEqual(['false', true, false, false, false]);
+  });
+
+  it('la X lo quita: el foco va a los objetos, y el que sube a su lugar sigue cerrado', async () => {
+    await open({ media: [] });
+    await page.pressTestId('indicator-options-macd-1');
+    await page.pressTestId('indicator-remove-macd-1');
+    expect(useChartStore.getState().indicators).toEqual([saved[0], saved[2], saved[3]]);
+    expect(page.focusedId()).toBe(indicatorsButtonId(false));
+    expect(attribute('indicator-options-squeeze-1', 'aria-expanded')).toBe('false');
+  });
+
+  it('sobre el precio, y en escritorio, los botones están siempre', async () => {
+    const names = () => page.testIds().filter((testId) => testId.startsWith('indicator-options'));
+    await open({ media: [] });
+    expect(names()).toEqual(['macd', 'squeeze', 'volume'].map((id) => `indicator-options-${id}-1`));
+    expect(page.testIds()).toContain('indicator-remove-ema-1');
+    await page.unmount();
+    await open();
+    expect(names()).toEqual([]);
+    expect(page.testIds()).toContain('indicator-remove-macd-1');
+  });
+
+  it('en un panel de menos de 80 px va sin valores: taparían las líneas', async () => {
+    await open({ height: 483, media: [] });
+    expect(shown('indicator-value-macd-1-macd')).toBe(true);
+    await resize({ clientHeight: 477 });
+    expect(shown('indicator-value-macd-1-macd')).toBe(false);
+    expect(attribute('indicator-value-macd-1-macd', 'data-value')).toBe('48.2');
+  });
+
+  it('si no cabe de dónde sale el volumen, va debajo de su nombre, en lugar del valor', async () => {
+    /** Si está en columna, si se ve su valor y si dice de dónde sale. */
+    const state = () => [
+      attribute('indicator-volume-1', 'class')!.includes('flex-col'),
+      shown('indicator-value-volume-1-value'),
+      get('indicator-volume-1').textContent.includes('Negociado en Binance'),
+    ];
+    await open({ width: 260, media: [] });
+    expect(state()).toEqual([false, true, true]);
+    await page.unmount();
+    await open({ width: 259, media: [] });
+    expect(state()).toEqual([true, false, true]);
+    expect(shown('indicator-value-macd-1-macd')).toBe(true);
+    await page.pressTestId('indicator-options-volume-1');
+    expect(state()).toEqual([false, false, false]);
+    await page.unmount();
+    // Con paneles de 81 px va al lado del logo, y pierde 45 de ancho.
+    await open({ height: 489, width: 304, media: [] });
+    expect(state()).toEqual([true, false, true]);
+  });
+
+  it('en un panel más bajo que ella, sube para quedar centrada', async () => {
+    const lift = (key: string) => get(key).parentNode!.parentNode!.style.marginTop;
+    await open({ height: 285, media: [] });
+    // Paneles de 47 px: su mitad está en 23,5, y la de la leyenda, en 30.
+    expect(lift('indicator-macd-1')).toBe('-6.5px');
+    await resize({ clientHeight: 603 });
+    expect(lift('indicator-macd-1')).toBe('0');
+  });
+});
+
 describe('ampliar un panel', () => {
   const panes = () => page.testIds().filter((testId) => testId.startsWith('pane-'));
   const all = [
@@ -284,6 +370,14 @@ describe('logo de TradingView', () => {
     await open({ height: 363 });
     expect(shifts('macd-1', 'squeeze-1', 'volume-1')).toEqual([null, null, '45px']);
     await resize({ clientHeight: 375 });
+    expect(shifts('macd-1', 'squeeze-1', 'volume-1')).toEqual([null, null, null]);
+  });
+
+  it('en celular cuentan los 44 px que se tocan', async () => {
+    // Paneles de 81 px: no caben los 52 de la leyenda y los 30 del logo.
+    await open({ height: 489, media: [] });
+    expect(shifts('macd-1', 'squeeze-1', 'volume-1')).toEqual([null, null, '45px']);
+    await resize({ clientHeight: 495 });
     expect(shifts('macd-1', 'squeeze-1', 'volume-1')).toEqual([null, null, null]);
   });
 
@@ -382,6 +476,12 @@ describe('divisores', () => {
     // Ya no manda el arrastre, sino lo guardado.
     await act(async () => useChartStore.setState({ paneWeights: [1, 1, 1, 1] }));
     expect(attribute('pane-divider-1', 'aria-valuenow')).toBe('25');
+  });
+
+  it('con el dedo, el navegador no toma el gesto: se perdería el toque siguiente', () => {
+    const event = new Event('touchmove', { cancelable: true });
+    get('pane-divider-1').dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it('el botón derecho no arrastra', async () => {

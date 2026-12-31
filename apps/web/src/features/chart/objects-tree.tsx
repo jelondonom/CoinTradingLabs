@@ -13,6 +13,7 @@ import { ChartTypeSelect } from './chart-type-select.js';
 import { IndicatorActions, IndicatorTrace } from './indicator-parts.js';
 import { IndicatorsMenu } from './indicators-menu.js';
 import { indicatorName, placeIndicators, type PlacedIndicator } from './placed-indicator.js';
+import { usePanesFit } from './use-panes-fit.js';
 
 /** `id` de "Agregar indicador": recibe el foco al quitar uno desde aquí. */
 const ADD_BUTTON_ID = 'objects-add-button';
@@ -62,6 +63,7 @@ type ObjectsTreeProps = {
 function ObjectsTree({ className, onClose }: ObjectsTreeProps) {
   const symbol = useUiStore((state) => state.symbol);
   const saved = useChartStore((state) => state.indicators);
+  const withPanes = usePanesFit();
   // Todos, también los que en celular no se ven.
   const indicators = useMemo(() => placeIndicators(saved, true), [saved]);
   const itemsIn = (pane: number) =>
@@ -96,7 +98,16 @@ function ObjectsTree({ className, onClose }: ObjectsTreeProps) {
           {itemsIn(PRICE_PANE)}
         </Group>
         {panes.map((pane) => (
-          <Group key={pane} title={t('objects.pane', { pane })}>
+          <Group
+            key={pane}
+            title={
+              <>
+                {t('objects.pane', { pane })}
+                {/* Su ojo está encendido y no se ve: hay que decir por qué. */}
+                {!withPanes && ` · ${t('indicators.expandFirst')}`}
+              </>
+            }
+          >
             {itemsIn(pane)}
           </Group>
         ))}

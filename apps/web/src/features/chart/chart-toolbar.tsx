@@ -17,6 +17,7 @@ function ObjectsButton() {
   const objectsOpen = useChartStore((state) => state.objectsOpen);
   const setObjectsOpen = useChartStore((state) => state.setObjectsOpen);
   const setTab = useUiStore((state) => state.setTab);
+  const expanded = useUiStore((state) => state.chartExpanded);
   return (
     <Button
       id={indicatorsButtonId(false)}
@@ -25,8 +26,9 @@ function ObjectsButton() {
       aria-expanded={objectsOpen}
       data-testid="objects-open"
       onClick={() => {
-        // Junto al ticket la gráfica es alta. Con las posiciones o el historial, el árbol no cabría.
-        setTab('trade');
+        // Junto al ticket la gráfica es alta, y ampliada, más. Con las posiciones o el historial, el árbol
+        // no cabría.
+        if (!expanded) setTab('trade');
         setObjectsOpen(!objectsOpen);
       }}
       className="lg:hidden"

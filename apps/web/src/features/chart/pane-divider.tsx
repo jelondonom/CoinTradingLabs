@@ -15,6 +15,14 @@ const KEYS: Readonly<Record<string, number>> = {
   End: -Infinity,
 };
 
+/**
+ * Dice que el gesto es del divisor. Con `touch-none` no basta: si el dedo se levanta con impulso, Chrome
+ * se queda con el toque siguiente, para frenar un desplazamiento que no existe.
+ */
+const claimGesture = (divider: HTMLElement | null) => {
+  divider?.addEventListener('touchmove', (event) => event.preventDefault(), { passive: false });
+};
+
 type PaneDividerProps = {
   /** El panel de abajo, que es el que cambia de alto. */
   pane: number;
@@ -60,6 +68,7 @@ export function PaneDivider({ pane, name, share, left, onMove }: PaneDividerProp
     // Ocupa el píxel que la librería deja entre dos paneles; lo demás va por encima.
     <div className="relative z-10 h-px flex-none">
       <div
+        ref={claimGesture}
         role="separator"
         tabIndex={0}
         aria-orientation="horizontal"
