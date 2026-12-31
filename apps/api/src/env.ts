@@ -64,6 +64,7 @@ const envSchema = z.object({
   RATE_LIMIT_LOGIN_FAILURES_PER_DEVICE_PER_15_MIN: z.coerce.number().int().positive().default(10),
   RATE_LIMIT_ORDERS_PER_MINUTE: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_ORDERS_PER_DAY: z.coerce.number().int().positive().default(1000),
+  RATE_LIMIT_PROTECTION_PER_MINUTE: z.coerce.number().int().positive().default(60),
 });
 
 export type Env = {
@@ -127,6 +128,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
       loginFailuresPerDevicePer15Min: env.RATE_LIMIT_LOGIN_FAILURES_PER_DEVICE_PER_15_MIN,
       ordersPerMinute: env.RATE_LIMIT_ORDERS_PER_MINUTE,
       ordersPerDay: env.RATE_LIMIT_ORDERS_PER_DAY,
+      protectionsPerMinute: env.RATE_LIMIT_PROTECTION_PER_MINUTE,
     },
   };
 }

@@ -57,6 +57,7 @@ describe.skipIf(!databaseUrl)('GET /leaderboard (D-25)', () => {
             loginFailuresPerDevicePer15Min: 100,
             ordersPerMinute: 1000,
             ordersPerDay: 10_000,
+            protectionsPerMinute: 60,
           },
         ),
       },

@@ -24,6 +24,8 @@ export function toOrderDto(row: OrderRow): Order {
     status: row.status,
     filledPrice: row.filledPrice ? toNumber(row.filledPrice) : null,
     rejectReason: row.rejectReason,
+    trigger: row.trigger,
+    triggerPrice: row.triggerPrice ? toNumber(row.triggerPrice) : null,
     createdAt: row.createdAt.getTime(),
     filledAt: row.filledAt ? row.filledAt.getTime() : null,
   });
@@ -43,9 +45,8 @@ export function toPositionDto(
     marketPrice: toNumber(valuation.marketPrice),
     unrealizedPnl: toNumber(valuation.unrealizedPnl),
     realizedPnl: toNumber(row.realizedPnl),
-    // D-42: `positions` todavía no guarda estas líneas.
-    stopLoss: null,
-    takeProfit: null,
+    stopLoss: row.stopLoss ? toNumber(row.stopLoss) : null,
+    takeProfit: row.takeProfit ? toNumber(row.takeProfit) : null,
     openedAt: row.openedAt.getTime(),
     updatedAt: row.updatedAt.getTime(),
   };
