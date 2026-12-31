@@ -121,8 +121,15 @@ describe('árbol de objetos en celular', () => {
     );
   });
 
-  it('salen también los que tienen panel: allá la leyenda no los muestra', () => {
-    expect(tree().map(([title]) => title)).toEqual(['Gráfica principal', 'Panel 1', 'Panel 2']);
+  it('salen también los que tienen panel, y dice cómo verlos si la gráfica no está ampliada', async () => {
+    const titles = () => tree().map(([title]) => title);
+    expect(titles()).toEqual([
+      'Gráfica principal',
+      'Panel 1 · Amplía la gráfica',
+      'Panel 2 · Amplía la gráfica',
+    ]);
+    await act(async () => useUiStore.getState().toggleChart());
+    expect(titles()).toEqual(['Gráfica principal', 'Panel 1', 'Panel 2']);
   });
 
   it('ahí se cambia el tipo de gráfica', async () => {

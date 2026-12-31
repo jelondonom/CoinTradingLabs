@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveDivider } from './pane-heights.js';
+import { legendRoom, moveDivider } from './pane-heights.js';
 
 /** Precio de 300 px y dos paneles de 100. Mínimos: 80 px el del precio y 56 los otros. */
 const size = { total: 500, rem: 16 };
@@ -42,5 +42,17 @@ describe('moveDivider', () => {
     const moved = moveDivider([3, 1, 1, 1], 2, 17, size);
     expect([moved[0], moved[3]]).toEqual([3, 1]);
     expect(moved[1]! + moved[2]!).toBeCloseTo(2, 12);
+  });
+});
+
+describe('legendRoom', () => {
+  it.each([
+    ['en escritorio, lo que mide un renglón', 100, 16, true, 26.4],
+    ['en un panel bajo, solo una parte', 60, 16, true, 18],
+    ['en celular el nombre baja más, porque se toca', 80, 16, false, 40],
+    ['y en un panel bajo, otra vez una parte', 79, 16, false, 23.7],
+    ['crece con la letra', 100, 20, false, 50],
+  ])('%s', (_name, height, rem, isDesktop, room) => {
+    expect(legendRoom(height, rem, isDesktop)).toBeCloseTo(room, 10);
   });
 });

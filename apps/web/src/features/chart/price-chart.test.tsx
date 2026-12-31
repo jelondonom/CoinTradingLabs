@@ -1,5 +1,5 @@
 import { CANDLES_MAX_LIMIT, type Candle } from '@coin/shared';
-import type { ISeriesPrimitive } from 'lightweight-charts';
+import type { AutoscaleInfoProvider, ISeriesPrimitive } from 'lightweight-charts';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand';
@@ -34,7 +34,7 @@ const { library, screen, getCandles } = vi.hoisted(() => ({
       type: string;
       pane: number | undefined;
       candles: number;
-      options: { visible: boolean };
+      options: { visible: boolean; autoscaleInfoProvider?: AutoscaleInfoProvider };
     }[],
     /** El alto que se le dio a cada panel, y si se queda aunque no tenga series. */
     weights: [] as number[],
@@ -320,6 +320,19 @@ describe('PriceChart: objetos', () => {
     }
   });
 
+  it('con la gráfica ampliada caben en cualquier pestaña, hasta que se reduce', async () => {
+    page = await mount(<PriceChart />);
+    const { setTab, toggleChart } = useUiStore.getState();
+    await act(async () => {
+      setTab('positions');
+      toggleChart();
+    });
+    await openObjects();
+    expect(isOpen()).toBe(true);
+    await act(async () => toggleChart());
+    expect(isOpen()).toBe(false);
+  });
+
   it('en escritorio no salen aquí: van en la columna derecha', async () => {
     screen.desktop = true;
     page = await mount(<PriceChart />);
@@ -373,10 +386,10 @@ describe('PriceChart: indicadores', () => {
   it('lo que va encima no tapa el eje de precios', async () => {
     page = await mount(<PriceChart />);
     const pane = page.byTestId('indicators-legend')!.parentNode!.parentNode!;
-    expect(pane.style).toEqual({ width: '360px' });
+    expect(pane.style.width).toBe('360px');
     library.width = 700;
     await act(async () => library.sizeListeners.forEach((listener) => listener()));
-    expect(pane.style).toEqual({ width: '700px' });
+    expect(pane.style.width).toBe('700px');
   });
 
   it('las velas le dejan su lugar a la leyenda mientras esté', async () => {
@@ -437,15 +450,46 @@ describe('PriceChart: indicadores', () => {
     expect(library.weights).toEqual([2, 1.5]);
   });
 
-  it('en celular no hay paneles ni divisores', async () => {
+  it('en celular, los paneles salen con la gráfica ampliada y se van al reducirla', async () => {
     page = await mount(<PriceChart />);
-    const testIds = page.testIds().filter((testId) => /^(pane-|indicator-.*-\d$)/.test(testId));
-    expect(testIds).toEqual([
-      'indicator-ema-1',
-      'indicator-toggle-ema-1',
-      'indicator-settings-ema-1',
-      'indicator-remove-ema-1',
+    /** Las series, y lo que va encima de la gráfica. */
+    const shown = () => [
+      drawn().slice(1),
+      page.testIds().filter((testId) => /^(pane-.*|indicator-[a-z]+-\d)$/.test(testId)),
+    ];
+    const onlyPrice = [[['line', 0]], ['indicator-ema-1']];
+    expect(shown()).toEqual(onlyPrice);
+    const toggle = () => act(async () => useUiStore.getState().toggleChart());
+    await toggle();
+    expect(shown()).toEqual([
+      [
+        ['line', 0],
+        ['bars', 1],
+      ],
+      [
+        'indicator-ema-1',
+        'pane-maximize-0',
+        'pane-divider-1',
+        'indicator-volume-1',
+        'pane-maximize-1',
+      ],
     ]);
+    expect(library.weights).toEqual([2, 1.5]);
+    await toggle();
+    expect(shown()).toEqual(onlyPrice);
+    expect(library.created).toHaveLength(1);
+  });
+
+  it.each([
+    [true, 26.4],
+    [false, 40],
+  ])('la leyenda de un panel tiene su lugar (en escritorio: %s)', async (desktop, room) => {
+    screen.desktop = desktop;
+    useUiStore.getState().toggleChart();
+    page = await mount(<PriceChart />);
+    const { autoscaleInfoProvider } = library.drawn.at(-1)!.options;
+    const scale = autoscaleInfoProvider!(() => ({ priceRange: { minValue: 0, maxValue: 9 } }));
+    expect(scale?.margins?.above).toBe(room);
   });
 
   it('esperan el historial: con las velas en vivo solas, el valor sería otro', async () => {

@@ -8,7 +8,7 @@ import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
 import { PRICE_PANE, useChartStore } from '../../stores/chart-store.js';
 import { IndicatorRow } from './indicator-row.js';
 import { PaneDivider } from './pane-divider.js';
-import { DIVIDER_REACH, LOGO, moveDivider } from './pane-heights.js';
+import { DIVIDER_REACH, LOGO, VALUES_HEIGHT, moveDivider } from './pane-heights.js';
 import { indicatorName, type PlacedIndicator } from './placed-indicator.js';
 import type { Readings } from './readings.js';
 
@@ -19,8 +19,12 @@ const LIST_HEIGHT = 4.75;
 /** Con menos ancho que este, en `rem`, los renglones van sin valores. */
 const VALUES_WIDTH = 46;
 
-/** Lo que ocupa, en `rem`, la leyenda de un indicador en su panel. */
-const ROW_HEIGHT = 2;
+/** Hasta dónde baja, en `rem`, la leyenda de un indicador en su panel. En celular, lo que se toca. */
+const ROW_BOTTOM = { desktop: 2, mobile: 3.25 };
+/** Dónde queda, en `rem`, la mitad de esa leyenda en celular. */
+const ROW_MIDDLE = 1.875;
+/** Lo que necesitan en celular, en `rem`, el nombre del volumen con su origen y el botón de ampliar. */
+const NOTE_WIDTH = 16.25;
 
 type ChartPanesProps = {
   /** Todos los de esta pantalla, también los de un panel que no se ve. */
@@ -92,7 +96,8 @@ export function ChartPanes({
   return (
     <div
       ref={columnRef}
-      className="pointer-events-none absolute inset-x-0 top-0 flex flex-col overflow-hidden"
+      // `overflow-clip`: con `hidden`, darle el foco a un botón cortado correría la leyenda de su lugar.
+      className="pointer-events-none absolute inset-x-0 top-0 flex flex-col overflow-clip"
       style={{ bottom: axes.timeAxis }}
     >
       {weights.map((weight, pane) => {
@@ -109,16 +114,25 @@ export function ChartPanes({
         // contado desde el borde de arriba del panel, va entonces a su lado.
         const besideLogo = (bottom: number) =>
           top + bottom > height - LOGO.height ? LOGO.width : undefined;
+        const rowBottom = ROW_BOTTOM[isDesktop ? 'desktop' : 'mobile'] * rem;
+        // En celular, si el panel es más bajo que su leyenda, esta sube para quedar centrada.
+        const marginTop =
+          isDesktop || isPrice ? undefined : Math.min(0, paneHeight / 2 - ROW_MIDDLE * rem);
         const inLines = isDesktop && isPrice && paneHeight < COLUMN_HEIGHT * rem;
+        const compact = isDesktop
+          ? inLines && axes.paneWidth < VALUES_WIDTH * rem
+          : !isPrice && paneHeight < VALUES_HEIGHT * rem;
         // En celular, bajo las posiciones, la gráfica no tiene alto para abrir la lista.
         const listFits = isDesktop || paneHeight >= LIST_HEIGHT * rem + LOGO.height;
+        const marginLeft = isPrice ? undefined : besideLogo(Math.min(rowBottom, paneHeight));
         const rows = own.map((indicator) => (
           <IndicatorRow
             key={indicator.color}
             indicator={indicator}
             symbol={symbol}
             readings={readings}
-            compact={inLines && axes.paneWidth < VALUES_WIDTH * rem}
+            compact={compact}
+            narrow={axes.paneWidth - (marginLeft ?? 0) < NOTE_WIDTH * rem}
           />
         ));
         return (
@@ -133,8 +147,8 @@ export function ChartPanes({
               />
             )}
             {/* Sin márgenes propios: cambiarían el reparto del alto. */}
-            <div className="min-h-0 basis-0 overflow-hidden text-xs" style={{ flexGrow: share }}>
-              <div className="relative h-full" style={{ width: axes.paneWidth }}>
+            <div className="min-h-0 basis-0 overflow-clip text-xs" style={{ flexGrow: share }}>
+              <div className="relative h-full" style={{ width: axes.paneWidth, marginTop }}>
                 {isPrice && own.length > 0 && listFits && (
                   <div
                     ref={priceLegendRef}
@@ -172,8 +186,8 @@ export function ChartPanes({
                   // El divisor tapa los primeros 4 px de su panel.
                   <ul
                     aria-label={t('indicators.title')}
-                    className="flex flex-col items-start pt-2 pr-8 pl-1.5"
-                    style={{ marginLeft: besideLogo(Math.min(ROW_HEIGHT * rem, paneHeight)) }}
+                    className="flex flex-col items-start pt-2 pr-8 pl-1.5 max-lg:pr-11 max-lg:pl-0"
+                    style={{ marginLeft }}
                   >
                     {rows}
                   </ul>
@@ -191,7 +205,9 @@ export function ChartPanes({
                     }}
                     className={cx(
                       'pointer-events-auto absolute right-1 z-20 bg-surface',
-                      isPrice ? 'top-1' : 'top-2',
+                      // En celular mide 44 px para el dedo, pero solo tapa los 24 del ícono.
+                      'max-lg:right-0 max-lg:bg-clip-content max-lg:p-2.5',
+                      isPrice ? 'top-1 max-lg:top-0' : 'top-2',
                     )}
                   />
                 )}

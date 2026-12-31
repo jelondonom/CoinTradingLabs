@@ -3,6 +3,7 @@ import { mountWithDialogs } from '../../components/ui/fake-dialog.js';
 import { INDICATORS } from '../../lib/indicators/catalog.js';
 import { DESKTOP_QUERY } from '../../lib/use-media-query.js';
 import { useChartStore } from '../../stores/chart-store.js';
+import { useUiStore } from '../../stores/ui-store.js';
 import { IndicatorsMenu } from './indicators-menu.js';
 
 let page: Awaited<ReturnType<typeof mountWithDialogs>>;
@@ -11,6 +12,7 @@ afterEach(async () => {
   await page.unmount();
   vi.unstubAllGlobals();
   useChartStore.setState(useChartStore.getInitialState(), true);
+  useUiStore.setState(useUiStore.getInitialState(), true);
 });
 
 /** Abre el menú. Sin `desktop`, en un celular. */
@@ -87,14 +89,22 @@ describe('IndicatorsMenu', () => {
     expect(page.testIds()).toContain('indicators-menu');
   });
 
-  it('en celular no se puede poner uno con panel: no se vería', async () => {
+  it('en celular no se puede poner uno con panel: no se vería. Dice cómo', async () => {
     await open({ desktop: false });
     expect(options().filter(isOff)).toEqual(['rsi', 'macd', 'adx', 'squeeze', 'volume']);
-    expect(option('rsi').textContent).toContain('Solo en computador');
+    expect(option('rsi').textContent).toContain('Amplía la gráfica');
     await page.pressTestId('indicators-option-rsi');
     expect(placed()).toEqual([]);
     await page.pressTestId('indicators-option-bollinger');
     expect(placed()).toEqual(['bollinger']);
+  });
+
+  it('en celular, con la gráfica ampliada, sí se puede', async () => {
+    useUiStore.getState().toggleChart();
+    await open({ desktop: false });
+    expect(options().filter(isOff)).toEqual([]);
+    await page.pressTestId('indicators-option-rsi');
+    expect(placed()).toEqual(['rsi']);
   });
 
   it.each([

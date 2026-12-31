@@ -39,6 +39,7 @@ export const chart = {
 
   'indicators.count': 'Indicadores {count}',
   'indicators.show': 'Ver {name}',
+  'indicators.options': 'Opciones de {name}',
   'indicators.settings': 'Ajustes de {name}',
   'indicators.remove': 'Quitar {name}',
 
@@ -47,7 +48,7 @@ export const chart = {
   'indicators.notFound': 'Ningún indicador se llama “{query}”.',
   'indicators.placed': 'En la gráfica',
   'indicators.full': 'Máximo {max}',
-  'indicators.wideOnly': 'Solo en computador',
+  'indicators.expandFirst': 'Amplía la gráfica',
   'indicators.about.sma': 'Media móvil simple',
   'indicators.about.ema': 'Media móvil exponencial',
   'indicators.about.bollinger': 'Bandas de volatilidad',

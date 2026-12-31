@@ -10,6 +10,18 @@ export const DIVIDER_REACH = 1.375;
  */
 export const LOGO = { width: 45, height: 30 };
 
+/** Con menos alto que este, en `rem`, la leyenda de un panel va sin valores en celular: taparían sus líneas. */
+export const VALUES_HEIGHT = 5;
+
+/**
+ * Lo que las líneas de un panel dejan libre arriba para su leyenda, en píxeles. En celular baja más,
+ * porque su nombre se toca. En un panel bajo es solo una parte del alto.
+ */
+export function legendRoom(height: number, rem: number, isDesktop: boolean): number {
+  if (!isDesktop && height >= VALUES_HEIGHT * rem) return 2.5 * rem;
+  return Math.min(1.65 * rem, height * 0.3);
+}
+
 /** Lo mínimo que mide un panel, en `rem`: el del precio y el de un indicador. */
 const MIN_PRICE = 5;
 const MIN_INDICATOR = 3.5;

@@ -27,6 +27,7 @@ import { ObjectsSheet } from './objects-tree.js';
 import { findSoloPane, placeIndicators } from './placed-indicator.js';
 import { createExtremes, createLastPrice, type PriceSeries } from './price-marks.js';
 import { createReadings } from './readings.js';
+import { usePanesFit } from './use-panes-fit.js';
 
 /** Velas de margen entre la última y el eje. */
 const RIGHT_OFFSET = 6;
@@ -44,11 +45,12 @@ export function PriceChart() {
   const chartType = useChartStore((state) => state.chartType);
   const saved = useChartStore((state) => state.indicators);
   const soloPane = useChartStore((state) => state.soloPane);
-  // En celular no caben los paneles: salen con la gráfica ampliada (R4).
-  const withPanes = useMediaQuery(DESKTOP_QUERY);
-  const trading = useUiStore((state) => state.mobileTab === 'trade');
+  const withPanes = usePanesFit();
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  /** Con las posiciones o el historial, la gráfica es tan baja que del árbol se vería una fila. */
+  const objectsFit = useUiStore((state) => state.chartExpanded || state.mobileTab === 'trade');
   const setObjectsOpen = useChartStore((state) => state.setObjectsOpen);
-  const objectsOpen = useChartStore((state) => state.objectsOpen) && !withPanes;
+  const objectsOpen = useChartStore((state) => state.objectsOpen) && !isDesktop;
   const indicators = useMemo(() => placeIndicators(saved, withPanes), [saved, withPanes]);
   const solo = findSoloPane(indicators, soloPane);
   /** Los que se pintan. */
@@ -69,10 +71,9 @@ export function PriceChart() {
 
   // Quien cambia de símbolo quiere ver su gráfica.
   useEffect(() => setObjectsOpen(false), [symbol, setObjectsOpen]);
-  // Con las posiciones o el historial, la gráfica es tan baja que del árbol se vería una fila.
   useEffect(() => {
-    if (!trading) setObjectsOpen(false);
-  }, [trading, setObjectsOpen]);
+    if (!objectsFit) setObjectsOpen(false);
+  }, [objectsFit, setObjectsOpen]);
 
   const resizePanes = useCallback((weights: readonly number[]) => {
     chartRef.current?.panes().forEach((pane, i) => pane.setStretchFactor(weights[i] ?? 1));
@@ -261,7 +262,8 @@ export function PriceChart() {
     if (!chart || !container) return;
 
     const getColors = () => readColors(container);
-    const layer = createIndicatorLayer({ chart, indicators: shown, symbol, readings, getColors });
+    const options = { chart, indicators: shown, symbol, readings, getColors, isDesktop };
+    const layer = createIndicatorLayer(options);
     layerRef.current = layer;
     priceRef.current?.applyOptions({ visible: !solo });
     resizePanes(solo ? SOLO_WEIGHTS : useChartStore.getState().paneWeights);
@@ -280,7 +282,7 @@ export function PriceChart() {
       layerRef.current = null;
       if (chartRef.current === chart) layer.remove();
     };
-  }, [symbol, interval, chartType, shown, solo, readings, resizePanes]);
+  }, [symbol, interval, chartType, shown, solo, readings, resizePanes, isDesktop]);
 
   return (
     // `isolate`: el `z-index` del divisor no sale de aquí, y no tapa un menú abierto encima.

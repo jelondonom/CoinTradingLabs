@@ -31,7 +31,7 @@ export function placeIndicators(
   return placed;
 }
 
-/** El número del panel ampliado, o `null` si se ven todos. En celular no hay más que el del precio. */
+/** El número del panel ampliado, o `null` si se ven todos: también si `indicators` no trae el suyo. */
 export function findSoloPane(
   indicators: readonly PlacedIndicator[],
   soloPane: SoloPane | null,

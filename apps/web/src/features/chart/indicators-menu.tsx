@@ -5,8 +5,8 @@ import { Menu, MenuOption } from '../../components/ui/menu.js';
 import { Notice } from '../../components/ui/notice.js';
 import { t } from '../../i18n/index.js';
 import { INDICATORS, type IndicatorId } from '../../lib/indicators/catalog.js';
-import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
 import { MAX_INDICATORS, useChartStore } from '../../stores/chart-store.js';
+import { usePanesFit } from './use-panes-fit.js';
 
 const IDS = Object.keys(INDICATORS) as IndicatorId[];
 
@@ -25,7 +25,7 @@ type IndicatorsMenuProps = Pick<
 
 /** Un botón y el menú que abre, para agregar un indicador a la gráfica. */
 export function IndicatorsMenu({ children, ...props }: IndicatorsMenuProps) {
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const withPanes = usePanesFit();
   const indicators = useChartStore((state) => state.indicators);
   const addIndicator = useChartStore((state) => state.addIndicator);
   const [open, setOpen] = useState(false);
@@ -44,8 +44,8 @@ export function IndicatorsMenu({ children, ...props }: IndicatorsMenuProps) {
   /** Por qué no se puede agregar. */
   const obstacle = (id: IndicatorId) => {
     if (indicators.length >= MAX_INDICATORS) return t('indicators.full', { max: MAX_INDICATORS });
-    // En celular no hay paneles: quedaría puesto sin verse.
-    return isDesktop || INDICATORS[id].place === 'price' ? undefined : t('indicators.wideOnly');
+    // Sin su panel, quedaría puesto sin verse.
+    return withPanes || INDICATORS[id].place === 'price' ? undefined : t('indicators.expandFirst');
   };
 
   return (
