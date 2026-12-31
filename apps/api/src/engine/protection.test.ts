@@ -78,9 +78,9 @@ describe('checkProtection (D-42)', () => {
     );
   });
 
-  it('rechaza decimales de más y precios que no caben en la columna', () => {
+  it('rechaza cero, negativos, decimales de más y precios que no caben en la columna', () => {
     expect(check({ stopLoss: 58000.12, takeProfit: null })).toMatchObject({ status: 'accepted' });
-    for (const bad of [58000.123, 1e-9, 1e12, 1e300]) {
+    for (const bad of [0, -1, 58000.123, 1e-9, 1e12, 1e300]) {
       expect(check({ stopLoss: null, takeProfit: bad }), String(bad)).toEqual(invalid('bad_price'));
     }
     expect(check({ stopLoss: null, takeProfit: 999_999_999_999 })).toMatchObject({

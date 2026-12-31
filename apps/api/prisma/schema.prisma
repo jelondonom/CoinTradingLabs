@@ -234,7 +234,7 @@ model Order {
   filledPrice   Decimal?           @map("filled_price") @db.Decimal(20, 8)
   /// Línea que disparó este cierre automático (D-42); `null` si la orden la envió el cliente.
   trigger       OrderTrigger?
-  /// Precio de esa línea. No es el de ejecución. CHECK: va con `trigger`, y solo en ventas.
+  /// Precio de esa línea. No es el de ejecución. Va con `trigger`, y solo en ventas; la base no lo revisa.
   triggerPrice  Decimal?           @map("trigger_price") @db.Decimal(20, 8)
   createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   filledAt      DateTime?          @map("filled_at") @db.Timestamptz(3)
@@ -263,7 +263,8 @@ model Position {
   /// P&L realizado acumulado de esta posición.
   realizedPnl   Decimal      @default(0) @map("realized_pnl") @db.Decimal(20, 2)
   /// Stop loss y take profit (D-42): el precio de cada línea, o `null`. Cubren toda la posición y
-  /// conservan el último valor al cerrar. CHECK: positivos y `stopLoss < takeProfit`.
+  /// conservan el último valor al cerrar. El motor exige positivos y `stopLoss < takeProfit`; la
+  /// base no lo revisa.
   stopLoss      Decimal?     @map("stop_loss") @db.Decimal(20, 8)
   takeProfit    Decimal?     @map("take_profit") @db.Decimal(20, 8)
   openedAt      DateTime     @default(now()) @map("opened_at") @db.Timestamptz(3)

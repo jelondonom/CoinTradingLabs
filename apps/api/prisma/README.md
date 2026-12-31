@@ -24,12 +24,14 @@ posición abierta por cuenta y símbolo, las restricciones de no negatividad y l
 solo inserción. La de `candles` termina con sus cuatro reglas CHECK, y la de `order_amount` cambia
 las de `orders` (cantidad 0 solo en una orden por monto rechazada, monto positivo). La de
 `leaderboard` agrega el CHECK del corte del día 2 y los triggers de solo inserción de las fotos del
-ranking. La de `position_protection` agrega los CHECK de las líneas y del disparo (D-42). No uses
+ranking. No uses
 `prisma migrate dev`: las vería como diferencias y propondría borrarlas.
 
 Toda migración es compatible hacia atrás (Gerente, 2026-12-05): el código anterior debe seguir
 funcionando con la base migrada. Agregar columnas o tablas sí; borrar o renombrar en el mismo
-deploy, no.
+deploy, no. Un `CHECK` o `UNIQUE` en una tabla que ya existe tampoco: el servidor no podría volver
+atrás solo (lista completa en ADR-0006). Por eso `position_protection` no trae CHECK (D-42): las
+líneas las revisa solo el motor.
 
 El script de seed vive en `src/db/seed.ts` para que el compilador lo revise. Los tests de
 integración recrean una base propia por archivo con `src/testing/test-database.ts`.

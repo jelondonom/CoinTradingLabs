@@ -343,28 +343,4 @@ describe.skipIf(!databaseUrl)('PUT /positions/:id/protection (D-42)', { timeout:
     expect(await savedLines(positionId)).toEqual([null, null]);
     expect(await audits(positionId)).toEqual([]);
   });
-
-  it('la base tampoco admite líneas al revés, en 0, ni un disparo incompleto', async () => {
-    const { positionId, trader } = await newPosition();
-    const lines = (stopLoss: string | null, takeProfit: string | null) =>
-      db.position.update({ where: { id: positionId }, data: { stopLoss, takeProfit } });
-    await expect(lines('65000', '58000')).rejects.toThrow(/positions_protection_valid/);
-    await expect(lines('58000', '58000')).rejects.toThrow(/positions_protection_valid/);
-    await expect(lines('0', null)).rejects.toThrow(/positions_protection_valid/);
-    await expect(lines(null, '-1')).rejects.toThrow(/positions_protection_valid/);
-    await expect(lines('58000', null)).resolves.toBeDefined();
-
-    const insert = (data: { side: 'buy' | 'sell'; trigger?: 'stop_loss'; triggerPrice?: string }) =>
-      db.order.create({
-        data: { accountId: trader.accountId, symbol: 'BTCUSD', quantity: '0.1', ...data },
-      });
-    await expect(insert({ side: 'sell', trigger: 'stop_loss' })).rejects.toThrow(/orders_trigger/);
-    await expect(insert({ side: 'sell', triggerPrice: '1' })).rejects.toThrow(/orders_trigger/);
-    await expect(insert({ side: 'buy', trigger: 'stop_loss', triggerPrice: '1' })).rejects.toThrow(
-      /orders_trigger/,
-    );
-    await expect(
-      insert({ side: 'sell', trigger: 'stop_loss', triggerPrice: '58000' }),
-    ).resolves.toMatchObject({ trigger: 'stop_loss' });
-  });
 });

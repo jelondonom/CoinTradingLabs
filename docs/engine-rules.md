@@ -505,3 +505,5 @@ Plan aprobado por el Gerente el 2026-12-29 (SL1 a SL4). Código: `apps/api/src/e
   del ranking. En el WS de cuenta envía `position.update`.
 - **Órdenes:** `orders.trigger` y `trigger_price` dicen qué línea disparó un cierre automático y a qué
   precio estaba. Son `null` en toda orden que envía el cliente.
+- **La base no revisa las líneas:** no hay `CHECK`, porque impediría la vuelta automática de un
+  despliegue (ADR-0006). Todo cambio pasa por el motor; no se escriben a mano.
