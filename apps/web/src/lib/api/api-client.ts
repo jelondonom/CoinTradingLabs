@@ -50,7 +50,7 @@ type BaseRequest = {
   service: 'api' | 'market';
   /** Ruta interna del contrato, por ejemplo `ORDERS_PATH`. */
   path: string;
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT';
   /** Parámetros de la query string. Los `undefined` y los vacíos no se envían. */
   query?: Readonly<Record<string, string | number | undefined>>;
   /** Se envía como JSON. */

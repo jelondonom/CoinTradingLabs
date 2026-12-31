@@ -5,6 +5,7 @@ import type {
   MarketSummaryResponse,
   Order,
   PlaceOrderRequest,
+  Position,
 } from '@coin/shared';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createApiClient, type ApiResult } from './api-client.js';
@@ -48,6 +49,22 @@ const ORDER_OK: Order = {
   triggerPrice: null,
   createdAt: 1,
   filledAt: 1,
+};
+
+const POSITION_OK: Position = {
+  id: ORDER_ID,
+  accountId: ACCOUNT_ID,
+  symbol: 'BTCUSD',
+  side: 'long',
+  quantity: 0.01666,
+  avgEntryPrice: 60_010.5,
+  marketPrice: 60_100,
+  unrealizedPnl: 1.49,
+  realizedPnl: 0,
+  stopLoss: 58_000,
+  takeProfit: null,
+  openedAt: 1,
+  updatedAt: 2,
 };
 
 const CANDLES_OK: CandlesResponse = {
@@ -211,6 +228,23 @@ describe('createCoinApi', () => {
     expect(calls[0]?.init.method).toBe('POST');
     expect(calls[0]?.init.body).toBe(JSON.stringify({ clientOrderId: CLIENT_ORDER_ID }));
     expect(result.ok).toBe(true);
+  });
+
+  it('setProtection: PUT a la ruta del contrato con las dos líneas, y responde la posición', async () => {
+    const { api, calls } = setup(() => json(200, POSITION_OK));
+    const result = await api.setProtection('a/b c', { stopLoss: 58_000, takeProfit: null });
+    expect(calls[0]?.url).toBe('/api/positions/a%2Fb%20c/protection');
+    expect(calls[0]?.init.method).toBe('PUT');
+    expect(calls[0]?.init.body).toBe('{"stopLoss":58000,"takeProfit":null}');
+    expect(result).toEqual({ ok: true, status: 200, data: POSITION_OK });
+    expectTypeOf(result).toEqualTypeOf<ApiResult<Position>>();
+  });
+
+  it('setProtection: una línea que el servidor no acepta llega con su código', async () => {
+    const body = { error: { code: 'invalid_protection', message: 'La línea ya está cruzada.' } };
+    const { api } = setup(() => json(422, body));
+    const result = await api.setProtection(ORDER_ID, { stopLoss: 99_000, takeProfit: null });
+    expect(result.ok ? null : result.failure).toMatchObject({ knownCode: 'invalid_protection' });
   });
 
   it('getCandles: GET /market/candles con la query, sin los parámetros vacíos', async () => {
