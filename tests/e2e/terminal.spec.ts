@@ -182,6 +182,39 @@ test('favoritos: la estrella sube el símbolo, sigue al recargar y no cambia el 
   });
 });
 
+test('DEF-019: en celular, "Atrás" desde Ranking vuelve a la terminal', async ({
+  page,
+}, testInfo) => {
+  // En escritorio el ranking es una pestaña de la barra derecha: no hay a dónde volver.
+  if (!isMobile(testInfo)) return;
+  await login(page, codeOf(testInfo, 'side'));
+  await showRanking(page, testInfo);
+  await expect(page.getByTestId('nav-ranking')).toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+
+  test.fail(true, 'DEF-019: "Atrás" saca de la app');
+  const terminal = page.getByTestId('nav-terminal');
+  await expect(terminal).toHaveAttribute('aria-current', 'page', { timeout: 5_000 });
+});
+
+test('DEF-019: al recargar siguen el símbolo y la temporalidad', async ({ page }, testInfo) => {
+  const symbol = page.getByTestId('header-symbol');
+  const chart = page.getByTestId('chart');
+  await enterAsGuest(page);
+  if (isMobile(testInfo)) await page.getByTestId('nav-markets').click();
+  await page.getByTestId('symbol-row-AAPL').click();
+  await page.getByTestId('chart-interval-5m').click();
+  await expect(symbol).toContainText('AAPL');
+  await expect(chart).toHaveAttribute('data-interval', '5m');
+
+  await page.reload();
+  await expect(page.getByTestId('connection-status')).toHaveAttribute('data-state', 'live');
+
+  test.fail(true, 'DEF-019: vuelve a BTCUSD en 1m');
+  await expect(symbol).toContainText('AAPL', { timeout: 5_000 });
+  await expect(chart).toHaveAttribute('data-interval', '5m');
+});
+
 test('puesto y resultado abierto: los mismos del ranking y de la posición', async ({
   page,
 }, testInfo) => {

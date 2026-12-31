@@ -16,9 +16,13 @@ atrasa, todo se corre una semana. Si stop loss y take profit no están en `main`
 
 ## Invitación
 
-Invita el dueño (QA12). El mensaje dice que es una prueba privada y no oficial, con dinero ficticio, y que
-al final se borran los datos. Cada persona usa un apodo y recibe su código en privado. En las 20 a 30 debe
-haber por lo menos 3 iPhone y 3 Android.
+Invita el dueño (QA12), con dos mensajes en privado a cada persona (QA17):
+
+1. **La invitación:** es una prueba privada y no oficial, con dinero ficticio, y al final se borran los datos.
+   Dice la **hora de inicio**: antes de esa hora se puede entrar y mirar, pero no comprar.
+2. **El código, solo, en un mensaje aparte.** Así se copia sin más texto.
+
+Cada persona usa un apodo. En las 20 a 30 debe haber por lo menos 3 iPhone y 3 Android.
 
 ## Misión
 
@@ -66,9 +70,11 @@ Se cumple todo. Si algo falla, se arregla y se repite la ronda.
 - El [reglamento](reglamento-anti-trampa.md) aprobado y el servidor de producción decidido. Los dos son del
   Gerente.
 
-## Decisiones del Gerente (2026-12-29)
+## Decisiones del Gerente
 
-| N.º  | Decisión                                                                                                            |
-| ---- | ------------------------------------------------------------------------------------------------------------------- |
-| QA12 | Las dos fechas. Invita el dueño                                                                                     |
-| QA13 | Las pruebas automáticas corren también en WebKit, el motor de Safari, antes del piloto. El Arquitecto lo suma al CI |
+| N.º  | Fecha      | Decisión                                                                                                                                                  |
+| ---- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QA12 | 2026-12-29 | Las dos fechas. Invita el dueño                                                                                                                           |
+| QA13 | 2026-12-29 | Las pruebas automáticas corren también en WebKit, el motor de Safari, antes del piloto. El Arquitecto lo suma al CI                                       |
+| QA16 | 2026-12-31 | Antes del piloto se corrigen DEF-014 a DEF-021. Después: que el buscador entienda "google" o "gold", y un botón para ingresar en la "Cuenta" del invitado |
+| QA17 | 2026-12-31 | El código va solo, en un mensaje aparte, y la invitación dice la hora de inicio                                                                           |

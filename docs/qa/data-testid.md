@@ -17,8 +17,8 @@
   V1.0](#gráfica-de-la-v10) y el cambio de la regla 6. El 2026-12-26 aprobó 26 más: 15 de
   [paneles, leyenda y objetos](#paneles-leyenda-y-objetos-de-la-v10) y 11 de la
   [terminal](#terminal-de-la-v10). Cada dueño los aplica con su pieza. Los 48 nombres de V0.1 siguen
-  igual; el rediseño no los cambia. El 2026-12-31 aprobó 7 más, pedidos por Gráficas para los dibujos.
-  En total son 94.
+  igual; el rediseño no los cambia. El 2026-12-31 aprobó 9 más: 7 de Gráficas para los dibujos,
+  `indicator-options-<id>-<n>`, también de Gráficas, y `panel-toggle`, de Frontend. En total son 96.
 - QA mantiene esta lista; la aplica el dueño de cada pantalla (`docs/web/propiedad.md`). Un nombre, un
   atributo o un valor de `data-state` no se cambia ni se borra sin avisar al Gerente, para que QA
   actualice este archivo.
@@ -141,7 +141,10 @@ Aprobados por el Gerente el 2026-12-23. Los propuso QA. Ya están en la web (#16
 | `drawing-settings-apply`           | Botón que aplica el nombre y los precios                               | —                                                                                         |
 
 `chart` suma `data-drawings`, con la cantidad de dibujos de esa gráfica: una prueba no puede leer lo que
-hay dentro del canvas.
+hay dentro del canvas. Para empezar con dibujos hechos, una prueba los guarda en `coin.drawings`
+(`localStorage`), una lista por símbolo y con la hora en milisegundos UTC:
+`{"BTCUSD":[{"id":1,"tool":"horizontal","points":[{"time":1798700400000,"price":51000}]}]}`. El formato lo
+fija `apps/web/src/lib/drawings/`.
 
 - **`<id>` de un indicador:** `sma`, `ema`, `bollinger`, `rsi`, `macd`, `adx`, `squeeze` o `volume`.
 - **`<n>`** empieza en 1. En un indicador cuenta los de su mismo tipo dentro de su gráfica: con dos EMA
@@ -173,8 +176,8 @@ hay dentro del canvas.
 ### Paneles, leyenda y objetos de la V1.0
 
 Aprobados por el Gerente el 2026-12-26 (QA7). Los propuso QA y los aplica Gráficas + Indicadores.
-`objects-add` lo pidió Gráficas y se aprobó el 2026-12-31. Ya están en la web (#167, #180 y #192), menos los
-de dibujo.
+`objects-add` e `indicator-options-<id>-<n>` los pidió Gráficas y se aprobaron el 2026-12-31. Ya están en la web
+(#167, #180, #192 y #199), menos los de dibujo.
 `<p>` es el número del panel, el mismo de `data-pane`; `<id>` y `<n>`, los de `indicator-<id>-<n>`.
 
 | `data-testid`                                             | Qué es                                                               | Atributos                             |
@@ -182,6 +185,7 @@ de dibujo.
 | `pane-divider-<p>`                                        | Divisor de arriba del panel `<p>`, desde 1                           | `aria-valuenow`: alto del panel, en % |
 | `pane-maximize-<p>`                                       | Ampliar un panel                                                     | `aria-pressed`: `true` si está solo   |
 | `indicators-legend`                                       | "Indicadores N": pliega la lista de la leyenda                       | `aria-expanded`                       |
+| `indicator-options-<id>-<n>`                              | En celular, el nombre de un indicador con panel: abre sus botones    | `aria-expanded`                       |
 | `indicator-toggle-<id>-<n>`                               | Ojo de un indicador                                                  | `aria-pressed`: `true` si se ve       |
 | `indicator-settings-<id>-<n>`                             | Engranaje de un indicador                                            | `aria-expanded`                       |
 | `indicator-param-<parámetro>`                             | Campo de un parámetro, con su nombre en el código: `period`, `fast`… | —                                     |
@@ -202,9 +206,9 @@ de dibujo.
 
 ### Terminal de la V1.0
 
-Aprobados por el Gerente el 2026-12-26. Los propuso y los aplica Frontend Terminal, según
-[el boceto](../web/bocetos/terminal-v2.html); los atributos siguen las reglas 3, 4 y 7. Ya están todos en la
-web (#153, #164, #173, #177, #191 y #192).
+Aprobados por el Gerente el 2026-12-26, y `panel-toggle`, el 2026-12-31. Los propuso y los aplica Frontend
+Terminal, según [el boceto](../web/bocetos/terminal-v2.html); los atributos siguen las reglas 3, 4 y 7. Ya
+están todos en la web (#153, #164, #173, #177, #191, #192 y #197).
 
 | `data-testid`               | Qué es                                                        | Atributos                                      |
 | --------------------------- | ------------------------------------------------------------- | ---------------------------------------------- |
@@ -218,6 +222,7 @@ web (#153, #164, #173, #177, #191 y #192).
 | `tab-objects`               | Pestaña "Objetos" de la barra derecha, solo en escritorio     | `aria-pressed`                                 |
 | `sidebar-toggle`            | Botón que oculta y muestra la barra derecha                   | `aria-expanded`: `true` si se ve               |
 | `chart-expand`              | Ampliar la gráfica entera                                     | `aria-pressed`: `true` si está ampliada        |
+| `panel-toggle`              | Pliega el panel de abajo, solo en escritorio                  | `aria-expanded`: `true` si se ve               |
 | `ticket-open`               | "Operar": trae el ticket cuando no está a la vista            | —                                              |
 
 - **Tema:** el elegido se guarda en `coin.theme` (`localStorage`) y se pone en el `data-theme` de `<html>`.
