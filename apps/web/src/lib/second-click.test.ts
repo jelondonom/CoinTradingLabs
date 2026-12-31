@@ -3,9 +3,9 @@ import { ignoreSecondClick } from './second-click.js';
 
 let page: EventTarget;
 
-/** Un clic `after` ms después del cambio. Devuelve si la página lo recibe. */
-function click(detail: number, after: number, pointerType = 'mouse'): boolean {
-  const event = new Event('click', { cancelable: true });
+/** Un evento `after` ms después del cambio. Devuelve si la página lo recibe. */
+function send(type: string, after: number, pointerType: string, detail = 0): boolean {
+  const event = new Event(type, { cancelable: true });
   Object.defineProperties(event, {
     detail: { value: detail },
     pointerType: { value: pointerType },
@@ -14,6 +14,10 @@ function click(detail: number, after: number, pointerType = 'mouse'): boolean {
   page.dispatchEvent(event);
   return !event.defaultPrevented;
 }
+
+const click = (detail: number, after: number, pointerType = 'mouse') =>
+  send('click', after, pointerType, detail);
+const press = (after: number, pointerType: string) => send('pointerdown', after, pointerType);
 
 beforeEach(() => {
   page = new EventTarget();
@@ -36,6 +40,33 @@ it('un clic nuevo cuenta, y desde ahí la página ya no vigila', () => {
 it('con el dedo decide el tiempo: `detail` puede quedarse en 1', () => {
   expect(click(1, 150, 'touch')).toBe(false);
   expect(click(1, 600, 'touch')).toBe(true);
+});
+
+it('en Safari, el clic de un dedo dice `mouse`: decide cómo empezó', () => {
+  press(100, 'touch');
+  expect(click(1, 180)).toBe(false);
+  press(600, 'touch');
+  expect(click(1, 680)).toBe(true);
+});
+
+it('el plazo va hasta que el dedo baja, aunque se demore en levantarlo', () => {
+  press(250, 'touch');
+  expect(click(1, 450, 'touch')).toBe(false);
+});
+
+it('el lápiz de una tableta cuenta como un dedo', () => {
+  press(100, 'pen');
+  expect(click(1, 180)).toBe(false);
+});
+
+it('con ratón, un clic nuevo cuenta aunque sea rápido', () => {
+  press(100, 'mouse');
+  expect(click(1, 180)).toBe(true);
+});
+
+it('si el dedo bajó solo para mover la lista, Enter cuenta', () => {
+  press(100, 'touch');
+  expect(click(0, 200, '')).toBe(true);
 });
 
 it('Enter y espacio (`detail` 0) siempre cuentan', () => {
