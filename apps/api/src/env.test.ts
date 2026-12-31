@@ -59,24 +59,27 @@ describe('loadEnv', () => {
     expect(env).not.toHaveProperty('stalePriceAfterMs');
   });
 
-  it('límites de D-13: login 2.000 por IP y 10 por dispositivo cada 15 min; órdenes 30 por minuto y 1.000 por día', () => {
+  it('límites de D-13: login 2.000 por IP y 10 por dispositivo cada 15 min; órdenes 30 por minuto y 1.000 por día; líneas 60 por minuto', () => {
     expect(loadEnv({}).rateLimits).toEqual({
       loginFailuresPer15Min: 2000,
       loginFailuresPerDevicePer15Min: 10,
       ordersPerMinute: 30,
       ordersPerDay: 1000,
+      protectionsPerMinute: 60,
     });
     const tuned = loadEnv({
       RATE_LIMIT_LOGIN_FAILURES_PER_15_MIN: '3000',
       RATE_LIMIT_LOGIN_FAILURES_PER_DEVICE_PER_15_MIN: '5',
       RATE_LIMIT_ORDERS_PER_MINUTE: '20',
       RATE_LIMIT_ORDERS_PER_DAY: '500',
+      RATE_LIMIT_PROTECTION_PER_MINUTE: '15',
     });
     expect(tuned.rateLimits).toEqual({
       loginFailuresPer15Min: 3000,
       loginFailuresPerDevicePer15Min: 5,
       ordersPerMinute: 20,
       ordersPerDay: 500,
+      protectionsPerMinute: 15,
     });
     expect(() => loadEnv({ RATE_LIMIT_ORDERS_PER_MINUTE: '0' })).toThrow(
       /RATE_LIMIT_ORDERS_PER_MINUTE/,

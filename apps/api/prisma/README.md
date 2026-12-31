@@ -24,7 +24,7 @@ posición abierta por cuenta y símbolo, las restricciones de no negatividad y l
 solo inserción. La de `candles` termina con sus cuatro reglas CHECK, y la de `order_amount` cambia
 las de `orders` (cantidad 0 solo en una orden por monto rechazada, monto positivo). La de
 `leaderboard` agrega el CHECK del corte del día 2 y los triggers de solo inserción de las fotos del
-ranking. No uses
+ranking. La de `position_protection` agrega los CHECK de las líneas y del disparo (D-42). No uses
 `prisma migrate dev`: las vería como diferencias y propondría borrarlas.
 
 Toda migración es compatible hacia atrás (Gerente, 2026-12-05): el código anterior debe seguir

@@ -152,6 +152,7 @@ describe.skipIf(!databaseUrl)('órdenes con el pool agotado (DEF-006)', () => {
             loginFailuresPerDevicePer15Min: 100,
             ordersPerMinute: 100,
             ordersPerDay: 1000,
+            protectionsPerMinute: 60,
           },
         ),
         orderSlots,

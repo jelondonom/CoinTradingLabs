@@ -92,6 +92,7 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
           loginFailuresPerDevicePer15Min: 10,
           ordersPerMinute: 30,
           ordersPerDay: 1000,
+          protectionsPerMinute: 60,
         }),
       },
     });
@@ -328,6 +329,7 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
           loginFailuresPerDevicePer15Min: 10,
           ordersPerMinute: 30,
           ordersPerDay: 1000,
+          protectionsPerMinute: 60,
         }),
       },
     });
@@ -367,6 +369,7 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
           loginFailuresPerDevicePer15Min: 10,
           ordersPerMinute: 30,
           ordersPerDay: 1000,
+          protectionsPerMinute: 60,
         }),
       },
     });
@@ -1393,6 +1396,7 @@ describe.skipIf(!databaseUrl)('trading contra Postgres', () => {
             loginFailuresPerDevicePer15Min: 100,
             ordersPerMinute: 2,
             ordersPerDay: 3,
+            protectionsPerMinute: 2,
           }),
         },
       });
