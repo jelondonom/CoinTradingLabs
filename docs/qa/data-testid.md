@@ -17,7 +17,8 @@
   V1.0](#gráfica-de-la-v10) y el cambio de la regla 6. El 2026-12-26 aprobó 26 más: 15 de
   [paneles, leyenda y objetos](#paneles-leyenda-y-objetos-de-la-v10) y 11 de la
   [terminal](#terminal-de-la-v10). Cada dueño los aplica con su pieza. Los 48 nombres de V0.1 siguen
-  igual; el rediseño no los cambia. En total son 87.
+  igual; el rediseño no los cambia. El 2026-12-31 aprobó 7 más, pedidos por Gráficas para los dibujos.
+  En total son 94.
 - QA mantiene esta lista; la aplica el dueño de cada pantalla (`docs/web/propiedad.md`). Un nombre, un
   atributo o un valor de `data-state` no se cambia ni se borra sin avisar al Gerente, para que QA
   actualice este archivo.
@@ -112,24 +113,32 @@ inferior. `tab-ranking` va en la barra derecha de escritorio (D-41, #173).
 
 ### Gráfica de la V1.0
 
-Aprobados por el Gerente el 2026-12-23. Los propuso QA. Ya están en la web `indicator-<id>-<n>` e
-`indicator-value-<id>-<n>-<serie>` (#167).
+Aprobados por el Gerente el 2026-12-23. Los propuso QA. Ya están en la web (#167 y #180), menos
+`layout-<id>`, `chart-cell-<n>` y los de dibujo. Seis de los de dibujo los pidió Gráficas y se aprobaron el
+2026-12-31: `drawing-tool-cursor`, `drawings-lock`, `drawings-clear-confirm`, `drawing-name`,
+`drawing-price-<n>` y `drawing-settings-apply`.
 
-| `data-testid`                      | Qué es                                                 | Atributos                                                                                 |
-| ---------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `chart-type`                       | Selector de velas, línea o área: ya existe, sin nombre | —                                                                                         |
-| `layout-<id>`                      | Botón de cuántas gráficas se ven: `1`, `2`, `4`        | `aria-pressed`                                                                            |
-| `chart-cell-<n>`                   | Una gráfica con todo lo suyo                           | `data-symbol`, `data-interval`, `data-active`: `true` en la activa, `false` en las demás  |
-| `indicators-open`                  | Botón que abre el selector de indicadores              | `aria-expanded`                                                                           |
-| `indicators-menu`                  | El selector abierto                                    | —                                                                                         |
-| `indicators-option-<id>`           | Un indicador del selector                              | `aria-pressed`: `true` si la gráfica activa tiene al menos uno                            |
-| `indicator-<id>-<n>`               | Un indicador puesto en la gráfica                      | `data-state`: `ready`, `insufficient`; `data-params`; `data-pane` (`0` = sobre el precio) |
-| `indicator-value-<id>-<n>-<serie>` | El valor escrito de una de sus líneas                  | `data-value`; en Squeeze, también `data-squeeze`: `on`, `off`, `none`                     |
-| `indicator-remove-<id>-<n>`        | Botón que lo quita                                     | —                                                                                         |
-| `drawings-toolbar`                 | Barra de dibujo                                        | —                                                                                         |
-| `drawing-tool-<herramienta>`       | Una herramienta                                        | `aria-pressed`                                                                            |
-| `drawing-delete`                   | Botón que borra el dibujo elegido                      | —                                                                                         |
-| `drawings-clear`                   | Botón que borra todos los dibujos de la gráfica activa | —                                                                                         |
+| `data-testid`                      | Qué es                                                                 | Atributos                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `chart-type`                       | Selector de velas, línea o área: ya existe, sin nombre                 | —                                                                                         |
+| `layout-<id>`                      | Botón de cuántas gráficas se ven: `1`, `2`, `4`                        | `aria-pressed`                                                                            |
+| `chart-cell-<n>`                   | Una gráfica con todo lo suyo                                           | `data-symbol`, `data-interval`, `data-active`: `true` en la activa, `false` en las demás  |
+| `indicators-open`                  | Botón que abre el selector de indicadores                              | `aria-expanded`                                                                           |
+| `indicators-menu`                  | El selector abierto                                                    | —                                                                                         |
+| `indicators-option-<id>`           | Un indicador del selector                                              | `aria-pressed`: `true` si la gráfica activa tiene al menos uno                            |
+| `indicator-<id>-<n>`               | Un indicador puesto en la gráfica                                      | `data-state`: `ready`, `insufficient`; `data-params`; `data-pane` (`0` = sobre el precio) |
+| `indicator-value-<id>-<n>-<serie>` | El valor escrito de una de sus líneas                                  | `data-value`; en Squeeze, también `data-squeeze`: `on`, `off`, `none`                     |
+| `indicator-remove-<id>-<n>`        | Botón que lo quita                                                     | —                                                                                         |
+| `drawings-toolbar`                 | Barra de dibujo                                                        | —                                                                                         |
+| `drawing-tool-<herramienta>`       | Una herramienta                                                        | `aria-pressed`                                                                            |
+| `drawing-tool-cursor`              | El cursor: ninguna herramienta puesta                                  | `aria-pressed`: `true` si no hay herramienta puesta                                       |
+| `drawings-lock`                    | Candado: con él puesto, los dibujos no se mueven                       | `aria-pressed`: `true` si está puesto                                                     |
+| `drawing-delete`                   | Botón que borra el dibujo elegido                                      | —                                                                                         |
+| `drawings-clear`                   | Botón que borra todos los dibujos de la gráfica activa; pregunta antes | —                                                                                         |
+| `drawings-clear-confirm`           | Botón de esa ventana que confirma el borrado                           | —                                                                                         |
+| `drawing-name`                     | Campo del nombre, en el engranaje de un dibujo                         | —                                                                                         |
+| `drawing-price-<n>`                | Campo del precio exacto de la punta `<n>`, en el engranaje             | —                                                                                         |
+| `drawing-settings-apply`           | Botón que aplica el nombre y los precios                               | —                                                                                         |
 
 `chart` suma `data-drawings`, con la cantidad de dibujos de esa gráfica: una prueba no puede leer lo que
 hay dentro del canvas.
@@ -139,6 +148,7 @@ hay dentro del canvas.
   hay `indicator-ema-1` e `indicator-ema-2`. `chart-cell-1` existe siempre, también en celular, donde
   solo hay una gráfica.
 - **`<herramienta>`:** `trend` (línea de tendencia), `horizontal`, `rectangle` o `fibonacci`.
+- **`<n>` de `drawing-price-<n>`** es la punta, desde 1. La horizontal solo tiene `drawing-price-1`.
 - **`<serie>`** es el nombre de la línea en el código, tal cual:
 
 | Indicador              | `<serie>`                     |
@@ -162,8 +172,9 @@ hay dentro del canvas.
 
 ### Paneles, leyenda y objetos de la V1.0
 
-Aprobados por el Gerente el 2026-12-26 (QA7). Los propuso QA y los aplica Gráficas + Indicadores. Ya está
-en la web `pane-divider-<p>` (#167).
+Aprobados por el Gerente el 2026-12-26 (QA7). Los propuso QA y los aplica Gráficas + Indicadores.
+`objects-add` lo pidió Gráficas y se aprobó el 2026-12-31. Ya están en la web (#167, #180 y #192), menos los
+de dibujo.
 `<p>` es el número del panel, el mismo de `data-pane`; `<id>` y `<n>`, los de `indicator-<id>-<n>`.
 
 | `data-testid`                                             | Qué es                                                               | Atributos                             |
@@ -177,6 +188,7 @@ en la web `pane-divider-<p>` (#167).
 | `indicator-settings-apply`                                | Botón que aplica los parámetros, si lo hay                           | —                                     |
 | `objects-open`                                            | Botón "Indicadores y dibujos", que abre los objetos en celular       | `aria-expanded`                       |
 | `objects-tree`                                            | El árbol de objetos                                                  | —                                     |
+| `objects-add`                                             | Botón "Agregar indicador" del árbol; abre `indicators-menu`          | `aria-expanded`                       |
 | `object-<id>-<n>`                                         | Fila de un indicador en el árbol                                     | `data-pane`                           |
 | `object-drawing-<n>`                                      | Fila de un dibujo en el árbol                                        | `data-pane`                           |
 | `object-toggle-<id>-<n>`, `object-toggle-drawing-<n>`     | Ojo de esa fila                                                      | `aria-pressed`, como en la leyenda    |
@@ -192,7 +204,7 @@ en la web `pane-divider-<p>` (#167).
 
 Aprobados por el Gerente el 2026-12-26. Los propuso y los aplica Frontend Terminal, según
 [el boceto](../web/bocetos/terminal-v2.html); los atributos siguen las reglas 3, 4 y 7. Ya están todos en la
-web (#153, #164, #173 y #177), menos `tab-objects` y `chart-expand`.
+web (#153, #164, #173, #177, #191 y #192).
 
 | `data-testid`               | Qué es                                                        | Atributos                                      |
 | --------------------------- | ------------------------------------------------------------- | ---------------------------------------------- |
