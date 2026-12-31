@@ -49,12 +49,12 @@ export function IndicatorSettings({ indicator, onClose }: SettingsProps) {
 
   return (
     <Dialog
-      title={t('indicators.settings', { name: indicatorName(indicator) })}
+      title={t('objects.settings', { name: indicatorName(indicator) })}
       initialFocus={firstField}
       onClose={onClose}
       actions={
         <>
-          <Button onClick={onClose}>{t('indicators.cancel')}</Button>
+          <Button onClick={onClose}>{t('objects.cancel')}</Button>
           <Button
             variant="brand"
             type="submit"

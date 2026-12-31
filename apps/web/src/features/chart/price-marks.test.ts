@@ -62,7 +62,9 @@ describe('último precio', () => {
       [110, 'rojo'],
     ] as const) {
       expect(drawLast(candle(open, 100))).toEqual({
-        line: [{ shape: 'line', color, from: [0, 100.5], to: [400, 100.5], width: 1 }],
+        line: [
+          { shape: 'line', color, from: [0, 100.5], to: [400, 100.5], width: 1, dash: [2, 3] },
+        ],
         label: [
           { shape: 'rect', color, at: [0, 91], size: [60, 18] },
           text('$100', 10, 104, { color: 'fondo' }),

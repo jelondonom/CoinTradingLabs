@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Drawing, DrawingTool } from './drawing.js';
-import { findTouched, linesOf, type Scale } from './shape.js';
+import { findTouched, gripsOf, linesOf, type Scale } from './shape.js';
 
 /** Un panel de 500 de ancho donde la hora es la `x` y el precio sube desde `y` = 300. */
 const scale: Scale = { width: 500, toX: (time) => time, toY: (price) => 300 - price };
@@ -58,6 +58,22 @@ describe('líneas de un dibujo', () => {
 
   it('sin puntos no hay ninguna', () => {
     expect(lines('horizontal')).toEqual([]);
+  });
+});
+
+describe('puntos de un dibujo elegido', () => {
+  const grips = (tool: DrawingTool, ...points: Point[]) =>
+    gripsOf(sketch(tool, ...points), scale).map(({ x, y }) => [x, y]);
+
+  it.each(['trend', 'rectangle', 'fibonacci'] as const)('%s: uno en cada punta', (tool) => {
+    expect(grips(tool, [100, 50], [200, 80])).toEqual([
+      [100, 250],
+      [200, 220],
+    ]);
+  });
+
+  it('horizontal: en la mitad del panel, aunque su vela ya no se vea', () => {
+    expect(grips('horizontal', [-900, 50])).toEqual([[250, 250]]);
   });
 });
 

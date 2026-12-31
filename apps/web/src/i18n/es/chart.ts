@@ -38,10 +38,7 @@ export const chart = {
   'indicators.volumeSource': 'Negociado en Binance',
 
   'indicators.count': 'Indicadores {count}',
-  'indicators.show': 'Ver {name}',
   'indicators.options': 'Opciones de {name}',
-  'indicators.settings': 'Ajustes de {name}',
-  'indicators.remove': 'Quitar {name}',
 
   // El menú.
   'indicators.search': 'Buscar indicador',
@@ -64,8 +61,30 @@ export const chart = {
   'objects.close': 'Cerrar',
   'objects.add': 'Agregar indicador',
   'objects.main': 'Gráfica principal',
+  'objects.drawings': 'Dibujos',
   'objects.pane': 'Panel {pane}',
-  'objects.empty': 'Aquí salen los indicadores que agregues.',
+  'objects.empty': 'Aquí salen los indicadores y los dibujos que agregues.',
+
+  // Los botones de cada fila, también en la leyenda.
+  'objects.show': 'Ver {name}',
+  'objects.settings': 'Ajustes de {name}',
+  'objects.remove': 'Quitar {name}',
+  'objects.cancel': 'Cancelar',
+
+  // La barra de dibujo.
+  'drawings.toolbar': 'Herramientas de dibujo',
+  'drawings.cursor': 'Cursor',
+  'drawings.tool.trend': 'Línea de tendencia',
+  'drawings.tool.horizontal': 'Línea horizontal',
+  'drawings.tool.rectangle': 'Rectángulo',
+  'drawings.tool.fibonacci': 'Retroceso de Fibonacci',
+  'drawings.full': '{name}: máximo {max} dibujos',
+  'drawings.delete': 'Borrar el dibujo elegido',
+  'drawings.clear': 'Borrar todos los dibujos',
+  'drawings.clearTitle': '¿Borrar todos los dibujos de {symbol}?',
+  'drawings.clearOne': 'Hay 1 dibujo en esta gráfica. No se puede recuperar.',
+  'drawings.clearMany': 'Hay {count} dibujos en esta gráfica. No se pueden recuperar.',
+  'drawings.confirm': 'Borrar',
 
   // Los ajustes.
   'indicators.param.period': 'Cantidad de velas',
@@ -78,6 +97,5 @@ export const chart = {
   'indicators.range': 'De {min} a {max}.',
   'indicators.wrongWhole': 'Escribe un número entero de {min} a {max}.',
   'indicators.wrong': 'Escribe un número de {min} a {max}.',
-  'indicators.cancel': 'Cancelar',
   'indicators.apply': 'Aplicar',
 } as const;
