@@ -1,11 +1,22 @@
 /**
  * Casos aparte del flujo (`docs/qa/data-testid.md`): el monto mínimo (Q9), la venta parcial
- * (`docs/qa/plan.md` §4.4), cancelar y el invitado.
+ * (`docs/qa/plan.md` §4.4), cancelar, el invitado y lo que le pasó a alguien que nunca había visto la
+ * app (DEF-014, DEF-016 y DEF-017 de `docs/qa/defectos.md`).
  */
 import { randomUUID } from 'node:crypto';
 import { MIN_ORDER_USD, orderSchema } from '@coin/shared';
 import { expect, test } from '@playwright/test';
-import { SYMBOL, buyAmount, codeOf, getAccount, isMobile, login, showPanel } from './helpers.js';
+import {
+  SYMBOL,
+  buyAmount,
+  codeOf,
+  dataValue,
+  enterAsGuest,
+  getAccount,
+  isMobile,
+  login,
+  showPanel,
+} from './helpers.js';
 
 test('un monto bajo el mínimo se bloquea en el ticket, el servidor lo rechaza y queda en el historial', async ({
   page,
@@ -140,4 +151,73 @@ test('invitado: ve el mercado en vivo, no puede operar y llega al ingreso', asyn
   await page.getByTestId('ticket-login').click();
   await expect(page).toHaveURL(/\/ingreso/);
   await expect(page.getByTestId('login-code')).toBeVisible();
+});
+
+test('DEF-014: un doble toque en "Confirmar" compra una vez y deja ver el aviso', async ({
+  page,
+}, testInfo) => {
+  await login(page, codeOf(testInfo, 'double-tap'));
+  await showPanel(page, testInfo, 'trade');
+  await expect(page.getByTestId('ticket-status')).toHaveAttribute('data-state', 'ready');
+  const orders: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/orders'))
+      orders.push(request.url());
+  });
+
+  await page.getByTestId('ticket-buy').click();
+  const box = (await page.getByTestId('ticket-confirm').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  // Lo que tarda una persona en leer: la ventana no cuenta un toque de los primeros 300 ms.
+  await page.waitForTimeout(500);
+
+  if (isMobile(testInfo)) {
+    // Sin esperar entre los dos: en una máquina lenta dejarían de ser un doble toque.
+    await Promise.all([page.touchscreen.tap(x, y), page.touchscreen.tap(x, y)]);
+  } else {
+    await page.mouse.dblclick(x, y);
+  }
+  await expect(page.getByTestId('ticket-result')).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('ticket-result')).toHaveAttribute('data-state', 'success');
+  expect(orders).toHaveLength(1);
+});
+
+test('DEF-016: "50.000" en el monto son cincuenta mil, como los escribe la app', async ({
+  page,
+}, testInfo) => {
+  await enterAsGuest(page);
+  await showPanel(page, testInfo, 'trade');
+  const amount = page.getByTestId('ticket-amount');
+  const estimate = page.getByTestId('ticket-estimate');
+  const price = page.getByTestId('header-price');
+  await expect(price).toHaveAttribute('data-value', /\d/);
+
+  /** Que la cantidad estimada, al precio de ahora, cueste `usd`: es el monto que entendió la web. */
+  const expectAmount = async (text: string, usd: number): Promise<void> => {
+    await amount.fill('');
+    await amount.pressSequentially(text);
+    await expect(estimate).toHaveAttribute('data-value', /\d/);
+    const cost = (await dataValue(estimate)) * (await dataValue(price));
+    expect(Math.abs(cost / usd - 1), `"${text}" se entendió como ${cost} USD`).toBeLessThan(0.01);
+  };
+
+  // Con dos decimales, el punto y la coma separan centavos: eso no cambia.
+  await expectAmount('2500', 2500);
+  await expectAmount('2500,50', 2500.5);
+  await expectAmount('2500.50', 2500.5);
+
+  test.fail(true, 'DEF-016: el punto de los miles se toma como decimal');
+  await expectAmount('50.000', 50_000);
+  await expectAmount('1.000,50', 1000.5);
+});
+
+test('DEF-017: antes de la hora, el rechazo habla de la competencia y no del símbolo', async ({
+  page,
+}, testInfo) => {
+  await login(page, codeOf(testInfo, 'early'));
+  const result = await buyAmount(page, testInfo, '1000');
+  await expect(result).toHaveAttribute('data-state', 'error');
+
+  test.fail(true, 'DEF-017: dice "Este símbolo no está disponible", con todos los símbolos');
+  await expect(result).toContainText(/competencia/i, { timeout: 2_000 });
 });
