@@ -1,17 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+import { blockedStorage, fakeStorage, type StorageLike } from '../testing/fake-storage.js';
 
 /** Con otro nombre, todos perderían sus indicadores, y las pruebas de QA no los encontrarían. */
 const KEY = 'coin.chart';
 
-function storageWith(text?: string): StorageLike {
-  const data = new Map(text === undefined ? [] : [[KEY, text]]);
-  return {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => void data.set(key, value),
-  };
-}
+const storageWith = (text: string) => fakeStorage({ [KEY]: text });
 
 /** Carga el store como al abrir la página con ese almacenamiento. */
 async function openWith(storage: StorageLike) {
@@ -33,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('gráfica guardada', () => {
   it('la primera vez no hay ningún indicador', async () => {
-    const store = await openWith(storageWith());
+    const store = await openWith(fakeStorage());
     expect(store.getState()).toMatchObject({ indicators: [], paneWeights: [3] });
   });
 
@@ -214,12 +207,130 @@ describe('altos de los paneles', () => {
   });
 
   it('con el almacenamiento bloqueado cambian igual', async () => {
-    const blocked = () => {
-      throw new Error('SecurityError');
-    };
-    const store = await openWith({ getItem: blocked, setItem: blocked });
+    const store = await openWith(blockedStorage);
     expect(store.getState().indicators).toEqual([]);
     store.getState().setPaneWeights([2, 1]);
     expect(store.getState().paneWeights).toEqual([2, 1]);
+  });
+});
+
+describe('dibujos', () => {
+  const line = (price: number) => ({
+    tool: 'horizontal' as const,
+    points: [{ time: 1_798_700_400_000, price }],
+  });
+
+  /** Abre la página con ese almacenamiento, en una pestaña del navegador. */
+  async function openTab(storage: StorageLike) {
+    const page = new EventTarget();
+    vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
+    const store = await openWith(storage);
+    return {
+      ...store.getState(),
+      drawn: () => store.getState().drawings,
+      /** El aviso que da el navegador cuando otra pestaña guarda algo. */
+      changedInAnotherTab: (key: string) =>
+        page.dispatchEvent(Object.assign(new Event('storage'), { key })),
+    };
+  }
+
+  it('cada símbolo tiene los suyos, y siguen ahí al recargar', async () => {
+    const storage = fakeStorage();
+    const { addDrawing, drawn } = await openTab(storage);
+    addDrawing('BTCUSD', line(47_000));
+    addDrawing('AAPL', line(230));
+    addDrawing('BTCUSD', line(48_000));
+    expect(drawn()).toMatchObject({
+      BTCUSD: [
+        { id: 1, ...line(47_000) },
+        { id: 2, ...line(48_000) },
+      ],
+      AAPL: [{ id: 1, ...line(230) }],
+      ETHUSD: [],
+    });
+    expect((await openTab(storage)).drawn()).toEqual(drawn());
+  });
+
+  it('caben treinta por símbolo', async () => {
+    const { addDrawing, drawn } = await openTab(fakeStorage());
+    for (let price = 1; price <= 32; price++) addDrawing('BTCUSD', line(price));
+    addDrawing('AAPL', line(230));
+    expect(drawn().BTCUSD.at(-1)).toEqual({ id: 30, ...line(30) });
+    expect(drawn().BTCUSD).toHaveLength(30);
+    expect(drawn().AAPL).toHaveLength(1);
+  });
+
+  it('al borrar uno, los demás conservan su `id` y el que llega no toma el de otro', async () => {
+    const storage = fakeStorage();
+    const { addDrawing, removeDrawing, drawn } = await openTab(storage);
+    for (const price of [1, 2, 3]) addDrawing('BTCUSD', line(price));
+    removeDrawing('BTCUSD', 2);
+    addDrawing('BTCUSD', line(4));
+    expect(drawn().BTCUSD.map(({ id }) => id)).toEqual([1, 3, 4]);
+    expect((await openTab(storage)).drawn()).toEqual(drawn());
+  });
+
+  it('borrarlos todos deja quietos los de otros símbolos', async () => {
+    const storage = fakeStorage();
+    const { addDrawing, clearDrawings, drawn } = await openTab(storage);
+    addDrawing('BTCUSD', line(1));
+    addDrawing('BTCUSD', line(2));
+    addDrawing('AAPL', line(230));
+    clearDrawings('BTCUSD');
+    expect(drawn()).toMatchObject({ BTCUSD: [], AAPL: [line(230)] });
+    expect((await openTab(storage)).drawn()).toEqual(drawn());
+  });
+
+  it('mueve, nombra u oculta uno solo, y al recargar sigue igual', async () => {
+    const storage = fakeStorage();
+    const { addDrawing, changeDrawing, drawn } = await openTab(storage);
+    addDrawing('BTCUSD', line(1));
+    addDrawing('BTCUSD', line(2));
+    changeDrawing('BTCUSD', 2, { name: 'Soporte' });
+    changeDrawing('BTCUSD', 2, { points: line(3).points });
+    changeDrawing('BTCUSD', 2, { hidden: true });
+    expect(drawn().BTCUSD).toEqual([
+      { id: 1, ...line(1) },
+      { id: 2, ...line(3), name: 'Soporte', hidden: true },
+    ]);
+    expect((await openTab(storage)).drawn()).toEqual(drawn());
+    changeDrawing('BTCUSD', 2, { hidden: false });
+    expect((await openTab(storage)).drawn().BTCUSD[1]).not.toHaveProperty('hidden');
+  });
+
+  it('van aparte de los indicadores: dañar unos no daña los otros', async () => {
+    const drawings = JSON.stringify({ BTCUSD: [{ id: 1, ...line(1) }] });
+    const chart = JSON.stringify({ indicators: [ema(20, 1)], paneWeights: [3] });
+    const storage = fakeStorage({ [KEY]: '{', 'coin.drawings': drawings });
+    const { addIndicator, drawn } = await openTab(storage);
+    addIndicator('ema');
+    expect(drawn().BTCUSD).toHaveLength(1);
+    expect(storage.getItem('coin.drawings')).toBe(drawings);
+
+    storage.setItem('coin.drawings', '{');
+    const { addDrawing, indicators } = await openTab(storage);
+    addDrawing('BTCUSD', line(1));
+    expect(indicators).toEqual([ema(20, 1)]);
+    expect(storage.getItem(KEY)).toBe(chart);
+  });
+
+  it('con el almacenamiento bloqueado se dibuja igual', async () => {
+    const { addDrawing, drawn } = await openTab(blockedStorage);
+    addDrawing('BTCUSD', line(1));
+    expect(drawn().BTCUSD).toHaveLength(1);
+  });
+
+  it('lo dibujado en otra pestaña aparece aquí, y al dibujar no se pierde', async () => {
+    const storage = fakeStorage();
+    const { addDrawing, drawn, changedInAnotherTab } = await openTab(storage);
+    storage.setItem('coin.drawings', JSON.stringify({ AAPL: [line(230)] }));
+    changedInAnotherTab('coin.chart');
+    expect(drawn().AAPL).toEqual([]);
+    changedInAnotherTab('coin.drawings');
+    addDrawing('BTCUSD', line(1));
+    expect((await openTab(storage)).drawn()).toMatchObject({
+      BTCUSD: [line(1)],
+      AAPL: [line(230)],
+    });
   });
 });
