@@ -14,11 +14,14 @@ import {
   marketSummaryResponseSchema,
   orderSchema,
   ordersResponseSchema,
+  positionProtectionPath,
+  positionSchema,
   type CandleInterval,
   type ClosePositionRequest,
   type InstrumentSymbol,
   type LeaderboardCutoff,
   type PlaceOrderRequest,
+  type PositionProtectionRequest,
 } from '@coin/shared';
 import type { ApiClient } from './api-client.js';
 
@@ -103,6 +106,21 @@ export function createCoinApi(client: ApiClient) {
         method: 'POST',
         body,
         schema: orderSchema,
+        signal,
+      });
+    },
+
+    /**
+     * `PUT /api/positions/:id/protection` (D-42): pone el stop loss y el take profit, y responde la posición.
+     * Van siempre los dos: `null` quita esa línea. Repetir la petición deja lo mismo.
+     */
+    setProtection(positionId: string, body: PositionProtectionRequest, signal?: AbortSignal) {
+      return client.request({
+        service: 'api',
+        path: positionProtectionPath(positionId),
+        method: 'PUT',
+        body,
+        schema: positionSchema,
         signal,
       });
     },
