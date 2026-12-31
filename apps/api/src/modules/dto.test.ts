@@ -18,6 +18,8 @@ function rejectedOrder(rejectReason: OrderRow['rejectReason']): OrderRow {
     status: 'rejected',
     rejectReason,
     filledPrice: null,
+    trigger: null,
+    triggerPrice: null,
     createdAt: new Date(NOW),
     filledAt: null,
   };
@@ -39,5 +41,16 @@ describe('toOrderDto', () => {
       amountUsd: new Prisma.Decimal('1234.56'),
     };
     expect(toOrderDto(byAmount)).toMatchObject({ quantity: 0, amountUsd: 1234.56 });
+  });
+
+  it('un cierre automático dice qué línea lo disparó y a qué precio estaba (D-42)', () => {
+    expect(toOrderDto(rejectedOrder(null))).toMatchObject({ trigger: null, triggerPrice: null });
+    const stopped: OrderRow = {
+      ...rejectedOrder(null),
+      side: 'sell',
+      trigger: 'stop_loss',
+      triggerPrice: new Prisma.Decimal('58000.50000000'),
+    };
+    expect(toOrderDto(stopped)).toMatchObject({ trigger: 'stop_loss', triggerPrice: 58000.5 });
   });
 });

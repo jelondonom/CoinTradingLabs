@@ -6,6 +6,7 @@ import {
   LOGOUT_PATH,
   ORDERS_PATH,
   POSITIONS_PATH,
+  POSITION_PROTECTION_ROUTE,
   SESSION_COOKIE_NAME,
   closePositionRequestSchema,
   idSchema,
@@ -13,9 +14,11 @@ import {
   loginRequestSchema,
   ordersQuerySchema,
   placeOrderRequestSchema,
+  positionProtectionRequestSchema,
   type LeaderboardResponse,
   type LoginResponse,
   type OrdersResponse,
+  type Position,
   type PositionsResponse,
 } from '@coin/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -31,6 +34,7 @@ import type { TradingDeps } from './deps.js';
 import { toOrderDto } from './dto.js';
 import { listOrders } from './orders/list-orders.js';
 import { closePosition, placeOrder } from './orders/place-order.js';
+import { setProtection } from './orders/set-protection.js';
 import { fitsQuantityColumn, recordRefusedOrder } from './orders/quantity-column.js';
 
 /** Cookie del dispositivo para el límite de login (D-13). Solo lleva un identificador aleatorio. */
@@ -179,6 +183,22 @@ export function registerTradingRoutes(app: FastifyInstance, deps: TradingDeps): 
       request.log,
     );
     return reply.code(replayed ? 200 : 201).send(toOrderDto(order));
+  });
+
+  // D-42: fija el stop loss y el take profit. No es una orden: tiene su propio límite.
+  app.put(POSITION_PROTECTION_ROUTE, async (request): Promise<Position> => {
+    const claims = await authenticate(request, deps);
+    await deps.rateLimits.consumeProtection(claims.accountId);
+    const positionId = idSchema.safeParse((request.params as { id?: unknown }).id);
+    if (!positionId.success) throw validationError('El id de la posición debe ser un UUID.');
+    const body = positionProtectionRequestSchema.safeParse(request.body);
+    if (!body.success) throw validationError(z.prettifyError(body.error));
+    return setProtection(
+      deps,
+      claims.accountId,
+      { positionId: positionId.data, ...body.data },
+      request.log,
+    );
   });
 
   app.get('/account', async (request) => {

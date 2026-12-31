@@ -34,7 +34,7 @@ export type PlaceOrderResult = {
   replayed: boolean;
 };
 
-type OrderDeps = Pick<
+export type OrderDeps = Pick<
   TradingDeps,
   'db' | 'ticks' | 'queue' | 'now' | 'events' | 'orderSlots' | 'instruments'
 >;
@@ -98,7 +98,8 @@ export function closePosition(
   return runOrder(deps, accountId, { kind: 'close', ...input }, log);
 }
 
-const positionNotFound = (): Error => notFound('La posición no existe o ya está cerrada.');
+/** 404 único para una posición ajena, cerrada o que no existe (D-27). */
+export const positionNotFound = (): Error => notFound('La posición no existe o ya está cerrada.');
 
 function runOrder(
   deps: OrderDeps,

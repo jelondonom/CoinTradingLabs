@@ -35,6 +35,7 @@ function readAccount(
         WHERE r."account_id" = a."id") AS "accountRealizedPnl",
       p."id", p."symbol", p."side", p."quantity", p."cost_basis" AS "costBasis",
       p."avg_entry_price" AS "avgEntryPrice", p."realized_pnl" AS "realizedPnl",
+      p."stop_loss" AS "stopLoss", p."take_profit" AS "takeProfit",
       p."opened_at" AS "openedAt", p."updated_at" AS "updatedAt", p."closed_at" AS "closedAt"
     FROM "accounts" a
     LEFT JOIN "positions" p ON p."account_id" = a."id" AND p."closed_at" IS NULL
