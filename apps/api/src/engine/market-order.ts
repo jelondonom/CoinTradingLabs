@@ -91,25 +91,37 @@ type MarketCheckInput = Pick<
 >;
 
 /**
+ * Filas 3 y 4 de `docs/engine-rules.md` §5: precio vigente. La usan las órdenes y las líneas de stop
+ * loss y take profit (§13).
+ */
+export function checkPrice(
+  input: Pick<MarketOrderInput, 'now' | 'tick' | 'staleAfterMs'>,
+): { status: 'rejected'; reason: 'no_price' | 'stale_price' } | { bid: Decimal; ask: Decimal } {
+  const { now, tick } = input;
+  if (!tick) return { status: 'rejected', reason: 'no_price' };
+  const bid = dec(tick.bid);
+  const ask = dec(tick.ask);
+  if (!bid.isFinite() || !ask.isFinite() || bid.lte(0) || ask.lt(bid)) {
+    return { status: 'rejected', reason: 'no_price' };
+  }
+  if (now - tick.ts > input.staleAfterMs) return { status: 'rejected', reason: 'stale_price' };
+  // Un tick del futuro tampoco es confiable: sin esto seguiría vigente aunque el feed se caiga.
+  if (tick.ts - now > MAX_TICK_FUTURE_MS) return { status: 'rejected', reason: 'stale_price' };
+  return { bid, ask };
+}
+
+/**
  * Filas 1 a 4 de `docs/engine-rules.md` §5: mercado abierto y precio vigente. Devuelve el `bid` y
  * el `ask` del tick, o el rechazo.
  */
 function checkMarket(
   input: MarketCheckInput,
 ): MarketOrderRejected | { bid: Decimal; ask: Decimal } {
-  const { now, window, instrument, tick } = input;
+  const { now, window, instrument } = input;
 
   if (!instrument.tradable) return reject('market_closed');
   if (now < window.startsAt || now >= window.endsAt) return reject('market_closed');
-
-  if (!tick) return reject('no_price');
-  const bid = dec(tick.bid);
-  const ask = dec(tick.ask);
-  if (!bid.isFinite() || !ask.isFinite() || bid.lte(0) || ask.lt(bid)) return reject('no_price');
-  if (now - tick.ts > input.staleAfterMs) return reject('stale_price');
-  // Un tick del futuro tampoco es confiable: sin esto seguiría vigente aunque el feed se caiga.
-  if (tick.ts - now > MAX_TICK_FUTURE_MS) return reject('stale_price');
-  return { bid, ask };
+  return checkPrice(input);
 }
 
 /**

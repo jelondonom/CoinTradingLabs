@@ -230,8 +230,8 @@ Al 2026-12-13 no queda ninguna abierta (tarea 11).
 Todas las respuestas de error cumplen `apiErrorSchema` de `@coin/shared`:
 `{ "error": { "code", "message" } }`. El código es uno de `API_ERROR_CODES` y el estado HTTP sale
 de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_error` (400),
-`unauthorized` (401), `not_found` (404), `invalid_quantity` (422), `rate_limited` (429) e
-`internal` (500).
+`unauthorized` (401), `not_found` (404), `invalid_quantity` e `invalid_protection` (422),
+`rate_limited` (429) e `internal` (500).
 
 - Una ruta que no existe responde 404 `not_found`.
 - Un cuerpo que Fastify rechaza antes de la ruta (JSON inválido, demasiado grande u otro
@@ -247,18 +247,19 @@ de `API_ERROR_HTTP_STATUS` (`apps/api/src/errors/app-error.ts`): `validation_err
 Tabla única de rutas (contrato v2). Toda ruta puede responder además 500 `internal`. Los límites
 D-13, con sus llaves y variables, están en "Límites de peticiones" (abajo).
 
-| Ruta                        | Sesión | Respuesta correcta                                                                                                                      | Errores                               | Límite (D-13)                                         |
-| --------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- |
-| `GET /health`               | No     | 200 `healthResponseSchema` con `status: 'ok'`; 503 con `status: 'degraded'` si Postgres o Redis no responden                            | —                                     | —                                                     |
-| `POST /auth/login`          | No     | 200 `loginResponseSchema` y la cookie `coin_session` (y `coin_device` si no la trae); recibe `loginRequestSchema`                       | 400, 401, 429                         | Fallos: 10 por dispositivo y 2.000 por IP cada 15 min |
-| `POST /auth/logout`         | No     | 204 siempre; borra la cookie y revoca el token si la sesión era válida                                                                  | —                                     | —                                                     |
-| `POST /orders`              | Sí     | 201 `orderSchema`, ejecutada o rechazada (`quantity` o `amountUsd`); 200 con la original si el `clientOrderId` ya se usó                | 400, 401, 422 `invalid_quantity`, 429 | 30 por minuto y 1.000 por día UTC, por cuenta         |
-| `POST /positions/:id/close` | Sí     | 201 `orderSchema`: vende la posición completa; 200 con la original si el `clientOrderId` ya se usó; recibe `closePositionRequestSchema` | 400, 401, 404, 429                    | Los mismos de `POST /orders`, que cuentan juntos      |
-| `GET /account`              | Sí     | 200 `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)                                                           | 401                                   | —                                                     |
-| `GET /orders`               | Sí     | 200 `ordersResponseSchema`, de la más nueva a la más antigua; recibe `ordersQuerySchema`                                                | 400, 401                              | —                                                     |
-| `GET /positions`            | Sí     | 200 `positionsResponseSchema`: las abiertas, como en `GET /account`                                                                     | 401                                   | —                                                     |
-| `GET /leaderboard`          | Sí     | 200 `leaderboardResponseSchema`; recibe `leaderboardQuerySchema` (`live`, `two_day`, `thirty_day`)                                      | 400, 401, 404                         | —                                                     |
-| WS `/ws/account`            | Sí     | `accountServerMessageSchema`: snapshot y eventos de la cuenta                                                                           | 403 por `Origin`; cierre 4401         | —                                                     |
+| Ruta                            | Sesión | Respuesta correcta                                                                                                                      | Errores                                                                  | Límite (D-13)                                         |
+| ------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------- |
+| `GET /health`                   | No     | 200 `healthResponseSchema` con `status: 'ok'`; 503 con `status: 'degraded'` si Postgres o Redis no responden                            | —                                                                        | —                                                     |
+| `POST /auth/login`              | No     | 200 `loginResponseSchema` y la cookie `coin_session` (y `coin_device` si no la trae); recibe `loginRequestSchema`                       | 400, 401, 429                                                            | Fallos: 10 por dispositivo y 2.000 por IP cada 15 min |
+| `POST /auth/logout`             | No     | 204 siempre; borra la cookie y revoca el token si la sesión era válida                                                                  | —                                                                        | —                                                     |
+| `POST /orders`                  | Sí     | 201 `orderSchema`, ejecutada o rechazada (`quantity` o `amountUsd`); 200 con la original si el `clientOrderId` ya se usó                | 400, 401, 422 `invalid_quantity`, 429                                    | 30 por minuto y 1.000 por día UTC, por cuenta         |
+| `POST /positions/:id/close`     | Sí     | 201 `orderSchema`: vende la posición completa; 200 con la original si el `clientOrderId` ya se usó; recibe `closePositionRequestSchema` | 400, 401, 404, 429                                                       | Los mismos de `POST /orders`, que cuentan juntos      |
+| `PUT /positions/:id/protection` | Sí     | 200 `positionSchema`: fija el stop loss y el take profit (§13); recibe `positionProtectionRequestSchema`                                | 400, 401, 404, 422 `invalid_protection`, `no_price` o `stale_price`, 429 | 60 por minuto, por cuenta                             |
+| `GET /account`                  | Sí     | 200 `accountResponseSchema`: `{ account: accountView, positions }` (abiertas)                                                           | 401                                                                      | —                                                     |
+| `GET /orders`                   | Sí     | 200 `ordersResponseSchema`, de la más nueva a la más antigua; recibe `ordersQuerySchema`                                                | 400, 401                                                                 | —                                                     |
+| `GET /positions`                | Sí     | 200 `positionsResponseSchema`: las abiertas, como en `GET /account`                                                                     | 401                                                                      | —                                                     |
+| `GET /leaderboard`              | Sí     | 200 `leaderboardResponseSchema`; recibe `leaderboardQuerySchema` (`live`, `two_day`, `thirty_day`)                                      | 400, 401, 404                                                            | —                                                     |
+| WS `/ws/account`                | Sí     | `accountServerMessageSchema`: snapshot y eventos de la cuenta                                                                           | 403 por `Origin`; cierre 4401                                            | —                                                     |
 
 - **`GET /account`** (tarea 6): `account` trae además `realizedPnl` (suma de `realized_pnl` de
   todas las posiciones de la cuenta, abiertas y cerradas) y `unrealizedPnl` (suma de las abiertas,
@@ -417,12 +418,13 @@ Los números los propone el Backend y los valida QA (D-13). Ventanas fijas en Re
 Como las ventanas son fijas, en el borde entre dos ventanas se pueden juntar hasta dos límites
 seguidos (por ejemplo, 30 órdenes a las 10:00:59 y otras 30 a las 10:01:00).
 
-| Ruta               | Llave                              | Qué cuenta                         | Límite | Ventana   | Variable                                          |
-| ------------------ | ---------------------------------- | ---------------------------------- | ------ | --------- | ------------------------------------------------- |
-| `POST /auth/login` | Dispositivo (cookie `coin_device`) | Solo intentos fallidos (400 y 401) | 10     | 15 min    | `RATE_LIMIT_LOGIN_FAILURES_PER_DEVICE_PER_15_MIN` |
-| `POST /auth/login` | IP del cliente (IPv6: prefijo /64) | Solo intentos fallidos (400 y 401) | 2.000  | 15 min    | `RATE_LIMIT_LOGIN_FAILURES_PER_15_MIN`            |
-| `POST /orders`     | `accountId` del token              | Toda petición autenticada          | 30     | 1 min     | `RATE_LIMIT_ORDERS_PER_MINUTE`                    |
-| `POST /orders`     | `accountId` del token              | Toda petición autenticada          | 1.000  | 1 día UTC | `RATE_LIMIT_ORDERS_PER_DAY`                       |
+| Ruta                            | Llave                              | Qué cuenta                         | Límite | Ventana   | Variable                                          |
+| ------------------------------- | ---------------------------------- | ---------------------------------- | ------ | --------- | ------------------------------------------------- |
+| `POST /auth/login`              | Dispositivo (cookie `coin_device`) | Solo intentos fallidos (400 y 401) | 10     | 15 min    | `RATE_LIMIT_LOGIN_FAILURES_PER_DEVICE_PER_15_MIN` |
+| `POST /auth/login`              | IP del cliente (IPv6: prefijo /64) | Solo intentos fallidos (400 y 401) | 2.000  | 15 min    | `RATE_LIMIT_LOGIN_FAILURES_PER_15_MIN`            |
+| `POST /orders`                  | `accountId` del token              | Toda petición autenticada          | 30     | 1 min     | `RATE_LIMIT_ORDERS_PER_MINUTE`                    |
+| `POST /orders`                  | `accountId` del token              | Toda petición autenticada          | 1.000  | 1 día UTC | `RATE_LIMIT_ORDERS_PER_DAY`                       |
+| `PUT /positions/:id/protection` | `accountId` del token              | Toda petición autenticada          | 60     | 1 min     | `RATE_LIMIT_PROTECTION_PER_MINUTE`                |
 
 - **Respuesta**: 429 con `{ "error": { "code": "rate_limited", "message" } }` y la cabecera
   `Retry-After` en segundos hasta el fin de la ventana. El código está en el contrato v2.
@@ -464,5 +466,44 @@ seguidos (por ejemplo, 30 órdenes a las 10:00:59 y otras 30 a las 10:01:00).
 
 ## 12. Fuera de V0
 
-Órdenes limit y stop, stop loss y take profit, cortos, margen, stop-out, comisiones y horarios de
+Órdenes limit y stop, cortos, margen, stop-out, comisiones y horarios de
 mercado por activo. Cada uno requiere una versión nueva del contrato y de este documento.
+
+## 13. Stop loss y take profit (D-42)
+
+Plan aprobado por el Gerente el 2026-12-29 (SL1 a SL4). Código: `apps/api/src/engine/protection.ts` y
+`apps/api/src/modules/orders/set-protection.ts`.
+
+> **Estado:** hoy la API guarda, revisa y muestra las líneas, pero **todavía no las dispara**. El
+> disparo llega en el PR siguiente del Backend, que completa esta sección. No se despliega uno sin
+> el otro.
+
+- **Qué son:** como máximo un stop loss y un take profit por posición (`positions.stop_loss` y
+  `take_profit`). Cubren toda la posición: comprar más o vender una parte no los cambia. Una
+  posición nueva nace sin líneas.
+- **Cruce:** el stop loss se cruza con `bid ≤ línea` y el take profit con `bid ≥ línea`. El `ask` no
+  cuenta, porque una posición larga se vende al `bid` (D-02, D-10).
+- **Ruta:** `PUT /positions/:id/protection` recibe siempre las dos líneas; `null` quita una. Las
+  revisiones van en este orden y la primera que falla decide la respuesta:
+
+| Orden | Condición                                                                                    | Respuesta                      |
+| ----- | -------------------------------------------------------------------------------------------- | ------------------------------ |
+| 1     | La posición es de otra cuenta, está cerrada o no existe (D-27)                               | 404 `not_found`                |
+| 2     | Una línea tiene más decimales que `pricePrecision` o no cabe en `NUMERIC(20,8)` (1e12 o más) | 422 `invalid_protection`       |
+| 3     | El stop loss no queda por debajo del take profit                                             | 422 `invalid_protection`       |
+| 4     | Una línea nueva o movida, sin precio vigente (las filas 3 y 4 de §5)                         | 422 `no_price` o `stale_price` |
+| 5     | Una línea nueva o movida que el `bid` ya cruzó                                               | 422 `invalid_protection`       |
+
+- **Solo se compara con el precio la línea que cambia.** Así quitar una línea siempre se puede,
+  también sin precio y aunque la otra ya esté cruzada.
+- No depende de la ventana de la competencia ni de `tradable`: poner una línea no mueve dinero.
+- **Barreras:** la misma cola y el mismo bloqueo de la cuenta que una orden. Un cambio de línea y un
+  cierre de la misma posición nunca se mezclan: si el cierre gana, el cambio responde 404.
+- **Repetir las mismas líneas** responde 200 y no escribe nada.
+- **Rastro:** cada cambio deja `position.protection_set` en `audit_log`, con las líneas de antes y de
+  después y el tick con el que se revisó. No crea órdenes ni asientos, y no cuenta en el desempate
+  del ranking. En el WS de cuenta envía `position.update`.
+- **Órdenes:** `orders.trigger` y `trigger_price` dicen qué línea disparó un cierre automático y a qué
+  precio estaba. Son `null` en toda orden que envía el cliente.
+- **La base no revisa las líneas:** no hay `CHECK`, porque impediría la vuelta automática de un
+  despliegue (ADR-0006). Todo cambio pasa por el motor; no se escriben a mano.

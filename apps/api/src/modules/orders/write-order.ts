@@ -45,7 +45,8 @@ export type SavedOrder = { order: OrderRow; positionId: string | null };
 const ORDER_COLUMNS = Prisma.sql`
   "id", "account_id" AS "accountId", "client_order_id" AS "clientOrderId", "symbol", "side", "type",
   "quantity", "amount_usd" AS "amountUsd", "status", "reject_reason" AS "rejectReason",
-  "filled_price" AS "filledPrice", "created_at" AS "createdAt", "filled_at" AS "filledAt"`;
+  "filled_price" AS "filledPrice", "trigger", "trigger_price" AS "triggerPrice",
+  "created_at" AS "createdAt", "filled_at" AS "filledAt"`;
 
 function insertOrder(
   id: string,

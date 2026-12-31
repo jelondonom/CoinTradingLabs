@@ -29,7 +29,9 @@ ranking. No uses
 
 Toda migración es compatible hacia atrás (Gerente, 2026-12-05): el código anterior debe seguir
 funcionando con la base migrada. Agregar columnas o tablas sí; borrar o renombrar en el mismo
-deploy, no.
+deploy, no. Un `CHECK` o `UNIQUE` en una tabla que ya existe tampoco: el servidor no podría volver
+atrás solo (lista completa en ADR-0006). Por eso `position_protection` no trae CHECK (D-42): las
+líneas las revisa solo el motor.
 
 El script de seed vive en `src/db/seed.ts` para que el compilador lo revise. Los tests de
 integración recrean una base propia por archivo con `src/testing/test-database.ts`.
