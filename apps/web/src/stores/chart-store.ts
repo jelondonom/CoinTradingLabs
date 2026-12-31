@@ -1,5 +1,12 @@
-import type { CandleInterval } from '@coin/shared';
+import type { CandleInterval, InstrumentSymbol } from '@coin/shared';
 import { create } from 'zustand';
+import type { Drawing, Sketch } from '../lib/drawings/drawing.js';
+import {
+  MAX_DRAWINGS,
+  nextDrawingId,
+  readDrawings,
+  type SavedDrawings,
+} from '../lib/drawings/saved-drawings.js';
 import { INDICATORS, type IndicatorId } from '../lib/indicators/catalog.js';
 import { isAllowed, type IndicatorParams } from '../lib/indicators/indicator.js';
 
@@ -25,6 +32,9 @@ export type ChartIndicator = Readonly<{
 /** Clave de `localStorage` con los indicadores y los altos de sus paneles. */
 export const CHART_KEY = 'coin.chart';
 
+/** Clave de `localStorage` con los dibujos: una lista por símbolo. */
+export const DRAWINGS_KEY = 'coin.drawings';
+
 /** Alto inicial del panel del precio, si el de cada indicador es 1. */
 const PRICE_WEIGHT = 3;
 
@@ -46,6 +56,8 @@ type ChartState = SavedChart & {
   soloPane: SoloPane | null;
   /** En celular, el árbol de objetos está en el lugar de la gráfica. No se guarda. */
   objectsOpen: boolean;
+  /** Se ven en todas las temporalidades (G12). */
+  drawings: SavedDrawings;
   /** Cambia la temporalidad y, si no se veía la gráfica, la muestra. */
   setInterval: (interval: CandleInterval) => void;
   setChartType: (chartType: ChartType) => void;
@@ -61,6 +73,17 @@ type ChartState = SavedChart & {
     changes: Partial<Pick<ChartIndicator, 'params' | 'hidden'>>,
   ) => void;
   setPaneWeights: (paneWeights: readonly number[]) => void;
+  /** Agrega un dibujo encima de los demás. Con `MAX_DRAWINGS` en ese símbolo no hace nada. */
+  addDrawing: (symbol: InstrumentSymbol, sketch: Sketch) => void;
+  removeDrawing: (symbol: InstrumentSymbol, id: number) => void;
+  /** Borra todos los de un símbolo. */
+  clearDrawings: (symbol: InstrumentSymbol) => void;
+  /** Mueve un dibujo, le cambia el nombre o lo oculta. */
+  changeDrawing: (
+    symbol: InstrumentSymbol,
+    id: number,
+    changes: Partial<Pick<Drawing, 'points' | 'name' | 'hidden'>>,
+  ) => void;
 };
 
 /** Los colores que no usa ningún indicador, en orden. */
@@ -104,31 +127,45 @@ function readWeights(saved: unknown, indicators: readonly ChartIndicator[]): rea
   return valid ? saved : initial;
 }
 
-/** Lo guardado puede ser de otra versión o estar dañado: siempre devuelve algo que se puede pintar. */
-function loadChart(): SavedChart {
-  let saved: Partial<Record<keyof SavedChart, unknown>> = {};
+/** Lo guardado, sin revisar. Si no se puede leer o no se entiende, nada. */
+function load(key: string): Record<string, unknown> {
   try {
-    saved = Object(JSON.parse(localStorage.getItem(CHART_KEY) ?? '{}'));
+    return Object(JSON.parse(localStorage.getItem(key) ?? '{}'));
   } catch {
-    // Sin acceso al almacenamiento, o con un texto que no se entiende, empieza sin indicadores.
+    return {};
   }
-  const indicators = readIndicators(saved.indicators);
-  return { indicators, paneWeights: readWeights(saved.paneWeights, indicators) };
 }
 
-function saveChart({ indicators, paneWeights }: SavedChart): void {
+function save(key: string, value: object): void {
   try {
-    localStorage.setItem(CHART_KEY, JSON.stringify({ indicators, paneWeights }));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Sin acceso al almacenamiento, el cambio dura hasta recargar.
   }
+}
+
+/** Lo guardado puede ser de otra versión o estar dañado: siempre devuelve algo que se puede pintar. */
+function loadChart(): SavedChart {
+  const saved = load(CHART_KEY);
+  const indicators = readIndicators(saved.indicators);
+  return { indicators, paneWeights: readWeights(saved.paneWeights, indicators) };
 }
 
 /** Estado propio de la gráfica. El símbolo activo es de toda la app: vive en `ui-store.ts`. */
 export const useChartStore = create<ChartState>((set, get) => {
   const change = (changes: Partial<ChartState>) => {
     set(changes);
-    saveChart(get());
+    const { indicators, paneWeights } = get();
+    save(CHART_KEY, { indicators, paneWeights });
+  };
+  const editDrawings = (
+    symbol: InstrumentSymbol,
+    edit: (drawings: readonly Drawing[]) => readonly Drawing[],
+  ) => {
+    const before = get().drawings;
+    const drawings = { ...before, [symbol]: edit(before[symbol]) };
+    set({ drawings });
+    save(DRAWINGS_KEY, drawings);
   };
   return {
     interval: '1m',
@@ -136,6 +173,7 @@ export const useChartStore = create<ChartState>((set, get) => {
     soloPane: null,
     objectsOpen: false,
     ...loadChart(),
+    drawings: readDrawings(load(DRAWINGS_KEY)),
     setInterval: (interval) => set({ interval, objectsOpen: false }),
     setChartType: (chartType) => set({ chartType }),
     setSoloPane: (soloPane) => set({ soloPane }),
@@ -168,5 +206,24 @@ export const useChartStore = create<ChartState>((set, get) => {
         ),
       }),
     setPaneWeights: (paneWeights) => change({ paneWeights }),
+    addDrawing: (symbol, { tool, points }) =>
+      editDrawings(symbol, (drawings) =>
+        drawings.length < MAX_DRAWINGS
+          ? [...drawings, { id: nextDrawingId(drawings), tool, points }]
+          : drawings,
+      ),
+    removeDrawing: (symbol, id) =>
+      editDrawings(symbol, (drawings) => drawings.filter((drawing) => drawing.id !== id)),
+    clearDrawings: (symbol) => editDrawings(symbol, () => []),
+    changeDrawing: (symbol, id, changes) =>
+      editDrawings(symbol, (drawings) =>
+        drawings.map((drawing) => (drawing.id === id ? { ...drawing, ...changes } : drawing)),
+      ),
   };
+});
+
+// Con la página abierta en dos pestañas del navegador, las dos muestran los mismos dibujos. Si no, al
+// dibujar en una se borrarían los de la otra. En los tests no hay página.
+globalThis.addEventListener?.('storage', ({ key }) => {
+  if (key === DRAWINGS_KEY) useChartStore.setState({ drawings: readDrawings(load(DRAWINGS_KEY)) });
 });
