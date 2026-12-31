@@ -16,31 +16,43 @@ type Channel = 'market' | 'account';
 /** Pone la red en manos de la prueba. Hay que llamarla antes de abrir la página. */
 async function controlNetwork(page: Page) {
   const opened: Record<Channel, number> = { market: 0, account: 0 };
-  const alive = new Set<{ route: WebSocketRoute; mute: boolean }>();
+  const alive = new Set<{
+    route: WebSocketRoute;
+    channel: Channel;
+    mute: boolean;
+    talking: boolean;
+  }>();
   let answers = true;
 
   await page.routeWebSocket(/\/ws\/(market|account)$/, async (route) => {
-    opened[route.url().endsWith('/market') ? 'market' : 'account'] += 1;
+    const channel: Channel = route.url().endsWith('/market') ? 'market' : 'account';
+    opened[channel] += 1;
     // Se acepta y nadie contesta: la conexión nunca termina de abrir.
     if (!answers) return new Promise<void>(() => {});
 
-    const link = { route, mute: false };
+    const link = { route, channel, mute: false, talking: false };
     alive.add(link);
     const server = route.connectToServer();
     route.onMessage((message) => {
       if (!link.mute) server.send(message);
     });
     server.onMessage((message) => {
-      if (!link.mute) route.send(message);
+      if (link.mute) return;
+      route.send(message);
+      link.talking = true;
     });
     // Muda, tampoco se entera de que la cierran: la web no recibe la respuesta que espera.
     route.onClose(() => {
+      alive.delete(link);
       if (!link.mute) void server.close();
     });
   });
 
   return {
     opened,
+    /** Si hay una conexión abierta de ese canal que ya trajo un mensaje. */
+    isTalking: (channel: Channel) =>
+      [...alive].some((link) => link.channel === channel && link.talking),
     /** Las conexiones de ahora quedan mudas, sin cerrarse. Las nuevas funcionan. */
     mute() {
       for (const link of alive) link.mute = true;
@@ -68,6 +80,8 @@ test('DEF-015: una conexión que se muere sin avisar se cambia por otra en un mi
   await expect(status).toHaveAttribute('data-state', 'live');
   await expect(page.getByTestId('ticket-status')).toHaveAttribute('data-state', 'ready');
 
+  // El ticket no espera a la conexión de cuenta: sin esto, podría abrir después de quedar mudas.
+  await expect.poll(() => network.isTalking('account')).toBe(true);
   network.mute();
   // La orden va por HTTP y se ejecuta. Lo que no llega es el aviso con la posición y el saldo.
   await expect(await buyAmount(page, testInfo, '1000')).toHaveAttribute('data-state', 'success');
