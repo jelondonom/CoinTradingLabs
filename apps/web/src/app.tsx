@@ -78,28 +78,26 @@ function ChartBoundary({ message, children }: { message: MessageKey; children: R
  * debajo del otro. El ancho base del símbolo es fijo para que la fila no se parta y se vuelva a unir
  * con cada precio.
  */
-function ChartHeader({ isDesktop, expanded }: { isDesktop: boolean; expanded: boolean }) {
-  const ticketHidden = useUiStore((state) => isDesktop && !state.sideOpen);
+function ChartHeader({ isDesktop, ticketAway }: { isDesktop: boolean; ticketAway: boolean }) {
+  const openTicket = ticketAway && <OpenTicketButton />;
   return (
     <div className="flex-none lg:flex lg:flex-wrap">
       <SymbolHeader isDesktop={isDesktop} className="lg:grow-[999] lg:basis-80">
-        {!isDesktop && (
-          <div className="-mr-3 ml-auto flex items-center">
-            {expanded && <OpenTicketButton />}
-            <ExpandChartButton />
-          </div>
-        )}
+        {!isDesktop && openTicket}
       </SymbolHeader>
-      <div className="lg:grid lg:grow">
-        <ChartBoundary message="errors.chartControlsFailed">
-          <ChartToolbar />
-        </ChartBoundary>
-      </div>
-      {ticketHidden && (
-        <div className="flex items-center border-b border-line px-2">
-          <OpenTicketButton />
+      <div className="flex lg:grow">
+        {/* `grid-cols-1`: con la letra grande, las temporalidades se deslizan en vez de empujar al botón. */}
+        <div className="grid min-w-0 flex-1 grid-cols-1">
+          <ChartBoundary message="errors.chartControlsFailed">
+            <ChartToolbar />
+          </ChartBoundary>
         </div>
-      )}
+        {/* `-ml-1`: con el margen de la barra completo, en 360 px las temporalidades medirían menos de 44. */}
+        <div className="-ml-1 flex flex-none items-center gap-2 border-b border-line pr-1 lg:pr-2">
+          <ExpandChartButton />
+          {isDesktop && openTicket}
+        </div>
+      </div>
     </div>
   );
 }
@@ -147,20 +145,21 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
   const mobileTab = useUiStore((state) => state.mobileTab);
   const sideTab = useUiStore((state) => state.sideTab);
   const sideOpen = useUiStore((state) => state.sideOpen);
+  const panelOpen = useUiStore((state) => state.panelOpen);
   const chartExpanded = useUiStore((state) => state.chartExpanded);
   const sessionStatus = useSessionStore((state) => state.status);
   const onTerminal = isDesktop || nav === 'terminal';
-  /** En celular, la gráfica ampliada deja la terminal solo con ella. */
-  const expanded = !isDesktop && onTerminal && chartExpanded;
+  /** Con la gráfica ampliada, la terminal queda solo con ella; en escritorio siguen la barra y los avisos. */
+  const expanded = onTerminal && chartExpanded;
   /** En celular, el ticket y las posiciones se turnan bajo la gráfica. */
   const trading = !isDesktop && onTerminal && !expanded && mobileTab === 'trade';
   const listing = onTerminal && !expanded && !trading;
-  const ticketVisible = isDesktop ? sideOpen : trading;
+  const sideVisible = isDesktop && sideOpen && !expanded;
 
   return (
     <div className="flex h-dvh flex-col bg-bg text-text">
       {isDesktop && <SkipLink />}
-      <TopBar isDesktop={isDesktop} hidden={expanded} />
+      <TopBar isDesktop={isDesktop} hidden={expanded && !isDesktop} />
       <ConnectionBanner />
       <SessionBanner />
       {/* `relative`: sin él, los textos `sr-only` (position: absolute) escapan del recorte y ensanchan la
@@ -192,12 +191,13 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
               className={cx(
                 'flex flex-col bg-surface',
                 isDesktop && 'min-h-0 flex-1',
-                // `basis-0`: con la base automática, la gráfica no se achicaría cuando el ticket crece.
-                !isDesktop && (listing ? 'min-h-[28dvh] flex-none' : 'grow basis-0'),
+                // Sin la base automática, la gráfica se achica cuando el ticket crece. Con una lista se
+                // reparten el alto 11 a 14, como en el boceto, después de la cabecera (`basis-25`).
+                !isDesktop && (listing ? 'grow-11 basis-25' : 'grow basis-0'),
               )}
             >
               <h2 className="sr-only">{t('chart.title')}</h2>
-              <ChartHeader isDesktop={isDesktop} expanded={expanded} />
+              <ChartHeader isDesktop={isDesktop} ticketAway={isDesktop ? !sideVisible : expanded} />
               {/* Con menos alto, en un celular bajo o acostado, el logo de TradingView saldría cortado. */}
               <div className="min-h-24 flex-1 lg:min-h-0">
                 <ChartBoundary message="errors.chartFailed">
@@ -212,15 +212,16 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
               className={cx(
                 listing ? 'flex' : 'hidden',
                 'min-h-0 flex-col',
-                isDesktop ? 'h-50 flex-none border-t border-line' : 'flex-1',
+                isDesktop ? 'flex-none border-t border-line' : 'grow-14 basis-0',
+                isDesktop && panelOpen && 'h-[max(25.5dvh,10.875rem)]',
               )}
             >
-              <PositionsPanel isDesktop={isDesktop} />
+              <PositionsPanel isDesktop={isDesktop} visible={listing} />
             </section>
           </div>
 
           {SIDE_PANELS.map((panel) => {
-            const visible = isDesktop ? sideOpen && sideTab === panel.tab : nav === panel.nav;
+            const visible = isDesktop ? sideVisible && sideTab === panel.tab : nav === panel.nav;
             return (
               <div
                 key={panel.tab}
@@ -240,7 +241,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
             id={TICKET_SECTION_ID}
             tabIndex={-1}
             className={cx(
-              ticketVisible ? 'block' : 'hidden',
+              sideVisible || trading ? 'block' : 'hidden',
               'flex-none bg-surface',
               isDesktop &&
                 'col-start-2 row-start-2 min-h-0 w-80 overflow-y-auto border-t border-l border-line',
@@ -253,6 +254,7 @@ export function AppView({ isDesktop }: { isDesktop: boolean }) {
           {isDesktop && (
             <SideRail
               tabs={SIDE_PANELS}
+              hidden={expanded}
               // `box-content`: los íconos miden los 52 px de la barra, y su línea va aparte.
               className="col-start-3 row-span-2 row-start-1 box-content border-l border-line"
             />

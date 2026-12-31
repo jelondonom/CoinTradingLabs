@@ -8,6 +8,7 @@ import { formatPrice } from '../../lib/format.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
 import { DayChange } from './day-change.js';
+import { SymbolNotice } from './symbol-notice.js';
 import { STATE_NOTICE, symbolStateIn } from './symbol-state.js';
 
 type SymbolHeaderProps = {
@@ -20,9 +21,6 @@ type SymbolHeaderProps = {
 /**
  * Símbolo activo, su precio y el cambio de 24 h. En celular, tocar el símbolo abre la lista de
  * mercados; en escritorio la lista ya está a la vista y el símbolo es solo texto.
- *
- * Si no llegan precios, el aviso ocupa el lugar del cambio: se calcula con el precio en vivo, y sin él
- * sería engañoso.
  */
 export function SymbolHeader({ isDesktop, className, children }: SymbolHeaderProps) {
   const symbol = useUiStore((state) => state.symbol);
@@ -69,10 +67,7 @@ export function SymbolHeader({ isDesktop, className, children }: SymbolHeaderPro
           {formatPrice(last, pricePrecision)}
         </span>
         {notice ? (
-          <span className="flex items-center gap-1 text-xs text-warn-text">
-            <Icon name="warning" size={14} />
-            {t(notice)}
-          </span>
+          <SymbolNotice notice={notice} />
         ) : (
           <DayChange symbol={symbol} testId="header-change" className="text-13" />
         )}

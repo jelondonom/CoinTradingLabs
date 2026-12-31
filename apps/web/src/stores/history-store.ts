@@ -17,6 +17,7 @@ type HistoryState = {
   status: PageStatus;
   /** "Ver más". */
   moreStatus: Exclude<PageStatus, 'ready'>;
+  /** La última falla. La de la primera página sigue mientras se reintenta: el aviso no se quita y se pone. */
   failure: ApiFailure | null;
   /** Pide la primera página, una sola vez (o de nuevo si falló). */
   loadFirst: (fetchPage: FetchOrdersPage) => Promise<void>;
@@ -48,7 +49,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     const { status } = get();
     if (status === 'loading' || status === 'ready') return;
     const mine = generation;
-    set({ status: 'loading', failure: null });
+    set({ status: 'loading' });
     const result = await fetchPage(undefined);
     if (mine !== generation) return;
     if (result.ok) {
@@ -56,6 +57,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         orders: mergeOrders(get().orders, result.data.orders),
         nextCursor: result.data.nextCursor,
         status: 'ready',
+        failure: null,
       });
     } else {
       set({ status: 'error', failure: result.failure });

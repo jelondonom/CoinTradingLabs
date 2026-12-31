@@ -14,16 +14,23 @@ type UiState = {
   mobileTab: PanelTab;
   /** Pestaña del panel inferior en escritorio. */
   panelTab: Exclude<PanelTab, 'trade'>;
+  /** El panel inferior de escritorio está desplegado. Plegado, solo queda la fila de sus pestañas. */
+  panelOpen: boolean;
   /** Pestaña de la columna derecha en escritorio. */
   sideTab: SideTab;
   /** La columna derecha está a la vista. No se guarda: ahí está el ticket, y siempre se abre con él. */
   sideOpen: boolean;
-  /** En celular, la gráfica ocupa toda la pantalla. No se guarda, por lo mismo. */
+  /**
+   * La gráfica ampliada: en celular ocupa toda la pantalla, y en escritorio, el lugar de los paneles. No se
+   * guarda, por lo mismo.
+   */
   chartExpanded: boolean;
   /** Elige un símbolo y vuelve a la terminal. */
   selectSymbol: (symbol: InstrumentSymbol) => void;
   setNav: (nav: NavSection) => void;
+  /** Elige la pestaña del panel y, si en escritorio estaba plegado, lo abre. */
   setTab: (tab: PanelTab) => void;
+  togglePanel: () => void;
   /** Elige la pestaña de la columna derecha y, si estaba oculta, la muestra. */
   setSideTab: (sideTab: SideTab) => void;
   toggleSide: () => void;
@@ -38,6 +45,7 @@ const START = {
   nav: 'terminal',
   mobileTab: 'trade',
   panelTab: 'positions',
+  panelOpen: true,
   sideTab: 'watchlist',
   sideOpen: true,
   chartExpanded: false,
@@ -48,7 +56,9 @@ export const useUiStore = create<UiState>((set) => ({
   ...START,
   selectSymbol: (symbol) => set({ symbol, nav: 'terminal' }),
   setNav: (nav) => set({ nav }),
-  setTab: (tab) => set(tab === 'trade' ? { mobileTab: tab } : { mobileTab: tab, panelTab: tab }),
+  setTab: (tab) =>
+    set(tab === 'trade' ? { mobileTab: tab } : { mobileTab: tab, panelTab: tab, panelOpen: true }),
+  togglePanel: () => set((state) => ({ panelOpen: !state.panelOpen })),
   setSideTab: (sideTab) => set({ sideTab, sideOpen: true }),
   toggleSide: () => set((state) => ({ sideOpen: !state.sideOpen })),
   toggleChart: () => set((state) => ({ chartExpanded: !state.chartExpanded })),

@@ -46,8 +46,14 @@ describe('useHistoryStore', () => {
       .mockResolvedValueOnce(page({ orders: [], nextCursor: null }));
     await useHistoryStore.getState().loadFirst(fetchPage);
     expect(useHistoryStore.getState().status).toBe('error');
-    await useHistoryStore.getState().loadFirst(fetchPage);
-    expect(useHistoryStore.getState().status).toBe('ready');
+    // Mientras reintenta, el aviso sigue: no se quita y se vuelve a poner.
+    const retry = useHistoryStore.getState().loadFirst(fetchPage);
+    expect(useHistoryStore.getState()).toMatchObject({
+      status: 'loading',
+      failure: { reason: 'offline' },
+    });
+    await retry;
+    expect(useHistoryStore.getState()).toMatchObject({ status: 'ready', failure: null });
   });
 
   it('guarda las órdenes del WS aunque la página aún no llegue', () => {

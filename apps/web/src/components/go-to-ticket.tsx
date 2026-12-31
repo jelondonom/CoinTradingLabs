@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom';
 import { t } from '../i18n/index.js';
 import { focusById } from '../lib/focus.js';
+import { ignoreSecondClick } from '../lib/second-click.js';
 import { useUiStore } from '../stores/ui-store.js';
 import { Button } from './ui/button.js';
 
@@ -36,7 +37,15 @@ export function SkipLink() {
 /** "Operar": sale cuando el ticket no está a la vista, y lo trae. */
 export function OpenTicketButton() {
   return (
-    <Button variant="brand" data-testid="ticket-open" onClick={goToTicket}>
+    <Button
+      variant="brand"
+      data-testid="ticket-open"
+      onClick={() => {
+        // En ese punto queda otro botón: en escritorio, un ícono del carril.
+        ignoreSecondClick();
+        goToTicket();
+      }}
+    >
       {t('tabs.trade')}
     </Button>
   );

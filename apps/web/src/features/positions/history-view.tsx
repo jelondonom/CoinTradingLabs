@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { panelTabId } from '../../components/panel-tabs.js';
 import { RetryLine } from '../../components/retry-line.js';
+import { Button } from '../../components/ui/button.js';
+import { Icon } from '../../components/ui/icon.js';
+import { Notice } from '../../components/ui/notice.js';
+import { WarningText } from '../../components/warning-text.js';
 import { t } from '../../i18n/index.js';
 import { errorMessage } from '../../lib/api/error-message.js';
 import { api } from '../../lib/api/index.js';
-import { cx } from '../../lib/cx.js';
 import { focusById } from '../../lib/focus.js';
 import { useAccountStore } from '../../stores/account-store.js';
 import { useHistoryStore, type FetchOrdersPage } from '../../stores/history-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
 import { historyRowView, mergeOrders, type HistoryRowView } from './history.js';
+import { PanelTable, WIDE_ONLY } from './panel-table.js';
 
 const fetchPage: FetchOrdersPage = (cursor) => api.listOrders({ cursor });
 
@@ -22,19 +26,79 @@ function rowAttributes(id: string, view: HistoryRowView) {
   };
 }
 
-function StatusCell({ view }: { view: HistoryRowView }) {
+/** "▲ Compra" o "▼ Venta". */
+function Side({ view }: { view: HistoryRowView }) {
   return (
-    <>
-      <span className={cx('font-semibold', view.state === 'rejected' && 'text-down')}>
-        {view.status}
+    <span className={view.buy ? 'text-up' : 'text-down'}>
+      <span aria-hidden="true">{view.buy ? '▲ ' : '▼ '}</span>
+      {view.side}
+    </span>
+  );
+}
+
+/** La marca de una venta que cerró una posición. */
+function CloseMark() {
+  return (
+    <span className="rounded-control border border-control px-1.25 text-xs font-normal text-muted">
+      {t('history.close')}
+    </span>
+  );
+}
+
+function Status({ view }: { view: HistoryRowView }) {
+  if (view.state !== 'rejected') return view.status;
+  return (
+    <span className="inline-flex items-center gap-1 text-warn-text">
+      <Icon name="warning" size={14} />
+      {view.status}
+    </span>
+  );
+}
+
+/** Una orden en escritorio. */
+function TableRow({ id, view }: { id: string; view: HistoryRowView }) {
+  return (
+    <tr {...rowAttributes(id, view)}>
+      <td className="text-left text-muted">{view.time}</td>
+      <td className="text-left font-semibold">{view.symbol}</td>
+      <td className="text-left">
+        <Side view={view} /> {view.close && <CloseMark />}
+      </td>
+      <td className={WIDE_ONLY}>{view.requested}</td>
+      <td>{view.quantity}</td>
+      <td>{view.price}</td>
+      <td className="text-left">
+        <Status view={view} />
+        {view.reason && (
+          <span className="block pb-1 text-xs whitespace-normal text-muted">{view.reason}</span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+/** Una orden en celular: dos líneas, y una más si se rechazó. */
+function ListRow({ id, view }: { id: string; view: HistoryRowView }) {
+  return (
+    <li
+      {...rowAttributes(id, view)}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line px-3 py-1.75 text-xs text-muted tabular-nums"
+    >
+      <span className="flex flex-wrap items-center gap-x-1.5 text-sm font-semibold text-text">
+        <Side view={view} /> {view.symbol} {view.close && <CloseMark />}
       </span>
-      {view.reason && <span className="block text-xs text-muted">{view.reason}</span>}
-    </>
+      <span className="justify-self-end text-sm text-text">
+        <Status view={view} />
+      </span>
+      <span>{view.summary}</span>
+      <span className="justify-self-end">{view.time}</span>
+      {view.reason && <span className="col-span-2">{view.reason}</span>}
+    </li>
   );
 }
 
 /**
- * Historial de órdenes (P5, boceto G): `GET /api/orders` al abrirlo, de la más nueva a la más
+ * Historial de órdenes (P5, boceto `terminal-v2`): `GET /api/orders` al abrirlo, de la más nueva a la más
  * antigua, con "Ver más" (`nextCursor`, D-26). Las órdenes nuevas llegan por el WS de cuenta.
  * `history-row` lleva `data-order-id` (`Order.id`), `data-state` y, si se rechazó, el motivo crudo
  * en `data-error-code`.
@@ -55,7 +119,7 @@ export function HistoryView({ isDesktop, visible }: { isDesktop: boolean; visibl
     if (visible && authenticated) void loadFirst(fetchPage);
   }, [visible, authenticated, loadFirst]);
 
-  // "Reintentar" se quita al pulsarlo: el foco pasa a la pestaña.
+  // Si esta vez carga, "Reintentar" se quita: el foco pasa a la pestaña.
   const retry = () => {
     focusById(panelTabId('history'));
     void loadFirst(fetchPage);
@@ -74,96 +138,59 @@ export function HistoryView({ isDesktop, visible }: { isDesktop: boolean; visibl
 
   const orders = useMemo(() => mergeOrders(stored, liveOrders), [stored, liveOrders]);
   const now = Date.now();
-  const failureText = failure ? (errorMessage(failure) ?? t('errors.unknown')) : '';
+  const failureText =
+    failure && `${t('history.error')} ${errorMessage(failure) ?? t('errors.unknown')}`;
+
+  // Con una falla, `loading` es el reintento: lo dice el mismo botón.
+  const firstPageFailure = failureText && status !== 'ready' && (
+    <RetryLine message={failureText} onRetry={retry} retrying={status === 'loading'} />
+  );
 
   if (orders.length === 0) {
-    if (authenticated && status === 'loading') {
-      return <p className="p-4 text-sm text-muted">{t('history.loading')}</p>;
-    }
-    if (authenticated && status === 'error') {
-      return <RetryLine message={`${t('history.error')} ${failureText}`} onRetry={retry} />;
-    }
-    return <p className="p-4 text-sm text-muted">{t('history.empty')}</p>;
+    if (firstPageFailure) return firstPageFailure;
+    return status === 'loading' ? (
+      <Notice variant="loading">{t('history.loading')}</Notice>
+    ) : (
+      <Notice variant="empty">{t('history.empty')}</Notice>
+    );
   }
 
-  const rows = orders.map((order) => ({ id: order.id, view: historyRowView(order, now) }));
+  const Row = isDesktop ? TableRow : ListRow;
+  const rows = orders.map((order) => (
+    <Row key={order.id} id={order.id} view={historyRowView(order, now)} />
+  ));
 
   return (
     <>
-      {status === 'error' && (
-        <RetryLine message={`${t('history.error')} ${failureText}`} onRetry={retry} />
-      )}
+      {firstPageFailure}
       {isDesktop ? (
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-surface text-xs text-muted">
-            <tr className="border-b border-line">
-              <th className="px-3 py-1.5 text-left font-normal">{t('history.colTime')}</th>
-              <th className="px-3 py-1.5 text-left font-normal">{t('history.colSymbol')}</th>
-              <th className="px-3 py-1.5 text-left font-normal">{t('history.colSide')}</th>
-              <th className="px-3 py-1.5 text-right font-normal">{t('history.colRequested')}</th>
-              <th className="px-3 py-1.5 text-right font-normal">{t('history.colQuantity')}</th>
-              <th className="px-3 py-1.5 text-right font-normal">{t('history.colPrice')}</th>
-              <th className="px-3 py-1.5 text-left font-normal">{t('history.colStatus')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ id, view }) => (
-              <tr key={id} {...rowAttributes(id, view)} className="border-b border-line">
-                <td className="px-3 py-1.5 text-muted tabular-nums">{view.time}</td>
-                <td className="px-3 py-1.5 font-semibold">{view.symbol}</td>
-                <td className={cx('px-3 py-1.5', view.buy ? 'text-up' : 'text-down')}>
-                  <span aria-hidden="true">{view.buy ? '▲ ' : '▼ '}</span>
-                  {view.side}
-                </td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{view.requested}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{view.quantity}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{view.price}</td>
-                <td className="px-3 py-1.5">
-                  <StatusCell view={view} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <PanelTable
+          columns={[
+            { title: 'history.colTime', className: 'text-left' },
+            { title: 'history.colSymbol', className: 'text-left' },
+            { title: 'history.colSide', className: 'text-left' },
+            { title: 'history.colRequested', className: WIDE_ONLY },
+            { title: 'history.colQuantity' },
+            { title: 'history.colPrice' },
+            { title: 'history.colStatus', className: 'text-left' },
+          ]}
+        >
+          {rows}
+        </PanelTable>
       ) : (
-        <ul>
-          {rows.map(({ id, view }) => (
-            <li
-              key={id}
-              {...rowAttributes(id, view)}
-              className="flex items-start justify-between gap-3 border-b border-line px-3 py-2 text-sm"
-            >
-              <span>
-                <span className={cx('font-semibold', view.buy ? 'text-up' : 'text-down')}>
-                  <span aria-hidden="true">{view.buy ? '▲ ' : '▼ '}</span>
-                  {view.side}
-                </span>{' '}
-                <span className="font-semibold">{view.symbol}</span>
-                <span className="block text-xs text-muted tabular-nums">{view.summary}</span>
-              </span>
-              <span className="text-right">
-                <StatusCell view={view} />
-              </span>
-            </li>
-          ))}
-        </ul>
+        <ul>{rows}</ul>
       )}
       {nextCursor !== null && (
-        <div className="p-3 text-center">
-          {moreStatus === 'error' && (
-            <p className="mb-2 text-sm text-down">{`${t('history.error')} ${failureText}`}</p>
-          )}
-          <button
+        <div className="grid justify-items-center gap-2 p-3 text-sm lg:text-13">
+          {moreStatus === 'error' && <WarningText>{failureText}</WarningText>}
+          <Button
             ref={moreRef}
-            type="button"
-            // `aria-disabled` y no `disabled`: un botón desactivado pierde el foco. `loadMore` ya
-            // ignora un segundo pedido mientras hay uno en camino.
-            aria-disabled={moreStatus === 'loading'}
+            loading={moreStatus === 'loading'}
+            loadingText={t('history.loadingMore')}
             onClick={() => void showMore()}
-            className="min-h-11 rounded-md border border-control px-4 text-sm font-semibold aria-disabled:cursor-not-allowed aria-disabled:opacity-60 lg:min-h-8"
           >
-            {t(moreStatus === 'loading' ? 'history.loadingMore' : 'history.more')}
-          </button>
+            {t('history.more')}
+          </Button>
         </div>
       )}
     </>
