@@ -20,6 +20,10 @@
 | DEF-011 | Baja                            | Web         | Cerrado (2026-12-25)                  | En el tema claro, el texto de ejemplo de los campos se lee poco                             |
 | DEF-012 | Baja                            | Web         | Cerrado (2026-12-29)                  | En celular, con la letra muy grande, la confirmación de la compra se corta a la derecha     |
 | DEF-013 | Baja                            | Web         | Cerrado (2026-12-30)                  | Con los paneles de indicadores bajos, la leyenda tapa el logo de TradingView                |
+| DEF-014 | Media                           | Web         | Cerrado (2026-12-31)                  | En iPhone, un doble toque en "Confirmar" abre Ranking y tapa el aviso de la compra          |
+| DEF-015 | Alta (falta probar en teléfono) | Web         | Abierto (2026-12-31)                  | Si la conexión se muere sin avisar, la app sigue diciendo "En vivo" con el precio quieto    |
+| DEF-016 | Media                           | Web         | Abierto (2026-12-31)                  | El punto de los miles se lee como decimal: "50.000" compra 50 USD                           |
+| DEF-017 | Media                           | Web         | Abierto (2026-12-31)                  | Antes de la hora y después del cierre, la app dice que el símbolo no está disponible        |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -38,6 +42,10 @@ local. Los tres casos de `tests/e2e/screen-rules.spec.ts` dan verde en `main` y 
 anterior (`37e6a22`); el de DEF-010, solo en celular, que es donde aplica. El CI de `main` en
 `6ccf5f0` está en verde, con el E2E. En `tests/`, el PR #140 solo borró las tres líneas
 `test.fail(…)` (D-21).
+
+DEF-015, DEF-016 y DEF-017 salieron de la prueba de "usuario nuevo" del 2026-12-31: la misión del
+simulacro (`plan-simulacro.md`) hecha como alguien que nunca vio la app, a 360×740 y 1280×800, en oscuro
+y en claro, con la web compilada y `FEED=live`. El código era el de `main` en `e477779`.
 
 ## DEF-001: el redondeo a centavos por orden crea dinero
 
@@ -546,3 +554,134 @@ no hay paneles.
 | 1366×633 | 4       | 71 %  | 0 %   |
 | 1024×600 | 1       | 9 %   | 0 %   |
 | 1024×600 | 2       | 64 %  | 0 %   |
+
+## DEF-014: en iPhone, un doble toque en "Confirmar" abre Ranking y tapa el aviso de la compra
+
+- **Severidad**: Media (Gerente, 2026-12-31). Compra una sola vez, pero la persona no ve si compró.
+- **Lo halló**: Agente Gráficas + Indicadores. QA lo reprodujo el 2026-12-31.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/lib/second-click.ts:13`, con `main` en `1f01b4c`. La web descarta el segundo toque
+  si el `click` dice que es de un dedo. En Safari, el `click` de un dedo dice que es de un ratón
+  ([error 282988 de WebKit](https://bugs.webkit.org/show_bug.cgi?id=282988)). El segundo toque llega entonces
+  a la barra de abajo.
+
+**Pasos**
+
+1. En un iPhone, tocar "Comprar" en el ticket.
+2. En la ventana, tocar "Confirmar" dos veces seguidas.
+
+**Resultado esperado**: una compra, con el aviso "Compra ejecutada" a la vista.
+
+**Resultado real**: una compra, y la app pasa a Ranking sin mostrar el aviso. Con "Cerrar posición" pasa igual.
+
+**Evidencia**: `tests/e2e/ticket.spec.ts`, caso `DEF-014`. Da rojo solo en WebKit y en celular.
+
+**Cierre** (2026-12-31)
+
+- Corrección de Frontend Terminal en `8c08dde`, rama `fix/web-doble-toque`: mira cómo empezó el toque
+  (`pointerdown`), que en Safari sí dice "dedo". Este registro entra a `main` después de ese PR.
+- Vuelto a probar en WebKit, al comprar y al cerrar, con pausas de 0, 60, 120, 180 y 250 ms entre los dos
+  toques. Con la corrección, 10 de 10 dejan ver el aviso. Sin ella, 0 de 10. Siempre sale una sola orden.
+- Falta verlo en un iPhone de verdad: eso es del piloto.
+
+## DEF-015: si la conexión se muere sin avisar, la app sigue diciendo "En vivo" con el precio quieto
+
+- **Severidad**: Alta, por confirmar en un teléfono real (propuesta de QA). Se compra mirando un precio viejo, y
+  la compra no aparece en Posiciones ni en el saldo: invita a comprar otra vez.
+- **Lo halló**: QA, el 2026-12-31, al simular dos pasos de la misión: pasar de Wi-Fi a datos y volver de la
+  pantalla bloqueada.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/lib/ws/market-socket.ts:90` y `account-socket.ts:87`, con `main` en `1f01b4c`. Con
+  45 s sin mensajes, la web pide cerrar la conexión y espera el aviso del navegador (`onclose`) para
+  reconectar. En una red muerta ese aviso tarda o no llega. Tampoco hay límite para una conexión nueva que
+  no contesta, como en DEF-008.
+
+**Pasos**
+
+1. Entrar a la app a través de un proxy TCP local.
+2. Dejar mudas las conexiones abiertas, sin cerrarlas. Las nuevas funcionan.
+3. Comprar 1.000 USD, y medir cuánto tarda la app en decir "Reconectando…".
+4. Aparte: cortar las conexiones y no contestar las nuevas durante 3 s.
+
+**Resultado esperado**: en menos de un minuto la app nota el silencio y se reconecta sola.
+
+**Resultado real**
+
+| Caso                                                                   | Chromium       | WebKit (Safari)   |
+| ---------------------------------------------------------------------- | -------------- | ----------------- |
+| Conexión muda: cuánto sigue "En vivo" con el precio quieto             | de 108 a 118 s | más de 10 minutos |
+| Lo mismo, al volver de 2 minutos con la pantalla bloqueada             | 117 s          | sin medir         |
+| Conexión nueva sin respuesta: cuánto sigue "Reconectando…", ya con red | 238 s          | más de 289 s      |
+
+- En WebKit no volvió sola en ninguno de los dos casos: el tiempo es el que duró la prueba.
+- En ese rato "Comprar" sigue activo. La orden se ejecuta y sale "Compra ejecutada", pero el saldo, el
+  patrimonio y Posiciones no cambian hasta que la app se reconecta.
+- Con un corte limpio funciona bien: "Reconectando…" a los 0,3 s, y de vuelta a los 2,1 s.
+
+**Lo que falta saber**: es una simulación. Un teléfono puede notarlo antes. Hay informes públicos de los dos
+casos en iPhone: Safari sin aviso de cierre en iOS 15 y 16, corregido hacia la versión 17.3
+([247943](https://bugs.webkit.org/show_bug.cgi?id=247943)), y conexiones nuevas que no abren al volver a la
+app en iOS 26.3 ([308073](https://bugs.webkit.org/show_bug.cgi?id=308073), abierto) [SIN VERIFICAR POR QA].
+
+**Evidencia**: `tests/e2e/connection.spec.ts`, dos casos `DEF-015` con `test.fail`. Simulan la red y adelantan
+el reloj un minuto.
+
+**Para cerrarlo**: no esperar el aviso del navegador después del silencio, ponerle límite a una conexión que
+no abre (market-data usa 10 s) y revisar la conexión al volver a la página. Quien lo corrija borra las dos
+líneas `test.fail(…)` (D-21).
+
+## DEF-016: el punto de los miles se lee como decimal: "50.000" compra 50 USD
+
+- **Severidad**: Media (propuesta de QA). La ventana de confirmación dice 50,00 USD, así que se puede notar a
+  tiempo. Pero la app misma escribe los miles con punto: "1.000" en el botón y "100.000,00 USD" en el saldo.
+- **Lo halló**: QA, el 2026-12-31.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/features/order-ticket/order-math.ts:29` (`sanitizeAmount`), con `main` en `1f01b4c`.
+  El primer punto o coma se toma siempre como decimal. `order-math.test.ts:7` lo fija así.
+
+**Pasos**
+
+1. En el monto del ticket, escribir `50.000`.
+2. Tocar "Comprar".
+
+**Resultado esperado**: una compra de 50.000 USD.
+
+**Resultado real**
+
+| Se escribe | La app entiende                                                                   |
+| ---------- | --------------------------------------------------------------------------------- |
+| `50.000`   | 50,00 USD                                                                         |
+| `2.500,50` | 2,50 USD                                                                          |
+| `10.000`   | 10,00 USD: "El monto mínimo por orden es 10,00 USD.", y los dos botones se apagan |
+
+`2500`, `2500,50`, `2500.50`, `$2500` y `2 500` se entienden bien.
+
+**Evidencia**: `tests/e2e/ticket.spec.ts`, caso `DEF-016` con `test.fail`.
+
+**Para cerrarlo**: el monto tiene como mucho dos decimales, así que un punto o una coma con tres cifras detrás
+solo puede separar miles. Quien lo corrija borra la línea `test.fail(…)` (D-21).
+
+## DEF-017: antes de la hora y después del cierre, la app dice que el símbolo no está disponible
+
+- **Severidad**: Media (propuesta de QA). Le pasa a todo el que entra antes de tiempo, con cualquier símbolo:
+  parece que la app está dañada.
+- **Lo halló**: QA, el 2026-12-31.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/i18n/es/terminal.ts:200`, con `main` en `1f01b4c`. El motor rechaza con
+  `market_closed` por dos motivos (`docs/engine-rules.md` §5, filas 1 y 2), y el texto solo habla de uno. El
+  contrato no trae la hora de inicio ni la de cierre: la web no puede avisar antes.
+
+**Pasos**
+
+1. Entrar a una competencia que empieza en 30 minutos, y comprar cualquier símbolo.
+2. Repetir en una competencia que ya terminó.
+
+**Resultado esperado**: la app dice que la competencia todavía no empieza, o que ya terminó.
+
+**Resultado real**: todo se ve abierto y "Comprar" está activo. La orden se rechaza con "Este símbolo no está
+disponible para operar ahora."
+
+**Evidencia**: `tests/e2e/ticket.spec.ts`, caso `DEF-017` con `test.fail`.
+
+**Para cerrarlo**: basta un texto que sirva para los dos motivos. Avisar antes de comprar, con la hora, pide un
+dato nuevo en el contrato: lo decide el Gerente. Quien lo corrija borra la línea `test.fail(…)` (D-21).
