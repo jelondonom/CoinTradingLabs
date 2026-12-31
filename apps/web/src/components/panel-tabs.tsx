@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { t } from '../i18n/index.js';
 import { useAccountStore } from '../stores/account-store.js';
 import { useUiStore, type PanelTab } from '../stores/ui-store.js';
@@ -12,20 +13,30 @@ export function panelTabId(tab: PanelTab): string {
   return `panel-tab-${tab}`;
 }
 
+type PanelTabsProps = {
+  isDesktop: boolean;
+  hidden?: boolean;
+  /** Lo que va al final de la fila, en escritorio. */
+  children?: ReactNode;
+};
+
 /**
  * Pestañas del panel. La página tiene una sola copia: en celular van bajo la gráfica y en
  * escritorio arriba del panel inferior (regla 6 de `docs/qa/data-testid.md`). Cada forma marca su
- * propia pestaña activa: `mobileTab` en celular y `panelTab` en escritorio.
+ * propia pestaña activa: `mobileTab` en celular y `panelTab` en escritorio. Con el panel plegado, ninguna.
  */
-export function PanelTabs({ isDesktop, hidden }: { isDesktop: boolean; hidden?: boolean }) {
+export function PanelTabs({ isDesktop, hidden, children }: PanelTabsProps) {
   const mobileTab = useUiStore((state) => state.mobileTab);
-  const panelTab = useUiStore((state) => state.panelTab);
+  const openTab = useUiStore((state) => (state.panelOpen ? state.panelTab : null));
   const setTab = useUiStore((state) => state.setTab);
   const openPositions = useAccountStore((state) => state.positions.length);
-  const active: PanelTab = isDesktop ? panelTab : mobileTab;
+  const active = isDesktop ? openTab : mobileTab;
 
   return (
-    <div hidden={hidden} className="flex-none border-b border-line bg-surface lg:px-1">
+    <div
+      hidden={hidden}
+      className="flex flex-none flex-wrap items-center border-b border-line bg-surface lg:pr-1.5 lg:pl-1"
+    >
       <Tabs label={t('tabs.label')}>
         {(isDesktop ? DESKTOP_TABS : MOBILE_TABS).map((tab) => (
           <Tab
@@ -41,6 +52,7 @@ export function PanelTabs({ isDesktop, hidden }: { isDesktop: boolean; hidden?: 
           </Tab>
         ))}
       </Tabs>
+      {children}
     </div>
   );
 }

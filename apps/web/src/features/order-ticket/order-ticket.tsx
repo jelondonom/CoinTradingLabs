@@ -49,8 +49,8 @@ const sender = createOrderSender({
  */
 export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
   const symbol = useUiStore((state) => state.symbol);
-  /** La columna de escritorio, con el ticket adentro, está oculta. */
-  const putAway = useUiStore((state) => isDesktop && !state.sideOpen);
+  /** En escritorio, el ticket está oculto: con su columna o detrás de la gráfica ampliada. */
+  const putAway = useUiStore((state) => isDesktop && (!state.sideOpen || state.chartExpanded));
   const tick = useMarketStore((state) => state.ticks[symbol]);
   const connected = useMarketStore((state) => state.connection === 'live');
   const symbolNow = useMarketStore((state) => symbolStateIn(state, symbol));
@@ -87,7 +87,7 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
     setResult(null);
   }, [symbol]);
 
-  // Quien oculta la columna no quiso confirmar. Si la confirmación siguiera abierta, al volver ya no
+  // Quien oculta el ticket no quiso confirmar. Si la confirmación siguiera abierta, al volver ya no
   // tendría el foco, y Enter y Esc no le llegarían.
   useEffect(() => {
     if (putAway) setConfirmSide(null);

@@ -111,10 +111,15 @@ describe('gráfica ampliada', () => {
     expect(page.visible('connection-banner')).toBe(true);
   });
 
-  it('en escritorio no oculta nada', async () => {
-    await page.pressTestId('chart-expand');
+  it('en escritorio ocupa el lugar de los paneles; las barras se quedan y "Operar" los devuelve', async () => {
     await page.render(<AppView isDesktop />);
-    expect(shown('theme-toggle', 'chart', 'tab-positions', 'ticket-buy')).toHaveLength(4);
-    expect(page.byTestId('chart-expand')).toBeUndefined();
+    const panels = () => shown('tab-positions', 'tab-watchlist', 'ticket-buy');
+    await page.pressTestId('chart-expand');
+    expect(panels()).toEqual([]);
+    expect(shown('theme-toggle', 'chart', 'chart-expand', 'ticket-open')).toHaveLength(4);
+    await page.pressTestId('ticket-open');
+    expect(panels()).toHaveLength(3);
+    expect(page.focusedId()).toBe(TICKET_SECTION_ID);
+    expect(chart.mounts).toBe(1);
   });
 });

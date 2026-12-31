@@ -37,21 +37,17 @@ export type ConfirmDialogProps = {
   confirm: DialogButton & { variant: 'buy' | 'sell' };
   /** Debajo de los botones, en escritorio: "Enter confirma y Esc cancela". */
   keysHint?: string;
-  /** Con borde, para ir junto a un botón (cierre en escritorio). */
-  compact?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
 /**
- * Ventana de confirmación de una orden (boceto aprobado): la del ticket (F6) y la del cierre de una
- * posición (F7). El foco entra a "Confirmar" si se puede (Enter confirma) o a "Cancelar", y no sale
+ * Ventana de confirmación de una orden (boceto aprobado, F6). El foco entra a "Confirmar" si se puede (Enter confirma) o a "Cancelar", y no sale
  * de la ventana al tocar su texto ni si "Confirmar" se desactiva: sin él, Esc no llegaría. Esc o
  * "Cancelar" cierran sin enviar; en la hoja también tocar fuera, y Tab no sale de ella.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
-  const { layout, title, children, note, blockedReason, cancel, confirm, keysHint, compact } =
-    props;
+  const { layout, title, children, note, blockedReason, cancel, confirm, keysHint } = props;
   const titleId = useId();
   const reasonId = useId();
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -109,7 +105,6 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       onKeyDown={onKeyDown}
       className={cx(
         'grid gap-2 bg-surface p-3 text-sm lg:text-13',
-        compact && 'rounded-overlay border border-line',
         layout === 'sheet' && 'w-full rounded-t-overlay border-t border-control',
       )}
     >
@@ -117,8 +112,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         {title}
       </h2>
       {children}
-      {/* En la hoja, los botones van de últimos, donde llega el dedo. Con `scroll-mb-4`, al recibir el foco
-          se ve también el borde de la ventana del cierre, que se abre dentro de una lista. */}
+      {/* En la hoja, los botones van de últimos, donde llega el dedo. */}
       {layout === 'sheet' && noteLine}
       {blockedReason && (
         <p id={reasonId} className="text-xs">
@@ -126,12 +120,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         </p>
       )}
       <ButtonPair>
-        <Button
-          ref={cancelRef}
-          data-testid={cancel.testId}
-          className="scroll-mb-4"
-          onClick={props.onCancel}
-        >
+        <Button ref={cancelRef} data-testid={cancel.testId} onClick={props.onCancel}>
           {cancel.label}
         </Button>
         <Button
@@ -140,7 +129,6 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           data-testid={confirm.testId}
           disabled={blocked}
           aria-describedby={blockedReason ? reasonId : undefined}
-          className="scroll-mb-4"
           onKeyDown={ignoreRepeatedPress}
           onClick={props.onConfirm}
         >

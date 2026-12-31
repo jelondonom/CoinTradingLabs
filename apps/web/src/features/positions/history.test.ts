@@ -34,19 +34,27 @@ describe('historyRowView', () => {
       status: t('history.filled'),
       reason: undefined,
     });
-    expect(view.summary).toMatch(/^0,02334 a 42\.828,10 · /);
+    expect(view.close).toBe(false);
+    expect(view.summary).toBe('0,02334 a 42.828,10');
   });
 
-  it('venta de cierre: sin monto pedido, dice "Venta" (P3)', () => {
+  it('venta de cierre: sin monto pedido, dice "Venta" y lleva la marca "Cierre" (P3)', () => {
     const view = historyRowView(anOrder({ side: 'sell', amountUsd: null }));
-    expect(view).toMatchObject({ buy: false, side: t('history.sell'), requested: '—' });
+    expect(view).toMatchObject({
+      buy: false,
+      side: t('history.sell'),
+      requested: '—',
+      close: true,
+    });
+    expect(historyRowView(anOrder({ side: 'sell' })).close).toBe(false);
   });
 
   it('rechazada: el motivo en palabras y el código crudo para data-error-code', () => {
     const view = historyRowView(
       anOrder({
         amountUsd: 5,
-        quantity: 0,
+        // El servidor dice cuánta sería, pero no quedó ninguna.
+        quantity: 0.00011,
         status: 'rejected',
         rejectReason: 'below_minimum',
         filledPrice: null,
@@ -61,6 +69,6 @@ describe('historyRowView', () => {
       status: t('history.rejected'),
     });
     expect(view.reason).toContain('10,00');
-    expect(view.summary).toMatch(/^5,00\u00a0USD · /);
+    expect(view.summary).toBe('5,00\u00a0USD');
   });
 });

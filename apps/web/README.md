@@ -62,11 +62,14 @@ las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
 - En escritorio, la columna derecha lleva el ticket abajo y, encima, una pestaña por cada entrada de
   `SIDE_PANELS` (`app.tsx`). Se puede ocultar para agrandar la gráfica, pero no se guarda: la página
   siempre abre con el ticket a la vista.
-- En celular, el botón de ampliar deja la gráfica sola en la pantalla (`chartExpanded`, en `ui-store.ts`):
-  la barra superior, el ticket con sus pestañas y la barra de abajo se ocultan, pero siguen en el DOM.
-  "Operar" la reduce y lleva al ticket. Tampoco se guarda, por lo mismo.
+- También en escritorio, el panel de abajo se pliega con su botón y queda solo la fila de pestañas; una
+  pestaña lo abre. Un cierre que falla abre el panel: su aviso no puede quedar escondido.
+- El botón de ampliar deja más lugar a la gráfica (`chartExpanded`, en `ui-store.ts`): en celular, toda la
+  pantalla; en escritorio, el lugar del panel de abajo y de la columna derecha. Lo que se oculta sigue en
+  el DOM. "Operar" la reduce y lleva al ticket. Ni esto ni el panel plegado se guardan, por lo mismo.
 - En celular, la gráfica mide al menos 96 px de alto (`min-h-24`, en `app.tsx`): con menos, el logo de
-  TradingView sale cortado. Si no cabe todo, la terminal se desliza.
+  TradingView sale cortado. Si no cabe todo, la terminal se desliza. En Posiciones y en Historial, la
+  gráfica y la lista se reparten el alto 11 a 14.
 - Una orden market nunca envía precio.
 - La atribución a TradingView de Lightweight Charts no se quita: ni el logo de la gráfica ni el aviso
   (`app.chartNotice`), que va con el origen del precio en `components/page-notices.tsx`: en escritorio, en

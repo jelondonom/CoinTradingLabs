@@ -24,6 +24,8 @@ export type HistoryRowView = {
   symbol: string;
   buy: boolean;
   side: string;
+  /** Es el cierre de una posición: una venta sin monto, porque la web siempre vende por monto (D-09). */
+  close: boolean;
   /** Monto pedido, si la orden fue por monto (D-09). */
   requested: string;
   quantity: string;
@@ -32,24 +34,25 @@ export type HistoryRowView = {
   status: string;
   /** Por qué se rechazó, en palabras. */
   reason: string | undefined;
-  /** Resumen de una línea para celular: "0,02334 a 42.828,10 · 14:31". */
+  /** Para celular: "0,02334 a 42.828,10" o, si no se ejecutó, lo que se pidió. */
   summary: string;
 };
 
-/** Cómo se ve una orden en el historial (boceto G). Una venta de cierre dice "Venta" (P3, V0.2). */
+/** Cómo se ve una orden en el historial (boceto `terminal-v2`). */
 export function historyRowView(order: Order, now?: number): HistoryRowView {
   const instrument = getInstrument(order.symbol);
   const buy = order.side === 'buy';
-  const hasQuantity = order.quantity > 0;
+  const byAmount = order.amountUsd !== null;
+  // De una orden por monto que se rechazó no quedó ninguna cantidad, aunque el servidor diga cuánta sería.
+  const hasQuantity = order.quantity > 0 && !(byAmount && order.status === 'rejected');
   const quantity = hasQuantity ? formatQuantity(order.quantity, instrument.quantityPrecision) : '—';
   const price =
     order.filledPrice === null ? '—' : formatPrice(order.filledPrice, instrument.pricePrecision);
   const requested = order.amountUsd === null ? '—' : formatMoney(order.amountUsd);
-  const time = formatTime(order.createdAt, now);
-  const what =
+  const summary =
     order.status === 'filled' && hasQuantity && order.filledPrice !== null
       ? t('history.at', { quantity, price })
-      : order.amountUsd !== null
+      : byAmount
         ? requested
         : quantity;
   return {
@@ -58,10 +61,11 @@ export function historyRowView(order: Order, now?: number): HistoryRowView {
     symbol: order.symbol,
     buy,
     side: t(buy ? 'history.buy' : 'history.sell'),
+    close: !buy && !byAmount,
     requested,
     quantity,
     price,
-    time,
+    time: formatTime(order.createdAt, now),
     status: t(
       order.status === 'filled'
         ? 'history.filled'
@@ -73,6 +77,6 @@ export function historyRowView(order: Order, now?: number): HistoryRowView {
       order.status === 'rejected' && order.rejectReason
         ? rejectReasonMessage(order.rejectReason)
         : undefined,
-    summary: `${what} · ${time}`,
+    summary,
   };
 }

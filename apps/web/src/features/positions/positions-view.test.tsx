@@ -22,7 +22,7 @@ beforeEach(async () => {
   useMarketStore
     .getState()
     .applyTicks([{ symbol: 'BTCUSD', bid: 47_000, ask: 47_001, last: 47_000, ts: Date.now() }]);
-  page = await mount(<PositionsView isDesktop />);
+  page = await mount(<PositionsView isDesktop visible />);
 });
 
 afterEach(async () => {
@@ -34,13 +34,51 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it('si el cierre falla con la gráfica ampliada, la gráfica se reduce y se ve el aviso', async () => {
+/** Confirma el cierre y devuelve con qué responde el servidor. */
+async function confirmClose() {
   let answer: (result: ApiResult<Order>) => void = () => undefined;
   closePosition.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
   await page.pressTestId('position-close-BTCUSD');
   await page.pressTestId('position-confirm');
-  await act(async () => useUiStore.setState({ chartExpanded: true }));
-  await act(async () => answer({ ok: false, failure: { kind: 'network', reason: 'timeout' } }));
+  return (result: ApiResult<Order>) => act(async () => answer(result));
+}
+const TIMEOUT = { ok: false, failure: { kind: 'network', reason: 'timeout' } } as const;
+
+it('"Cerrar" pasa a ser "Cancelar" en el mismo botón, y cancelar devuelve el foco', async () => {
+  const button = page.byTestId('position-close-BTCUSD');
+  await page.pressTestId('position-close-BTCUSD');
+  expect(page.focusedTestId()).toBe('position-confirm');
+  expect(page.byTestId('position-cancel')).toBe(button);
+  await page.pressTestId('position-cancel');
+  expect(page.byTestId('position-confirm')).toBeUndefined();
+  expect(page.focusedTestId()).toBe('position-close-BTCUSD');
+});
+
+it('mientras envía, la confirmación sigue y no se puede cancelar', async () => {
+  const answer = await confirmClose();
+  await page.render(<PositionsView isDesktop visible={false} />);
+  expect(page.byTestId('position-confirm')?.textContent).toContain('Cerrando');
+  expect(page.byTestId('position-cancel')?.disabled).toBe(true);
+  await answer(TIMEOUT);
+  expect(page.byTestId('position-confirm')).toBeUndefined();
+});
+
+it('si la vista se oculta sin confirmar, deja de pedirlo', async () => {
+  await page.pressTestId('position-close-BTCUSD');
+  await page.render(<PositionsView isDesktop visible={false} />);
+  expect(page.byTestId('position-confirm')).toBeUndefined();
+});
+
+it('si el cierre falla con la gráfica ampliada o el panel plegado, el aviso vuelve a la vista', async () => {
+  const answer = await confirmClose();
+  await act(async () =>
+    useUiStore.setState({ chartExpanded: true, panelOpen: false, panelTab: 'history' }),
+  );
+  await answer(TIMEOUT);
   expect(page.byTestId('position-result')?.attributes.get('data-state')).toBe('error');
-  expect(useUiStore.getState().chartExpanded).toBe(false);
+  expect(useUiStore.getState()).toMatchObject({
+    chartExpanded: false,
+    panelOpen: true,
+    panelTab: 'positions',
+  });
 });

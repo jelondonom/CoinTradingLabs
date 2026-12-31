@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppView } from './app.js';
 import { TICKET_SECTION_ID } from './components/go-to-ticket.js';
 import { t } from './i18n/index.js';
+import { useHistoryStore } from './stores/history-store.js';
 import { useLeaderboardStore } from './stores/leaderboard-store.js';
 import { useSessionStore } from './stores/session-store.js';
 import { useUiStore } from './stores/ui-store.js';
@@ -24,7 +25,8 @@ vi.mock('./features/chart/price-chart.js', async () => {
 });
 
 const getLeaderboard = vi.hoisted(() => vi.fn(() => new Promise<never>(() => undefined)));
-vi.mock('./lib/api/index.js', () => ({ api: { getLeaderboard } }));
+const listOrders = vi.hoisted(() => vi.fn(() => new Promise<never>(() => undefined)));
+vi.mock('./lib/api/index.js', () => ({ api: { getLeaderboard, listOrders } }));
 
 let page: Awaited<ReturnType<typeof mount>>;
 const attribute = (testId: string, name: string) => page.byTestId(testId)?.attributes.get(name);
@@ -34,6 +36,8 @@ const visible = (testId: string) => page.visible(testId);
 beforeEach(async () => {
   chart.mounts = 0;
   getLeaderboard.mockClear();
+  listOrders.mockClear();
+  useHistoryStore.getState().reset();
   useUiStore.setState(useUiStore.getInitialState(), true);
   useSessionStore.setState(useSessionStore.getInitialState(), true);
   useLeaderboardStore.setState(useLeaderboardStore.getInitialState(), true);
@@ -106,5 +110,30 @@ describe('Columna derecha en escritorio', () => {
     await page.render(<AppView isDesktop />);
     expect(visible('ranking-cutoff-live')).toBe(true);
     expect(chart.mounts).toBe(1);
+  });
+});
+
+describe('Panel de abajo en escritorio', () => {
+  it('se pliega sin ninguna pestaña elegida, y una pestaña o el mismo botón lo abren', async () => {
+    expect(visible('positions-empty')).toBe(true);
+    for (const open of ['tab-positions', 'panel-toggle']) {
+      await page.pressTestId('panel-toggle');
+      expect(visible('positions-empty')).toBe(false);
+      expect(visible('tab-positions')).toBe(true);
+      expect(attribute('panel-toggle', 'aria-expanded')).toBe('false');
+      expect(attribute('tab-positions', 'aria-pressed')).toBe('false');
+      await page.pressTestId(open);
+      expect(visible('positions-empty')).toBe(true);
+      expect(attribute('tab-positions', 'aria-pressed')).toBe('true');
+    }
+    expect(chart.mounts).toBe(1);
+  });
+
+  it('plegado no pide el historial, aunque fuera la pestaña elegida', async () => {
+    useUiStore.setState({ panelTab: 'history', panelOpen: false });
+    await act(async () => useSessionStore.setState({ status: 'authenticated' }));
+    expect(listOrders).not.toHaveBeenCalled();
+    await page.pressTestId('panel-toggle');
+    expect(listOrders).toHaveBeenCalledTimes(1);
   });
 });
