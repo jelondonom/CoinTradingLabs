@@ -144,6 +144,8 @@ export type RateLimitConfig = {
   ordersPerMinute: number;
   /** Peticiones a `POST /orders` por cuenta en cada día UTC. */
   ordersPerDay: number;
+  /** Peticiones a `PUT /positions/:id/protection` por cuenta en cada minuto (D-42). */
+  protectionsPerMinute: number;
 };
 
 /** Intento de login en curso. */
@@ -166,6 +168,7 @@ export class TradingRateLimits {
   private readonly deviceFailures: RateLimitRule;
   private readonly ordersPerMinute: RateLimitRule;
   private readonly ordersPerDay: RateLimitRule;
+  private readonly protectionsPerMinute: RateLimitRule;
 
   constructor(
     private readonly limiter: RateLimiter,
@@ -187,6 +190,11 @@ export class TradingRateLimits {
       windowMs: MINUTE_MS,
     };
     this.ordersPerDay = { name: 'orders-day', limit: config.ordersPerDay, windowMs: DAY_MS };
+    this.protectionsPerMinute = {
+      name: 'protection-min',
+      limit: config.protectionsPerMinute,
+      windowMs: MINUTE_MS,
+    };
   }
 
   /**
@@ -291,6 +299,14 @@ export class TradingRateLimits {
     assertAllowed(
       await this.limiter.consume(this.ordersPerDay, accountId),
       'Llegaste al máximo de órdenes del día.',
+    );
+  }
+
+  /** Cuenta un cambio de stop loss o take profit. No gasta el cupo de órdenes (D-42). */
+  async consumeProtection(accountId: string): Promise<void> {
+    assertAllowed(
+      await this.limiter.consume(this.protectionsPerMinute, accountId),
+      'Demasiados cambios de stop loss o take profit en poco tiempo.',
     );
   }
 }

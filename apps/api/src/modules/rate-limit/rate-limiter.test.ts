@@ -163,6 +163,7 @@ describe('TradingRateLimits', () => {
     loginFailuresPerDevicePer15Min: 100,
     ordersPerMinute: 2,
     ordersPerDay: 3,
+    protectionsPerMinute: 2,
   };
   let devices = 0;
   /** Un dispositivo nuevo en cada intento: aquí se prueba el techo por IP. */
@@ -231,6 +232,7 @@ describe('TradingRateLimits: login por dispositivo y techo por IP (Gerente, 2026
     loginFailuresPerDevicePer15Min: 10,
     ordersPerMinute: 30,
     ordersPerDay: 1000,
+    protectionsPerMinute: 60,
   };
   const IP = '198.51.100.7';
 
