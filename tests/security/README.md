@@ -5,7 +5,7 @@ riesgos están en `docs/qa/plan.md`; los defectos, en `docs/qa/defectos.md`.
 
 | Archivo                                  | Qué prueba                                                                                                                                                                         | Necesita |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `payloads-v2.test.ts`                    | Payloads manipulados contra los esquemas v2 de login, orden, cierre y consulta de velas                                                                                            | Nada     |
+| `payloads-v2.test.ts`                    | Payloads manipulados contra los esquemas v2 de login, orden, cierre, stop loss y take profit, y consulta de velas                                                                  | Nada     |
 | `api-conformance.test.ts`                | La API real frente al contrato: rechaza con 400, sin tocar la base, lo que el contrato rechaza                                                                                     | Nada     |
 | `def-003.integration.test.ts`            | Regresión de DEF-003 (cerrado): una cantidad que no cabe en `DECIMAL(28,8)` responde 422, sin orden y auditada                                                                     | Postgres |
 | `login-device.integration.test.ts`       | R17 (D-23): límite de login por dispositivo (`coin_device`), techo por IP y tope de dispositivos conocidos                                                                         | Postgres |
