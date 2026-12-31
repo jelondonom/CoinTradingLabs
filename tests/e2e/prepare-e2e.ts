@@ -1,8 +1,9 @@
 /**
  * Prepara la base del E2E (lo llama el `globalSetup`, con `tsx` desde `@coin/api`):
- * recrea `coin_qa_e2e` con las migraciones, carga los instrumentos, abre una competencia, crea una
- * cuenta sintética por proyecto y por caso ("QA E2E <proyecto>-<caso>", sin datos personales) y
- * vacía Redis `/8`. Sin velas: con `FEED=mock`, market-data no lee las de Postgres (PR #91). Los códigos van a `coin-qa-e2e.codes.csv`, ignorado por git (G6).
+ * recrea `coin_qa_e2e` con las migraciones, carga los instrumentos, crea una competencia abierta y otra
+ * que empieza mañana, crea una cuenta sintética por proyecto y por caso ("QA E2E <proyecto>-<caso>", sin
+ * datos personales) y vacía Redis `/8`. Sin velas: con `FEED=mock`, market-data no lee las de Postgres
+ * (PR #91). Los códigos van a `coin-qa-e2e.codes.csv`, ignorado por git (G6).
  */
 import { writeFileSync } from 'node:fs';
 import { createDb } from '../../apps/api/src/db/prisma.js';
@@ -24,6 +25,7 @@ import {
 } from './e2e-env.js';
 
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
 assertLocal(ADMIN_URL);
 assertLocal(E2E_REDIS_URL);
@@ -34,21 +36,24 @@ const db = createDb(databaseUrl);
 try {
   await seedInstruments(db);
   const now = Date.now();
-  const competition = await db.competition.create({
-    data: {
-      name: 'QA E2E',
-      startsAt: new Date(now - MINUTE),
-      endsAt: new Date(now + 24 * 60 * MINUTE),
-      initialBalance: '100000.00',
-    },
-  });
+  const openCompetition = (name: string, startsAt: number) =>
+    db.competition.create({
+      data: {
+        name,
+        startsAt: new Date(startsAt),
+        endsAt: new Date(startsAt + DAY),
+        initialBalance: '100000.00',
+      },
+    });
+  const competition = await openCompetition('QA E2E', now - MINUTE);
+  const notStarted = await openCompetition('QA E2E sin empezar', now + DAY);
   const lines = ['key,code'];
   for (const project of PROJECTS) {
     for (const accountCase of ACCOUNT_CASES) {
       const key = accountKey(project, accountCase);
       const code = generateEnrollmentCode();
       await createAccount(db, {
-        competitionId: competition.id,
+        competitionId: (accountCase === 'early' ? notStarted : competition).id,
         displayName: `QA E2E ${key}`,
         enrollmentCode: code,
         now: new Date(now),

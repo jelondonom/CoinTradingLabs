@@ -21,7 +21,7 @@ export const CODES_FILE = fileURLToPath(new URL('./coin-qa-e2e.codes.csv', impor
 
 /**
  * Cuentas que crea el `globalSetup`: una por caso y por proyecto, para que no se crucen. `feed` es la
- * del E2E de Q10 (`feed-down.q10.ts`).
+ * del E2E de Q10 (`feed-down.q10.ts`). `early` está en una competencia que todavía no empieza.
  */
 export const ACCOUNT_CASES = [
   'flow',
@@ -36,6 +36,9 @@ export const ACCOUNT_CASES = [
   'target',
   'side',
   'figures',
+  'double-tap',
+  'network',
+  'early',
 ] as const;
 export type AccountCase = (typeof ACCOUNT_CASES)[number];
 export const PROJECTS = ['mobile', 'desktop'] as const;

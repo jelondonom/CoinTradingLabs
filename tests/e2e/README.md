@@ -14,6 +14,8 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 |                        | Venta parcial: la posición queda abierta y más pequeña                                                                             |
 |                        | Cancelar una compra o un cierre no envía nada; los montos rápidos escriben el monto                                                |
 |                        | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
+|                        | Doble toque en "Confirmar", "50.000" en el monto y comprar antes de la hora (DEF-014, DEF-016 y DEF-017)                           |
+| `connection.spec.ts`   | Una conexión que se muere sin avisar, o una nueva que no contesta: la web cambia a otra en un minuto (DEF-015)                     |
 | `symbols.spec.ts`      | Buscar y elegir otro símbolo: la cabecera, la gráfica, el ticket y la orden pasan a él                                             |
 | `terminal.spec.ts`     | Barra derecha: cambia de pestaña, se oculta, y "Operar" trae el ticket con el foco del teclado                                     |
 |                        | Cambio de 24 h: el precio contra `open24h`, en la cabecera y en las 31 filas; sin resumen no hay número                            |
@@ -111,8 +113,8 @@ pnpm --filter @coin/qa e2e
 
 El `globalSetup` arma un entorno propio y lo borra al terminar, aunque una prueba falle:
 
-1. `prepare-e2e.ts`: base `coin_qa_e2e`, una cuenta sintética por proyecto y por caso
-   ("QA E2E mobile-flow", sin datos personales) y Redis `/8` vacío.
+1. `prepare-e2e.ts`: base `coin_qa_e2e`, una competencia abierta y otra que empieza mañana, una cuenta
+   sintética por proyecto y por caso ("QA E2E mobile-flow", sin datos personales) y Redis `/8` vacío.
    Los códigos van a `coin-qa-e2e.codes.csv`, ignorado por git (G6).
 2. La API en el puerto 3100, market-data en el 3101 con `FEED=mock` y semilla fija, y la web con
    Vite en el 5273. No choca con `pnpm dev` (3000, 3001 y 5173). Con el feed simulado no hay
