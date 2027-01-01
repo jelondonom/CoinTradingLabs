@@ -206,7 +206,6 @@ test('DEF-016: "50.000" en el monto son cincuenta mil, como los escribe la app',
   await expectAmount('2500,50', 2500.5);
   await expectAmount('2500.50', 2500.5);
 
-  test.fail(true, 'DEF-016: el punto de los miles se toma como decimal');
   await expectAmount('50.000', 50_000);
   await expectAmount('1.000,50', 1000.5);
 });
