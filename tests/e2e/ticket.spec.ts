@@ -1,7 +1,7 @@
 /**
  * Casos aparte del flujo (`docs/qa/data-testid.md`): el monto mínimo (Q9), la venta parcial
  * (`docs/qa/plan.md` §4.4), cancelar, el invitado y lo que le pasó a alguien que nunca había visto la
- * app (DEF-014, DEF-016 y DEF-017 de `docs/qa/defectos.md`).
+ * app (DEF-014, DEF-016, DEF-017 y DEF-021 de `docs/qa/defectos.md`).
  */
 import { randomUUID } from 'node:crypto';
 import { MIN_ORDER_USD, orderSchema } from '@coin/shared';
@@ -220,4 +220,30 @@ test('DEF-017: antes de la hora, el rechazo habla de la competencia y no del sí
 
   test.fail(true, 'DEF-017: dice "Este símbolo no está disponible", con todos los símbolos');
   await expect(result).toContainText(/competencia/i, { timeout: 2_000 });
+});
+
+test('DEF-021: al cerrar una posición, el aviso dice cuánto se ganó o se perdió', async ({
+  page,
+}, testInfo) => {
+  await login(page, codeOf(testInfo, 'result'));
+  await expect(await buyAmount(page, testInfo, '1000')).toHaveAttribute('data-state', 'success');
+  await showPanel(page, testInfo, 'positions');
+  await page.getByTestId(`position-close-${SYMBOL}`).click();
+  await page.getByTestId('position-confirm').click();
+  const result = page.getByTestId('position-result');
+  await expect(result).toHaveAttribute('data-state', 'success');
+
+  // Con una sola compra y un solo cierre, el resultado de la cuenta es el de esta posición.
+  const { realizedPnl } = (await getAccount(page)).account;
+  const amount = Math.abs(realizedPnl).toLocaleString('es-CO', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  test.fail(true, 'DEF-021: solo dice cuánto se recibió');
+  // El monto suelto: que no sea el final de otro número, como el precio.
+  await expect(result).toContainText(new RegExp(`(?<![\\d.,])${amount}(?!\\d)`), {
+    timeout: 2_000,
+  });
+  if (realizedPnl !== 0)
+    await expect(result).toContainText(realizedPnl < 0 ? /−|perd/i : /\+|gan/i);
 });

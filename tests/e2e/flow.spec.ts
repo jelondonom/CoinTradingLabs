@@ -93,19 +93,23 @@ test('pasos 1 a 7: entrar, gráfica, comprar, P&L vivo, cerrar, cuadrar la cuent
     await expect(me).not.toHaveAttribute('data-state', /./);
 
     // La fila propia del top y "Tu puesto" muestran el mismo puesto que `me` en GET /leaderboard.
-    // El ranking en vivo se mueve con los precios y tiene caché (D-25): se compara hasta que coincide.
+    // El ranking se mueve con los precios, y la web lo pide cada 30 a 35 s (`refresh-policy.ts`): si el
+    // puesto cambia justo después de un pedido, eso tarda en verse. Se compara hasta que coincide.
     const mine = page.locator('[data-testid^="ranking-row-"][data-me="true"]');
     await expect(mine).toHaveCount(1);
     await expect
-      .poll(async () => {
-        const board = await getLeaderboard(page);
-        const rowRank = (await mine.getAttribute('data-testid'))?.replace('ranking-row-', '');
-        // El elemento de "Tu puesto" cuyo texto es solo el puesto ("#3"); el retorno va aparte.
-        const meRank = await me.getByText(/^#\d+$/).textContent();
-        return (
-          board.me !== null && rowRank === String(board.me.rank) && meRank === `#${board.me.rank}`
-        );
-      })
+      .poll(
+        async () => {
+          const board = await getLeaderboard(page);
+          const rowRank = (await mine.getAttribute('data-testid'))?.replace('ranking-row-', '');
+          // El elemento de "Tu puesto" cuyo texto es solo el puesto ("#3"); el retorno va aparte.
+          const meRank = await me.getByText(/^#\d+$/).textContent();
+          return (
+            board.me !== null && rowRank === String(board.me.rank) && meRank === `#${board.me.rank}`
+          );
+        },
+        { timeout: 40_000 },
+      )
       .toBe(true);
   });
 
@@ -135,4 +139,29 @@ test('un código que no existe muestra el error unauthorized', async ({ page }) 
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('login-error')).toHaveAttribute('data-error-code', 'unauthorized');
   await expect(page).toHaveURL(/\/ingreso/);
+});
+
+test('DEF-018: pegar el mensaje completo de la invitación también entra', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/ingreso');
+  const field = page.getByTestId('login-code');
+  // El código va después de la letra 64, donde el campo corta lo que se pega.
+  const message =
+    'Hola, quedaste en la prueba de COIN Trading Labs, este sábado de 3 a 5 de la tarde. ' +
+    `Tu código es ${codeOf(testInfo, 'flow')} y es solo tuyo: no lo compartas.`;
+  // Como pega el navegador: primero avisa y, si la web no lo atiende, escribe el texto. Sin tocar el
+  // portapapeles del equipo.
+  await field.evaluate((input, text) => {
+    input.focus();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    const paste = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    if (input.dispatchEvent(paste)) document.execCommand('insertText', false, text);
+  }, message);
+  await expect(field).not.toHaveValue('');
+  await page.getByTestId('login-submit').click();
+
+  test.fail(true, 'DEF-018: "Ese código no es válido"');
+  await expect(page).not.toHaveURL(/\/ingreso/, { timeout: 5_000 });
 });

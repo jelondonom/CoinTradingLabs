@@ -21,9 +21,13 @@
 | DEF-012 | Baja                            | Web         | Cerrado (2026-12-29)                  | En celular, con la letra muy grande, la confirmación de la compra se corta a la derecha     |
 | DEF-013 | Baja                            | Web         | Cerrado (2026-12-30)                  | Con los paneles de indicadores bajos, la leyenda tapa el logo de TradingView                |
 | DEF-014 | Media                           | Web         | Cerrado (2026-12-31)                  | En iPhone, un doble toque en "Confirmar" abre Ranking y tapa el aviso de la compra          |
-| DEF-015 | Alta (falta probar en teléfono) | Web         | Abierto (2026-12-31)                  | Si la conexión se muere sin avisar, la app sigue diciendo "En vivo" con el precio quieto    |
+| DEF-015 | Alta                            | Web         | Abierto (2026-12-31)                  | Si la conexión se muere sin avisar, la app sigue diciendo "En vivo" con el precio quieto    |
 | DEF-016 | Media                           | Web         | Abierto (2026-12-31)                  | El punto de los miles se lee como decimal: "50.000" compra 50 USD                           |
 | DEF-017 | Media                           | Web         | Abierto (2026-12-31)                  | Antes de la hora y después del cierre, la app dice que el símbolo no está disponible        |
+| DEF-018 | Media                           | Web         | Abierto (2026-12-31)                  | Pegar el mensaje completo de la invitación da "Ese código no es válido"                     |
+| DEF-019 | Media                           | Web         | Abierto (2026-12-31)                  | "Atrás" desde Ranking saca de la app, y recargar vuelve siempre a BTCUSD en 1m              |
+| DEF-020 | Media                           | Web         | Abierto (2026-12-31)                  | Posiciones no muestra cómo vender una parte: solo ofrece cerrar todo                        |
+| DEF-021 | Baja                            | Web         | Abierto (2026-12-31)                  | Al cerrar una posición, el aviso no dice si se ganó o se perdió                             |
 
 Probado el 2026-11-16 sobre la rama `feat/api-engine-v0` (commit `9dc48f8`). Vuelto a probar el
 mismo día sobre `main` (commit `ed77101`), ya con el motor integrado: los dos seguían abiertos.
@@ -43,9 +47,10 @@ anterior (`37e6a22`); el de DEF-010, solo en celular, que es donde aplica. El CI
 `6ccf5f0` está en verde, con el E2E. En `tests/`, el PR #140 solo borró las tres líneas
 `test.fail(…)` (D-21).
 
-DEF-015, DEF-016 y DEF-017 salieron de la prueba de "usuario nuevo" del 2026-12-31: la misión del
-simulacro (`plan-simulacro.md`) hecha como alguien que nunca vio la app, a 360×740 y 1280×800, en oscuro
-y en claro, con la web compilada y `FEED=live`. El código era el de `main` en `e477779`.
+DEF-015 a DEF-021 salieron de la prueba de "usuario nuevo" del 2026-12-31: la misión del simulacro
+(`plan-simulacro.md`) hecha como alguien que nunca vio la app, a 360×740 y 1280×800, en oscuro y en claro,
+con la web compilada y `FEED=live`. El código era el de `main` en `e477779`. Los siete se corrigen antes del
+piloto del 23 de enero (Gerente, QA16, 2026-12-31).
 
 ## DEF-001: el redondeo a centavos por orden crea dinero
 
@@ -586,8 +591,8 @@ no hay paneles.
 
 ## DEF-015: si la conexión se muere sin avisar, la app sigue diciendo "En vivo" con el precio quieto
 
-- **Severidad**: Alta, por confirmar en un teléfono real (propuesta de QA). Se compra mirando un precio viejo, y
-  la compra no aparece en Posiciones ni en el saldo: invita a comprar otra vez.
+- **Severidad**: Alta (Gerente, QA15, 2026-12-31). Se compra mirando un precio viejo, y la compra no aparece en
+  Posiciones ni en el saldo: invita a comprar otra vez.
 - **Lo halló**: QA, el 2026-12-31, al simular dos pasos de la misión: pasar de Wi-Fi a datos y volver de la
   pantalla bloqueada.
 - **Responsable de corregir**: Agente Frontend Terminal.
@@ -685,3 +690,101 @@ disponible para operar ahora."
 
 **Para cerrarlo**: basta un texto que sirva para los dos motivos. Avisar antes de comprar, con la hora, pide un
 dato nuevo en el contrato: lo decide el Gerente. Quien lo corrija borra la línea `test.fail(…)` (D-21).
+
+## DEF-018: pegar el mensaje completo de la invitación da "Ese código no es válido"
+
+- **Severidad**: Media (propuesta de QA). Es el primer paso de todos, y el aviso no dice qué hacer. A los 10
+  intentos fallidos en 15 minutos, ese equipo tiene que esperar.
+- **Lo halló**: QA, el 2026-12-31.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/features/auth/login-screen.tsx:31`, con `main` en `66b918f`. La web manda el texto
+  tal como llega. Además, el campo tiene `maxLength={64}` (línea 87): de un mensaje largo solo queda el comienzo, y el
+  código puede no alcanzar a entrar.
+
+**Pasos**
+
+1. Copiar entero el mensaje que trae el código.
+2. Pegarlo en "Código de inscripción" y tocar "Entrar".
+
+**Resultado esperado**: entra. En el mensaje hay un solo texto con la forma `XXXXX-XXXXX`.
+
+**Resultado real**: "Ese código no es válido. Revísalo e intenta de nuevo."
+
+**Evidencia**: `tests/e2e/flow.spec.ts`, caso `DEF-018` con `test.fail`. Pega un mensaje con el código después
+de la letra 64.
+
+**Para cerrarlo**: sacar el código del texto pegado antes de que el campo lo corte. Si no trae uno solo, decir
+"Pega solo el código". Quien lo corrija borra la línea `test.fail(…)` (D-21).
+
+**Mientras tanto**: en el piloto y el simulacro, el código va solo, en un mensaje aparte (QA17).
+
+## DEF-019: "Atrás" desde Ranking saca de la app, y recargar vuelve siempre a BTCUSD en 1m
+
+- **Severidad**: Media (propuesta de QA). No se pierde nada de la cuenta. Pero en el celular "Atrás" es la forma
+  normal de volver, y al recargar el ticket queda en otro símbolo sin avisar.
+- **Lo halló**: QA, el 2026-12-31.
+- **Responsable de corregir**: Agente Frontend Terminal. La temporalidad está en `chart-store.ts`, de Gráficas.
+- **Dónde**: con `main` en `66b918f`. `apps/web/src/stores/ui-store.ts:58` cambia de sección sin dejarla en el
+  historial del navegador. El símbolo (`ui-store.ts:57`) y la temporalidad (`chart-store.ts:177`) no se guardan.
+
+**Pasos**
+
+1. En celular, entrar con el código, tocar "Ranking" y presionar "Atrás".
+2. Aparte, en los dos tamaños: elegir AAPL y 5m, y recargar.
+
+**Resultado esperado**: el paso 1 vuelve a la terminal. En el 2 siguen AAPL y 5m.
+
+**Resultado real**: el paso 1 sale de la app, a lo que había antes en el navegador. El 2 vuelve a BTCUSD en 1m,
+con el ticket en BTCUSD.
+
+**Evidencia**: `tests/e2e/terminal.spec.ts`, dos casos `DEF-019` con `test.fail`; el de "Atrás", solo en celular.
+
+**Para cerrarlo**: quien corrija cada parte borra la línea `test.fail(…)` de su caso (D-21).
+
+## DEF-020: Posiciones no muestra cómo vender una parte: solo ofrece cerrar todo
+
+- **Severidad**: Media (propuesta de QA). Vender una parte es el paso 2 de la misión, y quien no lo encuentra
+  cierra todo.
+- **Lo halló**: QA, el 2026-12-31.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/features/positions/positions-view.tsx:132`, con `main` en `66b918f`: el único botón
+  de la fila cierra todo.
+
+**Pasos**
+
+1. Comprar 1.000 USD de BTCUSD y abrir "Posiciones".
+2. Buscar cómo vender solo la mitad.
+
+**Resultado esperado**: desde la posición se llega a vender una parte.
+
+**Resultado real**: el único botón vende todo. Para vender una parte hay que volver a "Operar", escribir un
+monto en dólares y tocar "Vender", y nada lo dice.
+
+**Evidencia**: a mano. Todavía no tiene prueba automática: depende de cómo lo resuelva Frontend.
+
+**Para cerrarlo**: puede bastar un botón que abra el ticket en ese símbolo. Si lleva un nombre nuevo, se le avisa
+al Gerente, y QA escribe la prueba con él.
+
+## DEF-021: al cerrar una posición, el aviso no dice si se ganó o se perdió
+
+- **Severidad**: Baja (propuesta de QA). Los números son correctos. Falta el que la persona espera.
+- **Lo halló**: QA, el 2026-12-31.
+- **Responsable de corregir**: Agente Frontend Terminal.
+- **Dónde**: `apps/web/src/features/positions/close-result.ts:33`, con `main` en `66b918f`: el aviso usa el texto de
+  cualquier venta (`ticket.sold`, en `result-view.ts:85`).
+
+**Pasos**
+
+1. Comprar 1.000 USD de BTCUSD, abrir "Posiciones" y cerrar.
+2. Leer el aviso.
+
+**Resultado esperado**: el aviso dice cuánto se ganó o se perdió, por ejemplo "Perdiste 1,84 USD".
+
+**Resultado real**: "Posición cerrada", con la cantidad, el precio y lo que se recibió. El historial marca
+"Cierre", pero tampoco dice el resultado.
+
+**Evidencia**: `tests/e2e/ticket.spec.ts`, caso `DEF-021` con `test.fail`. Compara el aviso con el P&L realizado de
+`GET /account`, en una cuenta con una sola compra y un solo cierre.
+
+**Para cerrarlo**: el contrato no trae el resultado de cada cierre, pero la web lo puede calcular: lo que recibió
+menos lo que costó. Quien lo corrija borra la línea `test.fail(…)` (D-21).
