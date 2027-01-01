@@ -18,7 +18,8 @@
   [paneles, leyenda y objetos](#paneles-leyenda-y-objetos-de-la-v10) y 11 de la
   [terminal](#terminal-de-la-v10). Cada dueño los aplica con su pieza. Los 48 nombres de V0.1 siguen
   igual; el rediseño no los cambia. El 2026-12-31 aprobó 9 más: 7 de Gráficas para los dibujos,
-  `indicator-options-<id>-<n>`, también de Gráficas, y `panel-toggle`, de Frontend. En total son 96.
+  `indicator-options-<id>-<n>`, también de Gráficas, y `panel-toggle`, de Frontend. El 2027-01-01 aprobó
+  `position-part-<parte>`, de Frontend (G18). En total son 97.
 - QA mantiene esta lista; la aplica el dueño de cada pantalla (`docs/web/propiedad.md`). Un nombre, un
   atributo o un valor de `data-state` no se cambia ni se borra sin avisar al Gerente, para que QA
   actualice este archivo.
@@ -276,20 +277,25 @@ del Gerente, 2026-12-10). Revisado contra `main` el 2026-12-12 (PR #73): `ticket
 
 ### Posiciones
 
-| `data-testid`              | Qué es                                                 | Atributos                                | Propuso       |
-| -------------------------- | ------------------------------------------------------ | ---------------------------------------- | ------------- |
-| `position-row-<símbolo>`   | Fila de una posición abierta                           | —                                        | Frontend      |
-| `position-pnl-<símbolo>`   | P&L de esa posición                                    | `data-value`                             | Frontend      |
-| `position-close-<símbolo>` | Botón "Cerrar" de esa posición                         | —                                        | Frontend      |
-| `position-confirm`         | Botón "Confirmar" de la ventana que confirma el cierre | —                                        | Frontend (F7) |
-| `position-cancel`          | Botón "Cancelar" de esa ventana                        | —                                        | Frontend (F7) |
-| `position-result`          | Mensaje de resultado del cierre                        | `data-state`; `data-error-code` si falla | Frontend (F7) |
-| `positions-empty`          | Mensaje de "sin posiciones"                            | —                                        | QA            |
+| `data-testid`              | Qué es                                                 | Atributos                                | Propuso        |
+| -------------------------- | ------------------------------------------------------ | ---------------------------------------- | -------------- |
+| `position-row-<símbolo>`   | Fila de una posición abierta                           | —                                        | Frontend       |
+| `position-pnl-<símbolo>`   | P&L de esa posición                                    | `data-value`                             | Frontend       |
+| `position-close-<símbolo>` | Botón "Cerrar" de esa posición                         | —                                        | Frontend       |
+| `position-confirm`         | Botón "Confirmar" de la ventana que confirma el cierre | —                                        | Frontend (F7)  |
+| `position-cancel`          | Botón "Cancelar" de esa ventana                        | —                                        | Frontend (F7)  |
+| `position-part-<parte>`    | Cuánto se vende al confirmar: `25`, `50`, `75` o `100` | `aria-pressed`: `true` en la elegida     | Frontend (G18) |
+| `position-result`          | Mensaje de resultado del cierre                        | `data-state`; `data-error-code` si falla | Frontend (F7)  |
+| `positions-empty`          | Mensaje de "sin posiciones"                            | —                                        | QA             |
 
 `position-result` (F7): el resultado de `POST /positions/:id/close` (D-31), como `ticket-result`
 para una orden. Revisado contra `main` el 2026-12-12 (PR #81): `data-state` es `success` o `error`,
 igual que `ticket-result`, y `data-error-code` lleva el código crudo cuando falla. El E2E lo lee en el
 paso 5.
+
+`position-part-<parte>` (G18, Gerente, 2027-01-01): el porcentaje de la posición, en la franja de "Cerrar". Al
+abrir está marcado `position-part-100`, que es "Todo", y siempre hay uno solo marcado. Llega con la corrección de
+DEF-020.
 
 ### Historial
 
