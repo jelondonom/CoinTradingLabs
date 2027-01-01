@@ -72,6 +72,8 @@ stop loss (SL) y un take profit (TP), y al dispararse venden toda la posición.
 
 - **Orden:** las propiedades de QA entran antes que el PR del disparo del Backend, con `it.fails` en lo que el
   motor todavía no cumple.
+- **Escritas el 2026-12-31**, menos la carga en staging y la pantalla: `tests/properties/protection.test.ts`,
+  `tests/security/` y [`tests/protection/`](../../tests/protection/README.md). El disparo queda con `it.fails`.
 - **Señales de multicuentas (S1 a S4):** si el precio cruza una línea popular, muchas cuentas venden en el
   mismo segundo sin ponerse de acuerdo. Las cuatro señales miran solo las órdenes que envió una persona; los
   cierres automáticos, que se reconocen por `trigger`, se cuentan aparte. El cambio entra cuando la base

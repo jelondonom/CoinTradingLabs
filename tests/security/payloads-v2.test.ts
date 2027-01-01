@@ -1,7 +1,7 @@
 /**
  * Payloads manipulados contra los esquemas del contrato v2 (`@coin/shared`): login, orden,
- * cierre de posición y consulta de velas. Cada propiedad dice qué acepta el contrato, comprueba
- * que lo demás se rechaza y que lo aceptado nunca trae campos que fija el servidor.
+ * cierre de posición, stop loss y take profit, y consulta de velas. Cada propiedad dice qué acepta el
+ * contrato, comprueba que lo demás se rechaza y que lo aceptado nunca trae campos que fija el servidor.
  * No necesita base de datos ni servidor.
  */
 import {
@@ -13,6 +13,7 @@ import {
   closePositionRequestSchema,
   loginRequestSchema,
   placeOrderRequestSchema,
+  positionProtectionRequestSchema,
 } from '@coin/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -27,6 +28,7 @@ import {
   clientSetFieldsArb,
   fakeSymbolArb,
   intervalArb,
+  lineKeyArb,
   loginCodeArb,
   positiveNumberArb,
   queryLimitArb,
@@ -34,6 +36,7 @@ import {
   symbolArb,
   uuidArb,
   validOrderArb,
+  validProtectionArb,
   withoutKey,
 } from './payload-arbitraries.js';
 
@@ -235,6 +238,31 @@ describe('cierre de posición (`closePositionRequestSchema`)', () => {
       fc.property(badUuidArb, (clientOrderId) => {
         expectRejected(closePositionRequestSchema, { clientOrderId });
         expectRejected(closePositionRequestSchema, {});
+      }),
+      RUNS,
+    );
+  });
+});
+
+describe('stop loss y take profit (`positionProtectionRequestSchema`)', () => {
+  it('LP1: pasan las dos líneas, cada una un precio o `null`; lo demás se descarta', () => {
+    fc.assert(
+      fc.property(validProtectionArb, clientSetFieldsArb, (lines, extra) => {
+        const result = positionProtectionRequestSchema.safeParse({ ...extra, ...lines });
+        expect(result.success).toBe(true);
+        if (result.success) expect(result.data).toEqual(lines);
+      }),
+      RUNS,
+    );
+  });
+
+  it('LP2: rechaza una línea que no viene o que no es un número positivo y finito', () => {
+    // `null` sí vale: quita la línea.
+    const badLineArb = badPositiveNumberArb.filter((value) => value !== null);
+    fc.assert(
+      fc.property(validProtectionArb, lineKeyArb, badLineArb, (lines, key, bad) => {
+        expectRejected(positionProtectionRequestSchema, { ...lines, [key]: bad });
+        expectRejected(positionProtectionRequestSchema, withoutKey(lines, key));
       }),
       RUNS,
     );

@@ -6,6 +6,7 @@ export default defineConfig({
       'properties/**/*.test.ts',
       'indicators/**/*.test.ts',
       'security/**/*.test.ts',
+      'protection/**/*.test.ts',
       'audit/**/*.test.ts',
       'load/**/*.test.ts',
     ],

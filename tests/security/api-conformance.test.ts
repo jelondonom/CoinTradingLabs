@@ -10,11 +10,22 @@
  * (eso lo cubre O8 en `payloads-v2.test.ts`).
  */
 import { randomUUID } from 'node:crypto';
-import { loginRequestSchema, placeOrderRequestSchema } from '@coin/shared';
+import {
+  loginRequestSchema,
+  placeOrderRequestSchema,
+  positionProtectionPath,
+  positionProtectionRequestSchema,
+} from '@coin/shared';
 import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sessionHeaders, startApi, trackingDb, type Api } from './api-harness.js';
-import { RUNS, anyJsonArb, loginCodeArb, orderBodyArb } from './payload-arbitraries.js';
+import {
+  RUNS,
+  anyJsonArb,
+  loginCodeArb,
+  orderBodyArb,
+  protectionBodyArb,
+} from './payload-arbitraries.js';
 
 const { db, touched } = trackingDb();
 let app: Api;
@@ -32,10 +43,15 @@ function onTheWire(body: unknown): unknown {
   return JSON.parse(JSON.stringify(body));
 }
 
-async function post(url: string, body: unknown, headers: Record<string, string> = {}) {
+async function send(
+  method: 'POST' | 'PUT',
+  url: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+) {
   touched.length = 0;
   const response = await app.inject({
-    method: 'POST',
+    method,
     url,
     headers: { 'content-type': 'application/json', ...headers },
     payload: JSON.stringify(body),
@@ -63,13 +79,30 @@ describe('POST /orders', () => {
     await fc.assert(
       fc.asyncProperty(orderBodyArb, async (body) => {
         const accepted = placeOrderRequestSchema.safeParse(onTheWire(body)).success;
-        const result = await post('/orders', body, session);
+        const result = await send('POST', '/orders', body, session);
         if (accepted) {
           expect(result.reachedDb).toBe(true);
         } else {
           expect(result.status).toBe(400);
           expect(result.reachedDb).toBe(false);
         }
+      }),
+      RUNS,
+    );
+  });
+});
+
+describe('PUT /positions/:id/protection', () => {
+  const session = sessionHeaders(randomUUID(), randomUUID());
+
+  it('A3: rechaza con 400 y sin tocar la base lo que el contrato rechaza; deja pasar lo demás', async () => {
+    const url = positionProtectionPath(randomUUID());
+    await fc.assert(
+      fc.asyncProperty(protectionBodyArb, async (body) => {
+        const accepted = positionProtectionRequestSchema.safeParse(onTheWire(body)).success;
+        const result = await send('PUT', url, body, session);
+        expect(result.reachedDb).toBe(accepted);
+        if (!accepted) expect(result.status).toBe(400);
       }),
       RUNS,
     );
@@ -83,7 +116,7 @@ describe('POST /auth/login', () => {
         anyJsonArb.filter((value) => typeof value !== 'string'),
         async (code) => {
           for (const body of [{ code }, {}]) {
-            const result = await post('/auth/login', body);
+            const result = await send('POST', '/auth/login', body);
             expect(result.status).toBe(400);
             expect(result.reachedDb).toBe(false);
           }
@@ -97,7 +130,7 @@ describe('POST /auth/login', () => {
     await fc.assert(
       fc.asyncProperty(loginCodeArb, async (code) => {
         const accepted = loginRequestSchema.safeParse(onTheWire({ code })).success;
-        const result = await post('/auth/login', { code });
+        const result = await send('POST', '/auth/login', { code });
         expect(result.reachedDb).toBe(accepted);
         if (!accepted) {
           expect(result.status).toBe(400);

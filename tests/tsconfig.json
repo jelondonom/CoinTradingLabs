@@ -4,5 +4,14 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["properties", "indicators", "security", "audit", "load", "e2e", "vitest.config.ts"]
+  "include": [
+    "properties",
+    "indicators",
+    "security",
+    "protection",
+    "audit",
+    "load",
+    "e2e",
+    "vitest.config.ts"
+  ]
 }
