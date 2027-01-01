@@ -64,6 +64,9 @@ Una señal es un indicio, no una prueba: trae cuentas, órdenes y horas para una
 | S3    | Bot o abuso del mínimo           | 20 órdenes o más de 10 a 11 USD; o 30 seguidas con intervalos que varían menos del 10 % |
 | S4    | Órdenes tras una caída del feed  | Ejecutadas 60 s o menos después de un rechazo `stale_price` del mismo símbolo           |
 
+- Las cuatro miran solo las órdenes que envió una persona. Los cierres por stop loss y take profit (D-42) no
+  cuentan: si el precio cruza una línea popular, muchas cuentas venden a la vez sin ponerse de acuerdo.
+  `automaticCloses` los da aparte, por símbolo y por línea.
 - Los umbrales (`PROVISIONAL_THRESHOLDS`) se ajustan con los datos del simulacro, que pasó a V1.0 (Gerente, 2026-12-17): en V0.1 siguen siendo provisionales. Hasta entonces, en
   un símbolo popular S1, S2 y S4 pueden marcar a cuentas que solo coinciden.
 - La IP no es señal: casi todos usan el Wi-Fi de EAFIT (D-23). Las señales por dispositivo esperan a
