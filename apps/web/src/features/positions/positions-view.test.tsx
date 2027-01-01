@@ -12,6 +12,8 @@ import { PositionsView } from './positions-view.js';
 
 const closePosition = vi.hoisted(() => vi.fn<() => Promise<ApiResult<Order>>>());
 vi.mock('../../lib/api/index.js', () => ({ api: { closePosition } }));
+const checkAccountFeed = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/ws/account-feed.js', () => ({ checkAccountFeed }));
 
 let page: Awaited<ReturnType<typeof mount>>;
 
@@ -61,6 +63,14 @@ it('mientras envía, la confirmación sigue y no se puede cancelar', async () =>
   expect(page.byTestId('position-cancel')?.disabled).toBe(true);
   await answer(TIMEOUT);
   expect(page.byTestId('position-confirm')).toBeUndefined();
+});
+
+it('con la respuesta, revisa la conexión que quita la fila (DEF-015)', async () => {
+  checkAccountFeed.mockReset();
+  const answer = await confirmClose();
+  expect(checkAccountFeed).not.toHaveBeenCalled();
+  await answer(TIMEOUT);
+  expect(checkAccountFeed).toHaveBeenCalledTimes(1);
 });
 
 it('si la vista se oculta sin confirmar, deja de pedirlo', async () => {

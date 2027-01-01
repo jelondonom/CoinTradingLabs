@@ -1,37 +1,8 @@
 import type { MarketServerMessage } from '@coin/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  createMarketSocket,
-  retryDelay,
-  type SocketLike,
-  type SocketState,
-} from './market-socket.js';
-
-class FakeSocket implements SocketLike {
-  readyState = 0;
-  sent: unknown[] = [];
-  onopen: SocketLike['onopen'] = null;
-  onmessage: SocketLike['onmessage'] = null;
-  onclose: SocketLike['onclose'] = null;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data));
-  }
-
-  close(): void {
-    this.readyState = 3;
-    this.onclose?.({});
-  }
-
-  open(): void {
-    this.readyState = 1;
-    this.onopen?.({});
-  }
-
-  receive(data: unknown): void {
-    this.onmessage?.({ data: typeof data === 'string' ? data : JSON.stringify(data) });
-  }
-}
+import { FakeSocket } from '../../testing/fake-socket.js';
+import type { SocketState } from './live-socket.js';
+import { createMarketSocket } from './market-socket.js';
 
 function setup() {
   const sockets: FakeSocket[] = [];
@@ -50,18 +21,6 @@ function setup() {
   });
   return { client, sockets, states, messages };
 }
-
-describe('retryDelay', () => {
-  it('crece de forma exponencial hasta un tope', () => {
-    expect(retryDelay(1, () => 1)).toBe(500);
-    expect(retryDelay(3, () => 1)).toBe(2000);
-    expect(retryDelay(20, () => 1)).toBe(8000);
-  });
-
-  it('aplica variación aleatoria entre la mitad y el total', () => {
-    expect(retryDelay(3, () => 0)).toBe(1000);
-  });
-});
 
 describe('createMarketSocket', () => {
   beforeEach(() => {
@@ -127,14 +86,6 @@ describe('createMarketSocket', () => {
     vi.advanceTimersByTime(500);
     sockets[1]?.open();
     expect(sockets[1]?.sent).toEqual([expected]);
-  });
-
-  it('cierra la conexión si el servidor queda en silencio', () => {
-    const { sockets, states } = setup();
-    sockets[0]?.open();
-    vi.advanceTimersByTime(60_000);
-    expect(sockets[0]?.sent).toContainEqual({ type: 'ping' });
-    expect(states.at(-1)).toBe('reconnecting');
   });
 
   it('no reconecta después de close()', () => {

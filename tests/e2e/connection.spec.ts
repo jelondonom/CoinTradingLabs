@@ -88,7 +88,6 @@ test('DEF-015: una conexión que se muere sin avisar se cambia por otra en un mi
   await showPanel(page, testInfo, 'positions');
   const before = { ...network.opened };
 
-  test.fail(true, 'DEF-015: la web espera a que el navegador avise del cierre');
   await page.clock.fastForward(A_MINUTE_MS);
   await expect(page.getByTestId(`position-row-${SYMBOL}`)).toBeVisible({ timeout: 5_000 });
   await expect(status).toHaveAttribute('data-state', 'live');
@@ -111,7 +110,6 @@ test('DEF-015: si la conexión nueva no contesta, la web prueba con otra en un m
   await expect.poll(() => network.opened.market).toBe(before + 1);
   network.answerAgain();
 
-  test.fail(true, 'DEF-015: la web no le pone límite a una conexión que no abre');
   await page.clock.fastForward(A_MINUTE_MS);
   await expect(status).toHaveAttribute('data-state', 'live', { timeout: 5_000 });
 });

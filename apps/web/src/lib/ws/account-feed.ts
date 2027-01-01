@@ -40,3 +40,11 @@ export function stopAccountFeed(): void {
   current?.close();
   current = undefined;
 }
+
+/**
+ * Tras una orden, el aviso con la posición y el saldo ya debería llegar: si la conexión no contesta, se
+ * cambia por otra, que los trae (DEF-015).
+ */
+export function checkAccountFeed(): void {
+  current?.check();
+}

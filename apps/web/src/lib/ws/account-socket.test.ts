@@ -1,34 +1,8 @@
 import { WS_CLOSE_UNAUTHORIZED, type AccountServerMessage, type AccountView } from '@coin/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAccountSocket, type AccountSocketLike } from './account-socket.js';
-import type { SocketState } from './market-socket.js';
-
-class FakeSocket implements AccountSocketLike {
-  readyState = 0;
-  sent: unknown[] = [];
-  onopen: AccountSocketLike['onopen'] = null;
-  onmessage: AccountSocketLike['onmessage'] = null;
-  onclose: AccountSocketLike['onclose'] = null;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data));
-  }
-
-  close(code?: number): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.onclose?.({ code: code ?? 1006 });
-  }
-
-  open(): void {
-    this.readyState = 1;
-    this.onopen?.({});
-  }
-
-  receive(data: unknown): void {
-    this.onmessage?.({ data: typeof data === 'string' ? data : JSON.stringify(data) });
-  }
-}
+import { FakeSocket } from '../../testing/fake-socket.js';
+import { createAccountSocket } from './account-socket.js';
+import type { SocketState } from './live-socket.js';
 
 const ACCOUNT: AccountView = {
   id: '6f9c1d2e-0000-4000-8000-000000000001',
@@ -120,15 +94,6 @@ describe('createAccountSocket', () => {
     sockets[1]?.open();
     expect(states.at(-1)).toBe('open');
     expect(onUnauthorized).not.toHaveBeenCalled();
-  });
-
-  it('manda ping y cierra la conexión si el servidor queda en silencio', () => {
-    const { sockets, states } = setup();
-    sockets[0]?.open();
-    vi.advanceTimersByTime(20_000);
-    expect(sockets[0]?.sent).toEqual([{ type: 'ping' }]);
-    vi.advanceTimersByTime(40_000);
-    expect(states.at(-1)).toBe('reconnecting');
   });
 
   it('no reconecta ni avisa después de close()', () => {
