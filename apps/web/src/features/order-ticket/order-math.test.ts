@@ -3,11 +3,37 @@ import { describe, expect, it } from 'vitest';
 import { centsDown, centsUp, estimateOrder, parseAmount, sanitizeAmount } from './order-math.js';
 
 describe('montos', () => {
-  it('acepta coma o punto y deja como mucho 2 decimales', () => {
-    expect(sanitizeAmount('1.000,509')).toBe('1.00');
-    expect(sanitizeAmount('12,5')).toBe('12.5');
+  it('conserva lo escrito, sin letras y con 2 decimales como mucho', () => {
+    expect(sanitizeAmount('1.000,509')).toBe('1.000,50');
+    expect(sanitizeAmount('1234.567')).toBe('1234.56');
+    expect(sanitizeAmount('12,5')).toBe('12,5');
     expect(sanitizeAmount('abc150')).toBe('150');
     expect(sanitizeAmount('10.')).toBe('10.');
+  });
+
+  it.each([
+    ['2500', 2500],
+    ['2500,50', 2500.5],
+    ['2500.50', 2500.5],
+    ['0,500', 0.5],
+    ['.5', 0.5],
+    ['10.', 10],
+    ['50.000', 50_000],
+    ['50,000', 50_000],
+    ['2.500,50', 2500.5],
+    ['2,500.50', 2500.5],
+    ['1.000,509', 1000.5],
+    ['1.250.000', 1_250_000],
+    ['1,250,000.75', 1_250_000.75],
+    ['50.0000', 500_000],
+    ['1234.567', 1234.56],
+    ['$ 50.000,00', 50_000],
+    ['50 000', 50_000],
+  ])('"%s" son %d USD, escrito o pegado (DEF-016)', (text, usd) => {
+    expect(parseAmount(text)).toBe(usd);
+    // Tecla por tecla, como queda en el campo.
+    const typed = [...text].reduce((field, key) => sanitizeAmount(field + key), '');
+    expect(parseAmount(typed)).toBe(usd);
   });
 
   it('parseAmount da el monto en centavos o null', () => {

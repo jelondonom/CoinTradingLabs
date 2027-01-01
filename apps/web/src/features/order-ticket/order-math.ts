@@ -23,19 +23,37 @@ export function centsNearest(value: number): number {
 }
 
 /**
- * Lo que el usuario escribe en el monto: solo dígitos y un separador decimal (punto o coma), con
- * hasta 2 decimales. Así el monto que se envía siempre está en centavos (T1 de engine-rules §6).
+ * Un entero con separador de miles: "50.000" o "1,250,000". El último grupo puede pasar de tres cifras:
+ * la persona sigue escribiendo.
+ */
+const THOUSANDS = /^[1-9]\d{0,2}([.,])(?:\d{3}\1)*\d{3,}$/;
+
+/**
+ * Dónde está el signo decimal, o -1 si no hay. El monto tiene como mucho 2 decimales: un punto o una coma
+ * con tres cifras detrás separa miles (DEF-016).
+ */
+function decimalSign(amount: string): number {
+  return THOUSANDS.test(amount) ? -1 : Math.max(amount.lastIndexOf('.'), amount.lastIndexOf(','));
+}
+
+/**
+ * Lo que queda en el campo del monto: dígitos, puntos y comas como se escribieron, con hasta 2 decimales.
+ * Así el monto que se envía siempre está en centavos (T1 de engine-rules §6).
  */
 export function sanitizeAmount(text: string): string {
-  const cleaned = text.replace(/,/g, '.').replace(/[^\d.]/g, '');
-  const [whole = '', ...rest] = cleaned.split('.');
-  if (rest.length === 0) return whole;
-  return `${whole}.${rest.join('').slice(0, 2)}`;
+  const amount = text.replace(/[^\d.,]/g, '');
+  const sign = decimalSign(amount);
+  return sign === -1 ? amount : amount.slice(0, sign + 3);
 }
 
 /** Monto escrito como número en centavos, o `null` si no hay un monto positivo. */
 export function parseAmount(text: string): number | null {
-  const value = Number(sanitizeAmount(text));
+  const amount = sanitizeAmount(text);
+  const sign = decimalSign(amount);
+  const digits = (part: string) => part.replace(/\D/g, '');
+  const value = Number(
+    sign === -1 ? digits(amount) : `${digits(amount.slice(0, sign))}.${digits(amount.slice(sign))}`,
+  );
   return Number.isFinite(value) && value > 0 ? Math.round(value * 100) / 100 : null;
 }
 
