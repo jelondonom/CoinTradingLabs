@@ -7,9 +7,11 @@ import { AccountQueue } from './modules/orders/account-queue.js';
 import { SnapshotScheduler } from './modules/leaderboard/snapshot-scheduler.js';
 import { InstrumentCache } from './modules/orders/instrument-cache.js';
 import { OrderSlots, orderSlotsFor } from './modules/orders/order-slots.js';
+import { ProtectionWatcher, listenToTicks } from './modules/orders/protection-watcher.js';
 import { RedisTickSource } from './modules/orders/tick-source.js';
 import { RedisCounterStore } from './modules/rate-limit/counter-store.js';
 import { RateLimiter, TradingRateLimits } from './modules/rate-limit/rate-limiter.js';
+import { MemoryAccountEvents } from './ws/account-events.js';
 
 const env = loadEnv();
 
@@ -38,13 +40,33 @@ const rateLimiter = new RateLimiter(new RedisCounterStore(redis), now, (error) =
   app.log.warn({ err: error }, 'límite de peticiones sin Redis: las peticiones pasan');
 });
 
+const queue = new AccountQueue();
+const orderSlots = new OrderSlots(orderSlotsFor(env.databasePoolMax));
+const instruments = new InstrumentCache(db, now);
+const events = new MemoryAccountEvents((error) =>
+  app.log.error({ err: error }, 'ws de cuenta: un oyente falló'),
+);
+
+// D-42: cierra las posiciones cuyo stop loss o take profit cruzó el precio. Comparte con las rutas la
+// cola por cuenta, la fila de órdenes y los eventos del WS.
+const protections = new ProtectionWatcher({
+  db,
+  ticks,
+  queue,
+  now,
+  events,
+  orderSlots,
+  instruments,
+  log: { error: (details, message) => app.log.error(details, message) },
+});
+
 const app = await buildApp({
   logLevel: env.logLevel,
   trustProxy: env.trustProxy,
   trading: {
     db,
     ticks,
-    queue: new AccountQueue(),
+    queue,
     now,
     tokenSecret: env.authTokenSecret,
     tokenTtlMs: env.authTokenTtlMs,
@@ -52,8 +74,10 @@ const app = await buildApp({
     secureCookies: env.nodeEnv === 'production',
     allowedOrigins: env.allowedOrigins,
     // DEF-006: como máximo `DATABASE_POOL_MAX − 4` transacciones de orden a la vez.
-    orderSlots: new OrderSlots(orderSlotsFor(env.databasePoolMax)),
-    instruments: new InstrumentCache(db, now),
+    orderSlots,
+    instruments,
+    events,
+    protections,
   },
   checks: {
     postgres: async () => {
@@ -68,16 +92,27 @@ const app = await buildApp({
 pool.on('error', (error) => app.log.error({ err: error }, 'error en el pool de Postgres'));
 redis.on('error', (error) => app.log.debug({ err: error }, 'error de conexión con Redis'));
 
+let closing = false;
+
+// Una conexión de Redis que escucha un canal no puede hacer nada más: esta es solo para los precios.
+// Espera a Redis lo que haga falta y se vuelve a suscribir sola después de un corte.
+const tickFeed = redis.duplicate({ enableOfflineQueue: true, maxRetriesPerRequest: null });
+tickFeed.on('error', (error) => app.log.debug({ err: error }, 'error de conexión con Redis'));
+listenToTicks(tickFeed, protections).catch((error: unknown) => {
+  // Queda el repaso de cada segundo.
+  if (!closing) app.log.error({ err: error }, 'stop loss y take profit: sin avisos de precio');
+});
+
 // D-25: fotos del ranking en cada corte (un solo proceso de API, A2).
 const snapshots = new SnapshotScheduler({ db, ticks, now, log: app.log });
 
-let closing = false;
 async function shutdown(signal: string): Promise<void> {
   if (closing) return;
   closing = true;
   app.log.info({ signal }, 'cerrando api');
-  await snapshots.stop();
+  await Promise.all([snapshots.stop(), protections.stop()]);
   await app.close();
+  tickFeed.disconnect();
   redis.disconnect();
   await db.$disconnect();
   await pool.end();
@@ -89,6 +124,7 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 try {
   await app.listen({ host: env.host, port: env.port });
   snapshots.start();
+  protections.start();
 } catch (error) {
   app.log.fatal({ err: error }, 'la api no pudo arrancar');
   process.exit(1);

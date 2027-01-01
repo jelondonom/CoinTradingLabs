@@ -1,3 +1,4 @@
+import type { OrderTrigger } from '@coin/shared';
 import { Dec, dec, type Decimal, type DecimalInput } from './decimal.js';
 import { checkPrice, type EngineTick } from './market-order.js';
 
@@ -39,6 +40,20 @@ export function isStopLossCrossed(stopLoss: DecimalInput, bid: DecimalInput): bo
 
 export function isTakeProfitCrossed(takeProfit: DecimalInput, bid: DecimalInput): boolean {
   return dec(bid).gte(dec(takeProfit));
+}
+
+/** La línea que cruzó un precio. */
+export type CrossedLine = { trigger: OrderTrigger; price: Decimal };
+
+/** Qué línea cruza este `bid`, o `null`. Nunca son las dos: el stop loss va por debajo. */
+export function findCrossedLine(lines: ProtectionLines, bid: DecimalInput): CrossedLine | null {
+  if (lines.stopLoss !== null && isStopLossCrossed(lines.stopLoss, bid)) {
+    return { trigger: 'stop_loss', price: dec(lines.stopLoss) };
+  }
+  if (lines.takeProfit !== null && isTakeProfitCrossed(lines.takeProfit, bid)) {
+    return { trigger: 'take_profit', price: dec(lines.takeProfit) };
+  }
+  return null;
 }
 
 /**

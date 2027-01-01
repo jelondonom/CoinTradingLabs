@@ -238,7 +238,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
   });
 
   describe('qué dispara', { timeout: 60_000 }, () => {
-    it.fails('el stop loss con bid ≤ línea; el take profit con bid ≥ línea', async () => {
+    it('el stop loss con bid ≤ línea; el take profit con bid ≥ línea', async () => {
       needsTrigger();
       await feed.send('EURUSD', 1.08);
       const stop = await hold('EURUSD', 1000, { stopLoss: 1.079 });
@@ -270,7 +270,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       await expectUntouched(higherProfit);
     });
 
-    it.fails('con un salto vende al bid que cruzó, aunque se recupere enseguida', async () => {
+    it('con un salto vende al bid que cruzó, aunque se recupere enseguida', async () => {
       needsTrigger();
       await feed.send('LTCUSD', 100);
       const holding = await hold('LTCUSD', 10, { stopLoss: 95, takeProfit: 120 });
@@ -282,7 +282,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       });
     });
 
-    it.fails('si se pierde el aviso de un precio, el repaso lo encuentra', async () => {
+    it('si se pierde el aviso de un precio, el repaso lo encuentra', async () => {
       needsTrigger();
       await feed.send('AMZN', 100);
       const holding = await hold('AMZN', 10, { stopLoss: 90 });
@@ -290,7 +290,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       expect(await autoSale(holding)).toMatchObject({ filledPrice: 88 });
     });
 
-    it.fails('un precio viejo, del futuro o dañado no dispara ni deja rechazos', async () => {
+    it('un precio viejo, del futuro o dañado no dispara ni deja rechazos', async () => {
       needsTrigger();
       const symbols = ['XAUUSD', 'XAGUSD', 'WTIUSD', 'BRENTUSD', 'TSLA'] as const;
       const holdings: Holding[] = [];
@@ -316,7 +316,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       }
     });
 
-    it.fails('con el mercado cerrado no dispara ni deja rechazos; la línea sigue', async () => {
+    it('con el mercado cerrado no dispara ni deja rechazos; la línea sigue', async () => {
       needsTrigger();
       const competition = await newCompetition('QA disparo, cerrada');
       const setEnd = (fromNow: number) =>
@@ -355,7 +355,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       expect(await autoSale(disabled)).toMatchObject({ filledPrice: 84 });
     });
 
-    it.fails('al reiniciar, las líneas siguen y cuenta el precio de ese momento', async () => {
+    it('al reiniciar, las líneas siguen y cuenta el precio de ese momento', async () => {
       needsTrigger();
       await feed.send('NVDA', 100);
       await feed.send('META', 100);
@@ -383,7 +383,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
   });
 
   describe('qué vende', { timeout: 60_000 }, () => {
-    it.fails('deja el rastro de un cierre manual y dice qué línea lo disparó', async () => {
+    it('deja el rastro de un cierre manual y dice qué línea lo disparó', async () => {
       needsTrigger();
       // Un precio de hace unos segundos todavía sirve. La hora de la venta es la de ahora, no la suya: si
       // no, una foto del ranking tomada entre las dos leería mal el saldo.
@@ -451,7 +451,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       ]);
     });
 
-    it.fails('toda la posición de ese momento, hasta un resto de menos de 10 USD', async () => {
+    it('toda la posición de ese momento, hasta un resto de menos de 10 USD', async () => {
       needsTrigger();
       await feed.send('SOLUSD', 100);
       const grown = await hold('SOLUSD', 10, { stopLoss: 95 });
@@ -466,7 +466,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       expect(await autoSale(small)).toMatchObject({ quantity: 0.09, filledPrice: 94 });
     });
 
-    it.fails('una sola vez, y solo el símbolo que cruzó', async () => {
+    it('una sola vez, y solo el símbolo que cruzó', async () => {
       needsTrigger();
       const trader = await newTrader();
       await feed.send('MSFT', 100);
@@ -481,7 +481,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       await expectUntouched(other, 3);
     });
 
-    it.fails('al mover o quitar una línea, la de antes ya no cuenta', async () => {
+    it('al mover o quitar una línea, la de antes ya no cuenta', async () => {
       needsTrigger();
       await feed.send('BNBUSD', 100);
       const witness = await hold('BNBUSD', 10, { stopLoss: 95 });
@@ -499,7 +499,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       await expectUntouched(removed);
     });
 
-    it.fails('lo que se compra después nace sin líneas y no se vende solo', async () => {
+    it('lo que se compra después nace sin líneas y no se vende solo', async () => {
       needsTrigger();
       await feed.send('XPTUSD', 100);
       const sold = await hold('XPTUSD', 10, { stopLoss: 95, takeProfit: 105 });
@@ -518,7 +518,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       await expectUntouched(again, 3);
     });
 
-    it.fails('también a quien ya gastó su cupo de órdenes del minuto (D-13)', async () => {
+    it('también a quien ya gastó su cupo de órdenes del minuto (D-13)', async () => {
       needsTrigger();
       await feed.send('ADAUSD', 1);
       const holding = await hold('ADAUSD', 100, { stopLoss: 0.95 });
@@ -534,7 +534,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       expect(await autoSale(holding)).toMatchObject({ filledPrice: 0.94 });
     });
 
-    it.fails('cuenta como una orden más en el desempate del ranking (D-25)', async () => {
+    it('cuenta como una orden más en el desempate del ranking (D-25)', async () => {
       needsTrigger();
       const competition = await newCompetition('QA disparo, ranking');
       await feed.send('LINKUSD', 100);
@@ -596,7 +596,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
     const sellsOf = async (holding: Holding) =>
       (await ordersOf(holding)).filter(({ side }) => side === 'sell');
 
-    it.fails('un cierre manual: una venta por cuenta, y el que llega tarde, 404', async () => {
+    it('un cierre manual: una venta por cuenta, y el que llega tarde, 404', async () => {
       needsTrigger();
       await feed.send('NFLX', 100);
       const witness = await hold('NFLX', 10, { stopLoss: 95 });
@@ -622,7 +622,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       expect(await wrongBooks()).toEqual([]);
     });
 
-    it.fails('un cambio de línea: o vale el cambio, o ya se había vendido', async () => {
+    it('un cambio de línea: o vale el cambio, o ya se había vendido', async () => {
       needsTrigger();
       await feed.send('LLY', 100);
       const witness = await hold('LLY', 10, { stopLoss: 95 });
@@ -644,7 +644,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       expect(await wrongBooks()).toEqual([]);
     });
 
-    it.fails('una línea puesta justo al cruzarse: o se rechaza, o se vende sola', async () => {
+    it('una línea puesta justo al cruzarse: o se rechaza, o se vende sola', async () => {
       needsTrigger();
       await feed.send('TRXUSD', 100);
       const holdings = await crowd('TRXUSD', {});
@@ -662,7 +662,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       }
     });
 
-    it.fails('una compra o una venta de parte: vende lo que haya, nada se pierde', async () => {
+    it('una compra o una venta de parte: vende lo que haya, nada se pierde', async () => {
       needsTrigger();
       await feed.send('NGASUSD', 100);
       const holdings = await crowd('NGASUSD', { stopLoss: 95 });
@@ -690,7 +690,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       expect(await wrongBooks()).toEqual([]);
     });
 
-    it.fails('otro proceso de la API: una sola venta por cuenta', async () => {
+    it('otro proceso de la API: una sola venta por cuenta', async () => {
       needsTrigger();
       await feed.send('AVAXUSD', 100);
       const holdings = await crowd('AVAXUSD', { stopLoss: 95 });
@@ -713,7 +713,7 @@ describe.skipIf(!databaseUrl || !redis)('disparo de stop loss y take profit', ()
       expect(await wrongBooks()).toEqual([]);
     });
 
-    it.fails('450 juntos y la API se cae a la mitad: una venta por cuenta', async () => {
+    it('450 juntos y la API se cae a la mitad: una venta por cuenta', async () => {
       needsTrigger();
       await feed.send('XRPUSD', 100);
       const holdings: Holding[] = [];

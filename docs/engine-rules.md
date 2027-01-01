@@ -471,12 +471,11 @@ mercado por activo. Cada uno requiere una versión nueva del contrato y de este 
 
 ## 13. Stop loss y take profit (D-42)
 
-Plan aprobado por el Gerente el 2026-12-29 (SL1 a SL4). Código: `apps/api/src/engine/protection.ts` y
-`apps/api/src/modules/orders/set-protection.ts`.
+Plan aprobado por el Gerente el 2026-12-29 (SL1 a SL4). Código: `apps/api/src/engine/protection.ts`
+(reglas) y, en `apps/api/src/modules/orders/`, `set-protection.ts` (ruta) y `protection-watcher.ts`
+(disparo).
 
-> **Estado:** hoy la API guarda, revisa y muestra las líneas, pero **todavía no las dispara**. El
-> disparo llega en el PR siguiente del Backend, que completa esta sección. No se despliega uno sin
-> el otro.
+### Poner las líneas
 
 - **Qué son:** como máximo un stop loss y un take profit por posición (`positions.stop_loss` y
   `take_profit`). Cubren toda la posición: comprar más o vender una parte no los cambia. Una
@@ -503,7 +502,33 @@ Plan aprobado por el Gerente el 2026-12-29 (SL1 a SL4). Código: `apps/api/src/e
 - **Rastro:** cada cambio deja `position.protection_set` en `audit_log`, con las líneas de antes y de
   después y el tick con el que se revisó. No crea órdenes ni asientos, y no cuenta en el desempate
   del ranking. En el WS de cuenta envía `position.update`.
-- **Órdenes:** `orders.trigger` y `trigger_price` dicen qué línea disparó un cierre automático y a qué
-  precio estaba. Son `null` en toda orden que envía el cliente.
 - **La base no revisa las líneas:** no hay `CHECK`, porque impediría la vuelta automática de un
   despliegue (ADR-0006). Todo cambio pasa por el motor; no se escriben a mano.
+
+### Disparo
+
+- **Precio:** se vende al `bid` del tick que cruzó, que puede ser peor (o mejor) que la línea si el
+  precio saltó (SL1). Si se recupera mientras la venta espera su turno, se vende igual, al del cruce.
+- **Cantidad:** toda la posición de ese momento, aunque valga menos de `MIN_ORDER_USD`, como en un
+  cierre manual (D-31).
+- **Qué no dispara:** un precio obsoleto, del futuro o dañado (filas 3 y 4 de §5), el mercado cerrado
+  (filas 1 y 2) y un precio anterior al momento en que se puso o se movió la línea. En ningún caso
+  queda una orden rechazada: la línea sigue puesta y cuenta el próximo precio.
+- **Si el precio envejece en la cola**, tampoco vende: espera el siguiente.
+- **Lo que no se ve:** un cruce entre dos ticks (SL2), y uno que pasó y se devolvió con la API caída. Al
+  arrancar cuenta el último precio, si está vigente.
+- **Una sola venta:** usa la cola, la fila de órdenes y el bloqueo de la cuenta de un cierre manual. Con la
+  cuenta bloqueada se revisa otra vez que la posición siga abierta y que la línea sea la misma que
+  cruzó el tick. Si la persona la cerró o movió la línea antes, no pasa nada.
+- **Hora:** `created_at` es la de la venta, nunca la del cruce: las fotos del ranking reconstruyen el
+  saldo con ella. La hora del tick queda en `fills.tick_ts`.
+- **Rastro:** la orden, el fill, el asiento (`trade_sell`) y los eventos del WS de un cierre manual, sin
+  `clientOrderId`. En `audit_log`, `order.filled` con `source: 'protection'`, la posición, la línea y el
+  tick. Cuenta como una orden en el desempate (SL3) y no gasta el cupo de D-13.
+- **Cómo vigila:** escucha cada precio en `ticks:{símbolo}` y repasa `last:{símbolo}` cada segundo, por si
+  se perdió un aviso. Las líneas están en memoria y se vuelven a leer de la base cada 30 s. Usa como
+  máximo la mitad de la fila de órdenes, para no dejar sin lugar a las personas.
+- **Si vender falla** (por ejemplo, sin base), reintenta cada segundo con el mismo precio mientras esté
+  vigente. El log lleva `alert: 'protection_failed'`, como máximo una vez cada 10 s.
+- **Órdenes:** `orders.trigger` y `trigger_price` dicen qué línea disparó un cierre automático y a qué
+  precio estaba. Son `null` en toda orden que envía el cliente.

@@ -85,10 +85,9 @@ function reject(reason: RejectReason): MarketOrderRejected {
   return { status: 'rejected', reason };
 }
 
-type MarketCheckInput = Pick<
-  MarketOrderInput,
-  'now' | 'window' | 'instrument' | 'tick' | 'staleAfterMs'
->;
+type MarketCheckInput = Pick<MarketOrderInput, 'now' | 'window' | 'tick' | 'staleAfterMs'> & {
+  instrument: Pick<MarketOrderInput['instrument'], 'tradable'>;
+};
 
 /**
  * Filas 3 y 4 de `docs/engine-rules.md` §5: precio vigente. La usan las órdenes y las líneas de stop
@@ -114,7 +113,7 @@ export function checkPrice(
  * Filas 1 a 4 de `docs/engine-rules.md` §5: mercado abierto y precio vigente. Devuelve el `bid` y
  * el `ask` del tick, o el rechazo.
  */
-function checkMarket(
+export function checkMarket(
   input: MarketCheckInput,
 ): MarketOrderRejected | { bid: Decimal; ask: Decimal } {
   const { now, window, instrument } = input;

@@ -13,6 +13,7 @@ import {
 } from '../../engine/index.js';
 import { protectionRefused, type AppError } from '../../errors/app-error.js';
 import type { Tx } from '../../db/prisma.js';
+import type { TradingDeps } from '../deps.js';
 import { getAccountView } from '../accounts/get-account.js';
 import {
   TX_MAX_WAIT_MS,
@@ -21,6 +22,7 @@ import {
   type OrderDeps,
   type OrderEventsLogger,
 } from './place-order.js';
+import type { SavedLines } from './protection-watcher.js';
 
 export type SetProtectionInput = PositionProtectionRequest & { positionId: string };
 
@@ -51,7 +53,7 @@ function refusal(result: Extract<ProtectionResult, { status: 'rejected' }>): App
  * nada.
  */
 export function setProtection(
-  deps: OrderDeps,
+  deps: OrderDeps & Pick<TradingDeps, 'protections'>,
   accountId: string,
   input: SetProtectionInput,
   log?: OrderEventsLogger,
@@ -65,7 +67,7 @@ export function setProtection(
     if (!found) throw positionNotFound();
     const symbol = symbolSchema.parse(found.symbol);
 
-    const transact = async (): Promise<boolean> => {
+    const transact = async (): Promise<SavedLines | null> => {
       // Con lugar en la fila: la línea se compara con el precio de este momento (DEF-006).
       const tick = await deps.ticks.getLastTick(symbol);
       const now = deps.now();
@@ -74,13 +76,15 @@ export function setProtection(
         { maxWait: TX_MAX_WAIT_MS, timeout: TX_TIMEOUT_MS },
       );
     };
-    const changed = await (deps.orderSlots ? deps.orderSlots.run(transact) : transact());
+    const saved = await (deps.orderSlots ? deps.orderSlots.run(transact) : transact());
+    // Apenas se guardan, antes de cualquier otra lectura: si algo falla después, ya se vigilan.
+    if (saved) deps.protections?.update(saved);
 
     const view = await getAccountView(deps, accountId);
     const position = view.positions.find((item) => item.id === positionId);
     // Solo si otro proceso la cerró después de guardar las líneas.
     if (!position) throw positionNotFound();
-    if (changed) {
+    if (saved) {
       // Las líneas ya están guardadas: si publicar falla, la petición no falla.
       try {
         deps.events?.publish(accountId, [{ type: 'position.update', data: position }]);
@@ -92,15 +96,16 @@ export function setProtection(
   });
 }
 
-/** Revisa y guarda las líneas. Devuelve `false` si ya eran esas. */
+/** Revisa y guarda las líneas, y las devuelve. `null` si ya eran esas. */
 async function saveInTransaction(
   tx: Tx,
   input: SetProtectionInput & { accountId: string; tick: EngineTick | null; now: number },
-): Promise<boolean> {
+): Promise<SavedLines | null> {
   const { accountId, positionId, tick, now } = input;
   // Primero la cuenta, como en una orden: con el mismo orden de bloqueos no hay abrazo mortal.
-  const [account] = await tx.$queryRaw<{ userId: string }[]>`
-    SELECT "user_id" AS "userId" FROM "accounts" WHERE "id" = ${accountId}::uuid FOR UPDATE`;
+  const [account] = await tx.$queryRaw<{ userId: string; competitionId: string }[]>`
+    SELECT "user_id" AS "userId", "competition_id" AS "competitionId"
+    FROM "accounts" WHERE "id" = ${accountId}::uuid FOR UPDATE`;
   const position = await tx.position.findFirst({
     where: { id: positionId, accountId, closedAt: null },
     include: { instrument: { select: { pricePrecision: true } } },
@@ -111,16 +116,17 @@ async function saveInTransaction(
     stopLoss: position.stopLoss?.toFixed() ?? null,
     takeProfit: position.takeProfit?.toFixed() ?? null,
   };
+  const symbol = symbolSchema.parse(position.symbol);
   const result = checkProtection({
     now,
     tick,
-    staleAfterMs: staleAfterMs(symbolSchema.parse(position.symbol)),
+    staleAfterMs: staleAfterMs(symbol),
     pricePrecision: position.instrument.pricePrecision,
     current,
     next: { stopLoss: input.stopLoss, takeProfit: input.takeProfit },
   });
   if (result.status === 'rejected') throw refusal(result);
-  if (!result.changed) return false;
+  if (!result.changed) return null;
 
   const lines = {
     stopLoss: result.stopLoss?.toFixed() ?? null,
@@ -146,5 +152,12 @@ async function saveInTransaction(
       createdAt: at,
     },
   });
-  return true;
+  return {
+    positionId,
+    accountId,
+    competitionId: account.competitionId,
+    symbol,
+    ...lines,
+    checkedAt: tick?.ts ?? null,
+  };
 }

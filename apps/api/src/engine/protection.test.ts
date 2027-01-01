@@ -2,6 +2,7 @@ import { MAX_TICK_FUTURE_MS } from '@coin/shared';
 import { describe, expect, it } from 'vitest';
 import {
   checkProtection,
+  findCrossedLine,
   isStopLossCrossed,
   isTakeProfitCrossed,
   type ProtectionInput,
@@ -39,6 +40,20 @@ describe('disparo de una línea (D-42)', () => {
 });
 
 describe('checkProtection (D-42)', () => {
+  it('dice cuál línea cruzó un bid, y a qué precio estaba', () => {
+    const lines = { stopLoss: '58000', takeProfit: '65000' };
+    const crossed = (bid: string) => {
+      const line = findCrossedLine(lines, bid);
+      return line && [line.trigger, line.price.toFixed()];
+    };
+    expect(crossed('58000.01')).toBeNull();
+    expect(crossed('64999.99')).toBeNull();
+    expect(crossed('58000')).toEqual(['stop_loss', '58000']);
+    expect(crossed('1')).toEqual(['stop_loss', '58000']);
+    expect(crossed('65000')).toEqual(['take_profit', '65000']);
+    expect(findCrossedLine({ stopLoss: null, takeProfit: null }, '1')).toBeNull();
+  });
+
   it('acepta las dos líneas, una o ninguna, y dice si algo cambió', () => {
     const both = check({ stopLoss: 58000.5, takeProfit: 65000 });
     expect(both).toMatchObject({ status: 'accepted', changed: true });
