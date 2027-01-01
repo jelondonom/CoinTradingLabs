@@ -212,6 +212,14 @@ describe('login', () => {
     expect(api.login).not.toHaveBeenCalled();
   });
 
+  it('un mensaje sin código, o con dos, no se envía: gastaría uno de los 10 intentos (DEF-018)', async () => {
+    const { actions, api } = setup();
+    for (const text of ['Hola, mañana te mandamos tu código.', 'DEMO1-AAAAA y DEMO2-BBBBB']) {
+      expect(await actions.login(text)).toEqual({ kind: 'too_long' });
+    }
+    expect(api.login).not.toHaveBeenCalled();
+  });
+
   it('un código inválido (401) o demasiados intentos (429) devuelven la falla', async () => {
     const { actions, api, store, navigate } = setup();
     api.login.mockResolvedValueOnce(UNAUTHORIZED);

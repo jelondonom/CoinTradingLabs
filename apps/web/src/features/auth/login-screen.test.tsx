@@ -27,7 +27,7 @@ describe('LoginScreen', () => {
     expect(input).toContain('autocomplete="off"');
     expect(input).toContain('autocapitalize="characters"');
     expect(input).toContain('spellcheck="false"');
-    expect(input).toContain('maxlength="64"');
+    expect(input).not.toContain('maxlength');
   });
 
   it('el pie tranquiliza con el saldo ficticio en USD', () => {

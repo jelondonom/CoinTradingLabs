@@ -2,14 +2,20 @@ import { INITIAL_BALANCE_USD } from '@coin/shared';
 import { useId, useState, type FormEvent } from 'react';
 import { Logo } from '../../components/ui/logo.js';
 import { t } from '../../i18n/index.js';
-import type { ApiFailure } from '../../lib/api/api-client.js';
 import { errorCodeAttribute, errorMessage } from '../../lib/api/error-message.js';
 import { cx } from '../../lib/cx.js';
 import { formatMoney } from '../../lib/format.js';
 import { useSessionStore } from '../../stores/session-store.js';
-import { session } from './session.js';
+import { pickCode } from './enrollment-code.js';
+import { session, type LoginOutcome } from './session.js';
 
-type LoginError = { kind: 'too_short' } | { kind: 'failed'; failure: ApiFailure };
+type LoginError = Exclude<LoginOutcome, { kind: 'ok' }>;
+
+function loginMessage(error: LoginError): string | null {
+  if (error.kind === 'too_short') return t('login.tooShort');
+  if (error.kind === 'too_long') return t('login.tooLong');
+  return errorMessage(error.failure, { context: 'login' });
+}
 
 /**
  * Pantalla `/ingreso` (boceto `docs/web/bocetos/ingreso-v1.html`). La sesión es la cookie
@@ -35,12 +41,7 @@ export function LoginScreen({ isDesktop }: { isDesktop: boolean }) {
     }
   }
 
-  const message =
-    error?.kind === 'too_short'
-      ? t('login.tooShort')
-      : error
-        ? errorMessage(error.failure, { context: 'login' })
-        : null;
+  const message = error && loginMessage(error);
 
   return (
     <div className="flex h-dvh flex-col bg-bg text-text">
@@ -78,13 +79,13 @@ export function LoginScreen({ isDesktop }: { isDesktop: boolean }) {
               name="code"
               data-testid="login-code"
               value={code}
-              onChange={(event) => setCode(event.target.value)}
+              // Sin `maxLength`: cortaría el mensaje pegado antes de llegar al código (DEF-018).
+              onChange={(event) => setCode(pickCode(event.target.value))}
               placeholder={t('login.codePlaceholder')}
               autoCapitalize="characters"
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
-              maxLength={64}
               aria-invalid={error ? true : undefined}
               aria-describedby={message ? errorId : undefined}
               className={cx(
