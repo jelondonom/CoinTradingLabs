@@ -693,7 +693,7 @@ dato nuevo en el contrato: lo decide el Gerente. Quien lo corrija borra la líne
 
 ## DEF-018: pegar el mensaje completo de la invitación da "Ese código no es válido"
 
-- **Severidad**: Media (propuesta de QA). Es el primer paso de todos, y el aviso no dice qué hacer. A los 10
+- **Severidad**: Media (Gerente, 2027-01-01). Es el primer paso de todos, y el aviso no dice qué hacer. A los 10
   intentos fallidos en 15 minutos, ese equipo tiene que esperar.
 - **Lo halló**: QA, el 2026-12-31.
 - **Responsable de corregir**: Agente Frontend Terminal.
@@ -720,7 +720,7 @@ de la letra 64.
 
 ## DEF-019: "Atrás" desde Ranking saca de la app, y recargar vuelve siempre a BTCUSD en 1m
 
-- **Severidad**: Media (propuesta de QA). No se pierde nada de la cuenta. Pero en el celular "Atrás" es la forma
+- **Severidad**: Media (Gerente, 2027-01-01). No se pierde nada de la cuenta. Pero en el celular "Atrás" es la forma
   normal de volver, y al recargar el ticket queda en otro símbolo sin avisar.
 - **Lo halló**: QA, el 2026-12-31.
 - **Responsable de corregir**: Agente Frontend Terminal. La temporalidad está en `chart-store.ts`, de Gráficas.
@@ -743,7 +743,7 @@ con el ticket en BTCUSD.
 
 ## DEF-020: Posiciones no muestra cómo vender una parte: solo ofrece cerrar todo
 
-- **Severidad**: Media (propuesta de QA). Vender una parte es el paso 2 de la misión, y quien no lo encuentra
+- **Severidad**: Media (Gerente, 2027-01-01). Vender una parte es el paso 2 de la misión, y quien no lo encuentra
   cierra todo.
 - **Lo halló**: QA, el 2026-12-31.
 - **Responsable de corregir**: Agente Frontend Terminal.
@@ -760,14 +760,16 @@ con el ticket en BTCUSD.
 **Resultado real**: el único botón vende todo. Para vender una parte hay que volver a "Operar", escribir un
 monto en dólares y tocar "Vender", y nada lo dice.
 
-**Evidencia**: a mano. Todavía no tiene prueba automática: depende de cómo lo resuelva Frontend.
+**Evidencia**: a mano y, desde el 2027-01-01, `tests/e2e/ticket.spec.ts`, caso `DEF-020` con `test.fail`.
 
-**Para cerrarlo**: puede bastar un botón que abra el ticket en ese símbolo. Si lleva un nombre nuevo, se le avisa
-al Gerente, y QA escribe la prueba con él.
+**Para cerrarlo** (G18, Gerente, 2027-01-01): en la franja de "Cerrar", 25 %, 50 %, 75 % y "Todo", que es el que
+abre marcado. Son los botones `position-part-25`, `-50`, `-75` y `-100`. Una parte de menos de 10 USD la rechaza
+el servidor (D-01), y "Todo" no: conviene avisarlo antes de confirmar. Quien lo corrija borra la línea
+`test.fail(…)` (D-21).
 
 ## DEF-021: al cerrar una posición, el aviso no dice si se ganó o se perdió
 
-- **Severidad**: Baja (propuesta de QA). Los números son correctos. Falta el que la persona espera.
+- **Severidad**: Baja (Gerente, 2027-01-01). Los números son correctos. Falta el que la persona espera.
 - **Lo halló**: QA, el 2026-12-31.
 - **Responsable de corregir**: Agente Frontend Terminal.
 - **Dónde**: `apps/web/src/features/positions/close-result.ts:33`, con `main` en `66b918f`: el aviso usa el texto de

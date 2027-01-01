@@ -16,6 +16,7 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 |                        | Cancelar una compra o un cierre no envía nada; los montos rápidos escriben el monto                                                |
 |                        | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
 |                        | Doble toque en "Confirmar", "50.000" en el monto y comprar antes de la hora (DEF-014, DEF-016 y DEF-017)                           |
+|                        | Desde la posición se vende una parte, y lo demás sigue abierto (DEF-020)                                                           |
 |                        | Al cerrar, el aviso dice cuánto se ganó o se perdió (DEF-021)                                                                      |
 | `connection.spec.ts`   | Una conexión que se muere sin avisar, o una nueva que no contesta: la web cambia a otra en un minuto (DEF-015)                     |
 | `symbols.spec.ts`      | Buscar y elegir otro símbolo: la cabecera, la gráfica, el ticket y la orden pasan a él                                             |

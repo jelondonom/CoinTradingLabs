@@ -40,6 +40,7 @@ export const ACCOUNT_CASES = [
   'network',
   'early',
   'result',
+  'part',
 ] as const;
 export type AccountCase = (typeof ACCOUNT_CASES)[number];
 export const PROJECTS = ['mobile', 'desktop'] as const;

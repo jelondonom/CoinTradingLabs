@@ -1,7 +1,7 @@
 /**
  * Casos aparte del flujo (`docs/qa/data-testid.md`): el monto mínimo (Q9), la venta parcial
  * (`docs/qa/plan.md` §4.4), cancelar, el invitado y lo que le pasó a alguien que nunca había visto la
- * app (DEF-014, DEF-016, DEF-017 y DEF-021 de `docs/qa/defectos.md`).
+ * app (DEF-014, DEF-016, DEF-017, DEF-020 y DEF-021 de `docs/qa/defectos.md`).
  */
 import { randomUUID } from 'node:crypto';
 import { MIN_ORDER_USD, orderSchema } from '@coin/shared';
@@ -220,6 +220,32 @@ test('DEF-017: antes de la hora, el rechazo habla de la competencia y no del sí
 
   test.fail(true, 'DEF-017: dice "Este símbolo no está disponible", con todos los símbolos');
   await expect(result).toContainText(/competencia/i, { timeout: 2_000 });
+});
+
+test('DEF-020: desde la posición se vende una parte, y lo demás sigue abierto', async ({
+  page,
+}, testInfo) => {
+  await login(page, codeOf(testInfo, 'part'));
+  await expect(await buyAmount(page, testInfo, '1000')).toHaveAttribute('data-state', 'success');
+  const [bought] = (await getAccount(page)).positions;
+  await showPanel(page, testInfo, 'positions');
+  await page.getByTestId(`position-close-${SYMBOL}`).click();
+  await expect(page.getByTestId('position-confirm')).toBeVisible();
+
+  test.fail(true, 'DEF-020: solo se puede cerrar todo');
+  // Al abrir está marcado "Todo": cerrar sigue siendo dos toques.
+  const pressed = page.locator('[data-testid^="position-part-"][aria-pressed="true"]');
+  await expect(pressed).toHaveAttribute('data-testid', 'position-part-100', { timeout: 2_000 });
+  await page.getByTestId('position-part-50').click();
+  await expect(pressed).toHaveAttribute('data-testid', 'position-part-50');
+  await page.getByTestId('position-confirm').click();
+  await expect(page.getByTestId('position-result')).toHaveAttribute('data-state', 'success');
+
+  // Con margen: el precio se mueve entre elegir y vender, y la cantidad se redondea.
+  const [left] = (await getAccount(page)).positions;
+  expect(left).toBeDefined();
+  expect(left!.quantity / bought!.quantity).toBeCloseTo(0.5, 1);
+  await expect(page.getByTestId(`position-row-${SYMBOL}`)).toBeVisible();
 });
 
 test('DEF-021: al cerrar una posición, el aviso dice cuánto se ganó o se perdió', async ({
