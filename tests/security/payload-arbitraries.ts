@@ -170,6 +170,17 @@ export function amountKey(order: Record<string, unknown>): 'quantity' | 'amountU
   return 'quantity' in order ? 'quantity' : 'amountUsd';
 }
 
+const lineArb = fc.option(positiveNumberArb, { nil: null });
+
+/** Las dos líneas de una posición (D-42): cada una un precio, o `null` para quitarla. */
+export const validProtectionArb: fc.Arbitrary<Record<string, unknown>> = fc.record({
+  stopLoss: lineArb,
+  takeProfit: lineArb,
+});
+
+/** Cuál de las dos líneas. */
+export const lineKeyArb = fc.constantFrom('stopLoss', 'takeProfit');
+
 /** Copia del objeto sin `key`. */
 export function withoutKey(object: Record<string, unknown>, key: string): Record<string, unknown> {
   return Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
@@ -187,4 +198,16 @@ export const orderBodyArb: fc.Arbitrary<Record<string, unknown>> = fc.oneof(
     .map(([order, clientOrderId]) => ({ ...order, clientOrderId })),
   validOrderArb.map((order) => withoutKey(order, 'clientOrderId')),
   fc.tuple(validOrderArb, clientSetFieldsArb).map(([order, extra]) => ({ ...extra, ...order })),
+);
+
+/** Cuerpos de stop loss y take profit: válidos o con un campo manipulado. */
+export const protectionBodyArb: fc.Arbitrary<Record<string, unknown>> = fc.oneof(
+  validProtectionArb,
+  fc
+    .tuple(validProtectionArb, lineKeyArb, badPositiveNumberArb)
+    .map(([lines, key, bad]) => ({ ...lines, [key]: bad })),
+  fc.tuple(validProtectionArb, lineKeyArb).map(([lines, key]) => withoutKey(lines, key)),
+  fc
+    .tuple(validProtectionArb, clientSetFieldsArb)
+    .map(([lines, extra]) => ({ ...extra, ...lines })),
 );

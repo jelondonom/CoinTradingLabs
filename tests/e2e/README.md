@@ -10,16 +10,19 @@ E2E con Playwright del flujo del participante (paso 6 de QA, D-30). **Corre en e
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `flow.spec.ts`         | Los 7 pasos del flujo: entrar, gráfica y precio en vivo, comprar por monto, P&L vivo, cerrar, cuadrar con `GET /account` y ranking |
 |                        | Un código que no existe da `login-error` con `unauthorized`                                                                        |
+|                        | Pegar el mensaje completo de la invitación también entra (DEF-018)                                                                 |
 | `ticket.spec.ts`       | Monto bajo el mínimo: bloqueado en el ticket, rechazado por el servidor (`below_minimum`) y visible en el historial                |
 |                        | Venta parcial: la posición queda abierta y más pequeña                                                                             |
 |                        | Cancelar una compra o un cierre no envía nada; los montos rápidos escriben el monto                                                |
 |                        | Invitado: gráfica y precio en vivo, `no-session`, botones deshabilitados y `ticket-login` lleva al ingreso                         |
 |                        | Doble toque en "Confirmar", "50.000" en el monto y comprar antes de la hora (DEF-014, DEF-016 y DEF-017)                           |
+|                        | Al cerrar, el aviso dice cuánto se ganó o se perdió (DEF-021)                                                                      |
 | `connection.spec.ts`   | Una conexión que se muere sin avisar, o una nueva que no contesta: la web cambia a otra en un minuto (DEF-015)                     |
 | `symbols.spec.ts`      | Buscar y elegir otro símbolo: la cabecera, la gráfica, el ticket y la orden pasan a él                                             |
 | `terminal.spec.ts`     | Barra derecha: cambia de pestaña, se oculta, y "Operar" trae el ticket con el foco del teclado                                     |
 |                        | Cambio de 24 h: el precio contra `open24h`, en la cabecera y en las 31 filas; sin resumen no hay número                            |
 |                        | Favoritos: suben, siguen al recargar y marcar no cambia el símbolo elegido                                                         |
+|                        | "Atrás" desde Ranking vuelve a la terminal, y al recargar siguen el símbolo y la temporalidad (DEF-019)                            |
 |                        | El puesto es el de la fila propia del ranking, y el resultado abierto, el de la posición                                           |
 | `indicators.spec.ts`   | Los ocho indicadores dicen el número de las fórmulas de control; con el cursor sobre la gráfica, el de esa vela (en tres de ellos) |
 |                        | El divisor cambia el alto de los paneles, con teclado y con ratón, y sigue al recargar                                             |

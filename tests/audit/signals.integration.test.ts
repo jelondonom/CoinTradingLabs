@@ -25,7 +25,12 @@ import {
   type Api,
   type SessionHeaders,
 } from '../security/api-harness.js';
-import { PROVISIONAL_THRESHOLDS as T, findSignals, type Signal } from './signals.js';
+import {
+  PROVISIONAL_THRESHOLDS as T,
+  automaticCloses,
+  findSignals,
+  type Signal,
+} from './signals.js';
 
 const databaseUrl = await prepareTestDatabase('coin_qa_signals');
 
@@ -47,6 +52,7 @@ describe.skipIf(!databaseUrl)('señales de multicuentas (R8)', () => {
   let clock = NOW;
   let ours: string;
   let theirs: string;
+  let withLines: string;
   const ticks = new MemoryTickSource();
   const names = new Map<string, string>();
   /** Hora en que empieza cada bloque. */
@@ -96,6 +102,22 @@ describe.skipIf(!databaseUrl)('señales de multicuentas (R8)', () => {
     return order.id as string;
   }
 
+  /**
+   * Una venta de un stop loss o un take profit. Entra como cualquier venta y luego se marca como la guarda
+   * la API (`docs/engine-rules.md` §13): lo que se prueba aquí es la consulta, no el disparo.
+   */
+  async function autoSell(
+    who: Trader,
+    at: number,
+    symbol: TestSymbol,
+    trigger: 'stop_loss' | 'take_profit',
+    amountUsd = 100,
+  ): Promise<void> {
+    const id = await send(who, at, symbol, 'sell', amountUsd);
+    const data = { trigger, triggerPrice: PRICES[symbol].bid, clientOrderId: null };
+    await db.order.update({ where: { id }, data });
+  }
+
   /** La señal con nombres en vez de ids y horas relativas, para leer el rojo de un vistazo. */
   function readable(signal: Signal) {
     const { code, kind, symbol, count } = signal;
@@ -122,6 +144,7 @@ describe.skipIf(!databaseUrl)('señales de multicuentas (R8)', () => {
     await seedInstruments(db);
     ours = await competition('QA señales');
     theirs = await competition('QA señales, otra competencia');
+    withLines = await competition('QA señales, con líneas');
     app = await startApi(db, ticks, { now: () => clock });
 
     // S1. Los que venden compraron antes, cada uno en su propio bloque.
@@ -237,6 +260,56 @@ describe.skipIf(!databaseUrl)('señales de multicuentas (R8)', () => {
     await send(s4OtherSymbol, t + 5 * SECOND, 'BTCUSD', 'buy', 100);
     evidence.S4 = [await send(s4After, t + T.afterOutageWindowMs, 'ETHUSD', 'buy', 100)];
     await send(s4Late, t + T.afterOutageWindowMs + 1, 'ETHUSD', 'buy', 100);
+
+    // Cierres automáticos: los mismos patrones, en otra competencia, y ninguno es una señal.
+    const holder = async (name: string): Promise<Trader> => {
+      const who = await trader(name, withLines);
+      await send(who, nextBlock(), 'BTCUSD', 'buy', 5_000);
+      await send(who, nextBlock(), 'ETHUSD', 'buy', 5_000);
+      return who;
+    };
+    // S1: dos se venden solas junto a una compra. Una cuenta va antes que la compradora, y la otra después.
+    const lineBefore = await holder('S1 línea, antes');
+    const lineBuyer = await holder('S1 compra a mano');
+    const lineAfter = await holder('S1 línea, después');
+    t = nextBlock();
+    await send(lineBuyer, t, 'ETHUSD', 'buy', 100);
+    await autoSell(lineBefore, t + 10, 'ETHUSD', 'stop_loss');
+    await autoSell(lineAfter, t + 20, 'ETHUSD', 'stop_loss');
+    // S2: alguien vende a mano después de una línea, y una línea se dispara después de quien vende a mano.
+    const leaderLine = await holder('S2 primero, línea');
+    const followerByHand = await holder('S2 después, a mano');
+    const leaderByHand = await holder('S2 primero, a mano');
+    const followerLine = await holder('S2 después, línea');
+    for (let i = 0; i < T.copyMinRepeats; i++) {
+      const symbol = i % 2 === 0 ? 'BTCUSD' : 'ETHUSD';
+      t = nextBlock();
+      await autoSell(leaderLine, t, symbol, 'take_profit');
+      await send(followerByHand, t + SECOND, symbol, 'sell', 100);
+      t = nextBlock();
+      await send(leaderByHand, t, symbol, 'sell', 100);
+      await autoSell(followerLine, t + SECOND, symbol, 'take_profit');
+    }
+    // S3: 30 ventas del mínimo, a intervalos iguales.
+    const manyLines = await holder('S3 líneas');
+    t = nextBlock();
+    for (let i = 0; i < T.regularMinOrders; i++) {
+      await autoSell(manyLines, t + i * 5 * SECOND, 'BTCUSD', 'stop_loss', 10.5);
+    }
+    // S4: el precio vuelve después de un corte y cruza una línea.
+    const outage = await holder('S4 rechazada');
+    const lineOnReturn = await holder('S4 línea');
+    t = nextBlock();
+    await send(
+      outage,
+      t,
+      'ETHUSD',
+      'buy',
+      100,
+      { status: 'rejected', rejectReason: 'stale_price' },
+      staleAfterMs('ETHUSD') + 1,
+    );
+    await autoSell(lineOnReturn, t + 5 * SECOND, 'ETHUSD', 'stop_loss');
   }, 120_000);
 
   afterAll(async () => {
@@ -305,6 +378,17 @@ describe.skipIf(!databaseUrl)('señales de multicuentas (R8)', () => {
     const strict = { ...T, copyMinRepeats: T.copyMinRepeats + 1, minimumOrders: 1_000 };
     const codes = (await findSignals(db, ours, strict)).map((s) => s.kind ?? s.code);
     expect(codes).toEqual(['S1', 'regular', 'S4']);
+  });
+
+  it('un stop loss o un take profit no es una señal: se cuentan aparte (D-42)', async () => {
+    expect((await findSignals(db, withLines)).map(readable)).toEqual([]);
+    expect(await automaticCloses(db, withLines)).toEqual([
+      { symbol: 'BTCUSD', trigger: 'stop_loss', count: 30, accounts: 1 },
+      { symbol: 'BTCUSD', trigger: 'take_profit', count: 6, accounts: 2 },
+      { symbol: 'ETHUSD', trigger: 'stop_loss', count: 3, accounts: 3 },
+      { symbol: 'ETHUSD', trigger: 'take_profit', count: 4, accounts: 2 },
+    ]);
+    expect(await automaticCloses(db, ours)).toEqual([]);
   });
 
   it('una competencia sin patrones no da señales', async () => {

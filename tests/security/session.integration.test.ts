@@ -2,7 +2,8 @@
  * Paso 2 de QA: sesión y cuenta ajena (R5 y R12), por REST y por el WS de cuenta.
  *
  * - Con la cookie de A, ninguna ruta lee ni mueve la cuenta B (`GET /account`, `GET /orders`, con
- *   o sin cursor de B, `GET /positions` y `POST /orders`).
+ *   o sin cursor de B, `GET /positions` y `POST /orders`). Una posición ajena en
+ *   `PUT /positions/:id/protection` la prueba el Backend.
  * - Sin sesión, con un token vencido, firmado con otro secreto, con el contenido cambiado, revocado
  *   con logout o mandado solo como `Authorization: Bearer`: 401 en REST y cierre 4401 en el WS.
  * - El WS de cuenta responde 403 sin `Origin` o con uno que no está en la lista (B3), y el socket
@@ -19,6 +20,7 @@ import {
   accountServerMessageSchema,
   apiErrorSchema,
   ordersResponseSchema,
+  positionProtectionPath,
   positionsResponseSchema,
   type AccountServerMessage,
 } from '@coin/shared';
@@ -69,6 +71,7 @@ describe.skipIf(!databaseUrl)('sesión y cuenta ajena contra Postgres', () => {
   let app: Api;
   let a: Account;
   let b: Account;
+  let positionOfB: string;
   const clients: Client[] = [];
 
   async function newAccount(competitionId: string, name: string): Promise<Account> {
@@ -98,6 +101,16 @@ describe.skipIf(!databaseUrl)('sesión y cuenta ajena contra Postgres', () => {
         quantity: 0.01,
         clientOrderId: randomUUID(),
       },
+    });
+  }
+
+  /** Pone un stop loss en la posición de B. */
+  function protectB(headers: Record<string, string>) {
+    return app.inject({
+      method: 'PUT',
+      url: positionProtectionPath(positionOfB),
+      headers: { ...headers, 'content-type': 'application/json' },
+      payload: { stopLoss: 50_000, takeProfit: null },
     });
   }
 
@@ -166,6 +179,7 @@ describe.skipIf(!databaseUrl)('sesión y cuenta ajena contra Postgres', () => {
 
     // B tiene dos órdenes y una posición abierta; A empieza sin nada.
     for (let i = 0; i < 2; i++) expect((await buy(b.session)).statusCode).toBe(201);
+    positionOfB = (await db.position.findFirstOrThrow({ where: { accountId: b.accountId } })).id;
   });
 
   afterAll(async () => {
@@ -224,11 +238,13 @@ describe.skipIf(!databaseUrl)('sesión y cuenta ajena contra Postgres', () => {
       for (const url of routes) expect((await get(url, a.session)).statusCode).toBe(200);
     });
 
-    it('sin cookie: las tres rutas y POST /orders → 401, sin orden nueva', async () => {
+    it('sin cookie: las tres rutas, POST /orders y PUT de las líneas → 401, sin cambios', async () => {
       for (const url of routes) expectUnauthorized(await get(url));
       const ordersBefore = await db.order.count();
       expectUnauthorized(await buy({}));
       expect(await db.order.count()).toBe(ordersBefore);
+      expectUnauthorized(await protectB({}));
+      expect(await db.position.count({ where: { stopLoss: { not: null } } })).toBe(0);
     });
 
     it('vencida: expiresAt igual a la hora del servidor → 401; un milisegundo después → 200', async () => {
@@ -263,6 +279,7 @@ describe.skipIf(!databaseUrl)('sesión y cuenta ajena contra Postgres', () => {
       expect((await logout(second)).statusCode).toBe(204);
       for (const url of routes) expectUnauthorized(await get(url, second));
       expectUnauthorized(await buy(second));
+      expectUnauthorized(await protectB(second));
       expect((await get('/account', a.session)).statusCode).toBe(200);
     });
   });
@@ -317,6 +334,14 @@ describe.skipIf(!databaseUrl)('sesión y cuenta ajena contra Postgres', () => {
       expect((await buy(b.session)).statusCode).toBe(201);
       // Cuando B ya recibió su account.update, los eventos de esa orden ya salieron.
       await until(() => ofB.messages.find((m) => m.type === 'account.update'));
+      expect(ofA.messages.map((m) => m.type)).toEqual(['account.snapshot']);
+    });
+
+    it('el socket de A no recibe un cambio de stop loss de B', async () => {
+      const ofA = await connected(a.session);
+      const ofB = await connected(b.session);
+      expect((await protectB(b.session)).statusCode).toBe(200);
+      await until(() => ofB.messages.find((m) => m.type === 'position.update'));
       expect(ofA.messages.map((m) => m.type)).toEqual(['account.snapshot']);
     });
   });

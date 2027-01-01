@@ -13,6 +13,10 @@
  * - S4, órdenes tras una caída del feed: órdenes ejecutadas poco después de un rechazo
  *   `stale_price` del mismo símbolo.
  *
+ * Solo miran las órdenes que envió una persona. Un stop loss o un take profit (`orders.trigger`, D-42)
+ * vende solo: si el precio cruza una línea popular, muchas cuentas venden a la vez sin ponerse de
+ * acuerdo. Esos cierres se cuentan aparte, en `automaticCloses`.
+ *
  * Fuera por ahora: "misma IP" no es señal en el evento, porque casi todos usan el Wi-Fi de EAFIT
  * (D-23). Las señales de dispositivo (un dispositivo en varias cuentas, una cuenta con muchos
  * dispositivos) esperan a que el Backend registre `auth.login` en `audit_log`. "Retorno muy alto
@@ -82,6 +86,26 @@ type Row = {
   to: Date;
 };
 
+export type AutomaticCloses = {
+  symbol: string;
+  trigger: 'stop_loss' | 'take_profit';
+  count: number;
+  /** Cuántas cuentas distintas. */
+  accounts: number;
+};
+
+/** Los cierres por stop loss y take profit de la competencia, que ninguna señal mira. */
+export function automaticCloses(db: Db, competitionId: string): Promise<AutomaticCloses[]> {
+  return db.$queryRaw<AutomaticCloses[]>`
+    SELECT o.symbol AS "symbol", o.trigger::text AS "trigger",
+           COUNT(*)::int AS "count", COUNT(DISTINCT o.account_id)::int AS "accounts"
+    FROM orders o
+    JOIN accounts a ON a.id = o.account_id AND a.competition_id = ${competitionId}::uuid
+    WHERE o.trigger IS NOT NULL
+    GROUP BY o.symbol, o.trigger
+    ORDER BY o.symbol, o.trigger`;
+}
+
 /** Todas las señales de la competencia, ordenadas por código y por la primera hora. */
 export async function findSignals(
   db: Db,
@@ -114,6 +138,8 @@ export function oppositeOrders(db: Db, competitionId: string, t: Thresholds): Pr
       JOIN fills b ON b.symbol = a.symbol AND b.side <> a.side AND b.account_id > a.account_id
        AND ABS(EXTRACT(EPOCH FROM (b.created_at - a.created_at)) * 1000)
            <= ${t.oppositeWindowMs}::numeric
+      JOIN orders oa ON oa.id = a.order_id AND oa.trigger IS NULL
+      JOIN orders ob ON ob.id = b.order_id AND ob.trigger IS NULL
       JOIN accounts ca ON ca.id = a.account_id AND ca.competition_id = ${competitionId}::uuid
       JOIN accounts cb ON cb.id = b.account_id AND cb.competition_id = ${competitionId}::uuid
     )
@@ -140,6 +166,8 @@ export function copiedOrders(db: Db, competitionId: string, t: Thresholds): Prom
     JOIN fills b ON b.symbol = a.symbol AND b.side = a.side AND b.account_id <> a.account_id
      AND b.created_at > a.created_at
      AND b.created_at <= a.created_at + make_interval(secs => ${t.copyWindowMs / 1000}::double precision)
+    JOIN orders oa ON oa.id = a.order_id AND oa.trigger IS NULL
+    JOIN orders ob ON ob.id = b.order_id AND ob.trigger IS NULL
     JOIN accounts ca ON ca.id = a.account_id AND ca.competition_id = ${competitionId}::uuid
     JOIN accounts cb ON cb.id = b.account_id AND cb.competition_id = ${competitionId}::uuid
     GROUP BY a.account_id, b.account_id
@@ -158,7 +186,7 @@ export async function botLikeOrders(db: Db, competitionId: string, t: Thresholds
     FROM orders o
     JOIN accounts a ON a.id = o.account_id
     LEFT JOIN fills f ON f.order_id = o.id
-    WHERE a.competition_id = ${competitionId}::uuid
+    WHERE a.competition_id = ${competitionId}::uuid AND o.trigger IS NULL
     ORDER BY o.account_id, o.created_at, o.id`;
   const byAccount = new Map<string, typeof orders>();
   for (const order of orders) {
@@ -230,6 +258,7 @@ export function ordersAfterOutage(db: Db, competitionId: string, t: Thresholds):
            COUNT(DISTINCT f.id)::int AS "count",
            MIN(f.created_at) AS "from", MAX(f.created_at) AS "to"
     FROM fills f
+    JOIN orders o ON o.id = f.order_id AND o.trigger IS NULL
     JOIN accounts a ON a.id = f.account_id AND a.competition_id = ${competitionId}::uuid
     WHERE EXISTS (
       SELECT 1 FROM orders r JOIN accounts ra ON ra.id = r.account_id
