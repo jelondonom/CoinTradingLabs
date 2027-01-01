@@ -1,5 +1,9 @@
-import type { InstrumentSymbol } from '@coin/shared';
+import { SYMBOLS, type InstrumentSymbol } from '@coin/shared';
 import { create } from 'zustand';
+import { saveChoice, savedChoice } from '../lib/saved-choice.js';
+
+/** Clave de `localStorage` con el símbolo elegido: al recargar sigue ahí (DEF-019). */
+export const SYMBOL_KEY = 'coin.symbol';
 
 /** Sección visible en móvil. En escritorio la terminal muestra todo a la vez. */
 export type NavSection = 'terminal' | 'markets' | 'ranking' | 'account';
@@ -25,9 +29,11 @@ type UiState = {
    * guarda, por lo mismo.
    */
   chartExpanded: boolean;
-  /** Elige un símbolo y vuelve a la terminal. */
+  /** Elige un símbolo, lo guarda en el navegador y vuelve a la terminal. */
   selectSymbol: (symbol: InstrumentSymbol) => void;
   setNav: (nav: NavSection) => void;
+  /** En celular, de otra sección o de la gráfica ampliada a la terminal, tal como estaba. */
+  showTerminal: () => void;
   /** Elige la pestaña del panel y, si en escritorio estaba plegado, lo abre. */
   setTab: (tab: PanelTab) => void;
   togglePanel: () => void;
@@ -52,10 +58,14 @@ const START = {
 } as const;
 
 export const useUiStore = create<UiState>((set) => ({
-  symbol: 'BTCUSD',
+  symbol: savedChoice(SYMBOL_KEY, SYMBOLS, 'BTCUSD'),
   ...START,
-  selectSymbol: (symbol) => set({ symbol, nav: 'terminal' }),
+  selectSymbol: (symbol) => {
+    set({ symbol, nav: 'terminal' });
+    saveChoice(SYMBOL_KEY, symbol);
+  },
   setNav: (nav) => set({ nav }),
+  showTerminal: () => set({ nav: 'terminal', chartExpanded: false }),
   setTab: (tab) =>
     set(tab === 'trade' ? { mobileTab: tab } : { mobileTab: tab, panelTab: tab, panelOpen: true }),
   togglePanel: () => set((state) => ({ panelOpen: !state.panelOpen })),

@@ -1,4 +1,4 @@
-import type { CandleInterval, InstrumentSymbol } from '@coin/shared';
+import { CANDLE_INTERVALS, type CandleInterval, type InstrumentSymbol } from '@coin/shared';
 import { create } from 'zustand';
 import type { Drawing, Sketch } from '../lib/drawings/drawing.js';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../lib/drawings/saved-drawings.js';
 import { INDICATORS, type IndicatorId } from '../lib/indicators/catalog.js';
 import { isAllowed, type IndicatorParams } from '../lib/indicators/indicator.js';
+import { saveChoice, savedChoice } from '../lib/saved-choice.js';
 
 export type ChartType = 'candles' | 'line' | 'area';
 
@@ -31,6 +32,9 @@ export type ChartIndicator = Readonly<{
 
 /** Clave de `localStorage` con los indicadores y los altos de sus paneles. */
 export const CHART_KEY = 'coin.chart';
+
+/** Clave de `localStorage` con la temporalidad: al recargar sigue ahí (DEF-019). */
+export const INTERVAL_KEY = 'coin.interval';
 
 /** Clave de `localStorage` con los dibujos: una lista por símbolo. */
 export const DRAWINGS_KEY = 'coin.drawings';
@@ -168,7 +172,7 @@ export const useChartStore = create<ChartState>((set, get) => {
     save(DRAWINGS_KEY, drawings);
   };
   return {
-    interval: '1m',
+    interval: savedChoice(INTERVAL_KEY, CANDLE_INTERVALS, '1m'),
     chartType: 'candles',
     soloPane: null,
     objectsOpen: false,
@@ -220,6 +224,10 @@ export const useChartStore = create<ChartState>((set, get) => {
         drawings.map((drawing) => (drawing.id === id ? { ...drawing, ...changes } : drawing)),
       ),
   };
+});
+
+useChartStore.subscribe(({ interval }, before) => {
+  if (interval !== before.interval) saveChoice(INTERVAL_KEY, interval);
 });
 
 // Con la página abierta en dos pestañas del navegador, las dos muestran los mismos dibujos. Si no, al

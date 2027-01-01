@@ -28,6 +28,7 @@ import { t, type MessageKey } from './i18n/index.js';
 import { cx } from './lib/cx.js';
 import { focusById } from './lib/focus.js';
 import { navigate, useRoute, type Route } from './lib/router.js';
+import { useBackToTerminal } from './lib/use-back-to-terminal.js';
 import { DESKTOP_QUERY, useMediaQuery } from './lib/use-media-query.js';
 import { startAccountFeed } from './lib/ws/account-feed.js';
 import { startMarketFeed } from './lib/ws/market-feed.js';
@@ -331,6 +332,7 @@ export function App() {
   useEffect(() => session.start(), []);
   useAccountFeed();
   useSessionRedirect(route);
+  useBackToTerminal(route === 'terminal' && !isDesktop);
 
   return <RouteView route={route} isDesktop={isDesktop} />;
 }
