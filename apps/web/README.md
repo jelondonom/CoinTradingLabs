@@ -20,6 +20,7 @@ agente necesita un cambio en lo de otro, lo pide por el Gerente; no lo edita dir
 | `src/features/auth/`         | Ingreso.                                                                    |
 | `src/components/`            | Componentes de interfaz reutilizables.                                      |
 | `src/lib/indicators/`        | Cálculo de indicadores: funciones puras con tests.                          |
+| `src/lib/drawings/`          | Cálculo y guardado de los dibujos: funciones puras con tests.               |
 | `src/lib/api/`               | Cliente REST del contrato v2 (`/api` y `/market`), tipado por los esquemas. |
 | `src/lib/ws/`                | Clientes WebSocket de mercado y de cuenta, con reconexión.                  |
 | `src/stores/`                | Estado global; el de la gráfica, en `chart-store.ts`.                       |

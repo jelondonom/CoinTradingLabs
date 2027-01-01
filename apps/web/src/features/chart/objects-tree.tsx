@@ -4,6 +4,7 @@ import { Icon } from '../../components/ui/icon.js';
 import { Panel } from '../../components/ui/panel.js';
 import { t } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
+import type { Drawing } from '../../lib/drawings/drawing.js';
 import { focusById } from '../../lib/focus.js';
 import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
 import { PRICE_PANE, useChartStore } from '../../stores/chart-store.js';
@@ -13,9 +14,11 @@ import { ChartTypeSelect } from './chart-type-select.js';
 import { IndicatorActions, IndicatorTrace } from './indicator-parts.js';
 import { IndicatorsMenu } from './indicators-menu.js';
 import { indicatorName, placeIndicators, type PlacedIndicator } from './placed-indicator.js';
+import { RowActions } from './row-actions.js';
+import { drawingName, useDrawings } from './use-drawings.js';
 import { usePanesFit } from './use-panes-fit.js';
 
-/** `id` de "Agregar indicador": recibe el foco al quitar uno desde aquí. */
+/** `id` de "Agregar indicador": recibe el foco al quitar algo desde aquí. */
 const ADD_BUTTON_ID = 'objects-add-button';
 
 const ROW = 'flex min-h-11 flex-wrap items-center gap-x-2 pr-2 pl-4 lg:min-h-8';
@@ -50,6 +53,47 @@ function IndicatorItem({ indicator }: { indicator: PlacedIndicator }) {
   );
 }
 
+/** Al tocar su nombre queda elegido, y en la gráfica se ve cuál es, aunque estuviera oculto. */
+function DrawingItem({ drawing }: { drawing: Drawing }) {
+  const { id, tool, hidden = false } = drawing;
+  const symbol = useUiStore((state) => state.symbol);
+  const isSelected = useChartStore((state) => state.selectedDrawing === id);
+  const selectDrawing = useChartStore((state) => state.selectDrawing);
+  const changeDrawing = useChartStore((state) => state.changeDrawing);
+  const removeDrawing = useChartStore((state) => state.removeDrawing);
+  const name = drawingName(drawing);
+  return (
+    <li
+      data-testid={`object-drawing-${id}`}
+      data-pane={PRICE_PANE}
+      className={cx('relative flex flex-wrap items-center pr-2', hidden && 'text-muted')}
+    >
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        onClick={() => {
+          if (hidden) changeDrawing(symbol, id, { hidden: false });
+          selectDrawing(isSelected ? null : id);
+        }}
+        className="flex min-h-11 flex-1 basis-32 items-center gap-x-2 pl-4 text-left hover:bg-raised focus-visible:-outline-offset-2! aria-pressed:after:absolute aria-pressed:after:inset-y-1 aria-pressed:after:left-0 aria-pressed:after:border-l-3 aria-pressed:after:border-brand lg:min-h-8"
+      >
+        <Icon name={tool} size={14} className="text-muted" />
+        {name}
+      </button>
+      <RowActions
+        name={name}
+        hidden={hidden}
+        prefix="object"
+        id={`drawing-${id}`}
+        focusOnRemove={ADD_BUTTON_ID}
+        onToggle={() => changeDrawing(symbol, id, { hidden: !hidden })}
+        onRemove={() => removeDrawing(symbol, id)}
+        className="ml-auto"
+      />
+    </li>
+  );
+}
+
 type ObjectsTreeProps = {
   className?: string;
   /** Con ella sale una X. */
@@ -61,7 +105,7 @@ type ObjectsTreeProps = {
  * mismos de la leyenda.
  */
 function ObjectsTree({ className, onClose }: ObjectsTreeProps) {
-  const symbol = useUiStore((state) => state.symbol);
+  const { symbol, drawings } = useDrawings();
   const saved = useChartStore((state) => state.indicators);
   const withPanes = usePanesFit();
   // Todos, también los que en celular no se ven.
@@ -97,6 +141,13 @@ function ObjectsTree({ className, onClose }: ObjectsTreeProps) {
           </li>
           {itemsIn(PRICE_PANE)}
         </Group>
+        {drawings.length > 0 && (
+          <Group title={t('objects.drawings')}>
+            {drawings.map((drawing) => (
+              <DrawingItem key={drawing.id} drawing={drawing} />
+            ))}
+          </Group>
+        )}
         {panes.map((pane) => (
           <Group
             key={pane}
@@ -112,7 +163,9 @@ function ObjectsTree({ className, onClose }: ObjectsTreeProps) {
           </Group>
         ))}
       </ul>
-      {indicators.length === 0 && <p className="px-4 text-xs text-muted">{t('objects.empty')}</p>}
+      {indicators.length + drawings.length === 0 && (
+        <p className="px-4 text-xs text-muted">{t('objects.empty')}</p>
+      )}
     </Panel>
   );
 }

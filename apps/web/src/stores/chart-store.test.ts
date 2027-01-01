@@ -227,6 +227,7 @@ describe('dibujos', () => {
     const store = await openWith(storage);
     return {
       ...store.getState(),
+      now: () => store.getState(),
       drawn: () => store.getState().drawings,
       /** El aviso que da el navegador cuando otra pestaña guarda algo. */
       changedInAnotherTab: (key: string) =>
@@ -296,6 +297,73 @@ describe('dibujos', () => {
     expect((await openTab(storage)).drawn()).toEqual(drawn());
     changeDrawing('BTCUSD', 2, { hidden: false });
     expect((await openTab(storage)).drawn().BTCUSD[1]).not.toHaveProperty('hidden');
+  });
+
+  it('el que llega queda elegido y vuelve el cursor. Al recargar, ninguno está elegido', async () => {
+    const storage = fakeStorage();
+    const { setDrawingTool, addDrawing, now } = await openTab(storage);
+    setDrawingTool('horizontal');
+    addDrawing('BTCUSD', line(1));
+    addDrawing('BTCUSD', line(2));
+    expect(now()).toMatchObject({ drawingTool: null, selectedDrawing: 2 });
+    setDrawingTool('trend');
+    expect(now()).toMatchObject({ drawingTool: 'trend', selectedDrawing: null });
+    expect((await openTab(storage)).now()).toMatchObject({
+      drawingTool: null,
+      selectedDrawing: null,
+    });
+  });
+
+  it('el elegido deja de estarlo si se borra o se oculta, no si le pasa a otro', async () => {
+    const { addDrawing, removeDrawing, changeDrawing, clearDrawings, selectDrawing, now } =
+      await openTab(fakeStorage());
+    for (const price of [1, 2, 3, 4]) addDrawing('BTCUSD', line(price));
+    selectDrawing(3);
+    removeDrawing('BTCUSD', 4);
+    changeDrawing('BTCUSD', 2, { hidden: true });
+    changeDrawing('BTCUSD', 3, { name: 'Soporte' });
+    expect(now().selectedDrawing).toBe(3);
+    changeDrawing('BTCUSD', 3, { hidden: true });
+    expect(now().selectedDrawing).toBeNull();
+    selectDrawing(1);
+    removeDrawing('BTCUSD', 1);
+    expect(now().selectedDrawing).toBeNull();
+    selectDrawing(2);
+    clearDrawings('BTCUSD');
+    expect(now().selectedDrawing).toBeNull();
+  });
+
+  it('para dibujar o elegir uno se ve el precio: un indicador ampliado deja de estarlo', async () => {
+    const { addDrawing, setSoloPane, setDrawingTool, selectDrawing, now } =
+      await openTab(fakeStorage());
+    addDrawing('BTCUSD', line(1));
+    setSoloPane(1);
+    setDrawingTool(null);
+    selectDrawing(null);
+    expect(now().soloPane).toBe(1);
+    setDrawingTool('trend');
+    expect(now()).toMatchObject({ soloPane: null, drawingTool: 'trend' });
+    setSoloPane(1);
+    selectDrawing(1);
+    expect(now()).toMatchObject({ soloPane: null, selectedDrawing: 1 });
+    setSoloPane(0);
+    setDrawingTool('horizontal');
+    selectDrawing(1);
+    expect(now().soloPane).toBe(0);
+  });
+
+  it('al ampliar un indicador se sueltan la herramienta y el elegido, que no se verían', async () => {
+    const { addDrawing, setSoloPane, setDrawingTool, now } = await openTab(fakeStorage());
+    addDrawing('BTCUSD', line(1));
+    for (const soloPane of [0, null] as const) setSoloPane(soloPane);
+    expect(now().selectedDrawing).toBe(1);
+    setSoloPane(1);
+    expect(now().selectedDrawing).toBeNull();
+    setDrawingTool('trend');
+    setSoloPane(0);
+    expect(now().drawingTool).toBe('trend');
+    setSoloPane(2);
+    expect(now().drawingTool).toBeNull();
   });
 
   it('van aparte de los indicadores: dañar unos no daña los otros', async () => {

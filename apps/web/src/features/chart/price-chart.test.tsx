@@ -15,6 +15,7 @@ import {
 import { useMarketStore } from '../../stores/market-store.js';
 import { useThemeStore } from '../../stores/theme-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
+import { mountWithDialogs } from '../../components/ui/fake-dialog.js';
 import { mount } from '../../testing/fake-dom.js';
 import { drawOn } from './fake-canvas.js';
 import { stubSize } from './fake-size.js';
@@ -40,6 +41,10 @@ const { library, screen, getCandles } = vi.hoisted(() => ({
     weights: [] as number[],
     kept: [] as boolean[],
     width: 0,
+    /** Donde la librería escucha el ratón. */
+    element: Object.assign(new EventTarget(), {
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    }),
     sizeListeners: [] as (() => void)[],
     scrollToPosition: vi.fn(),
   },
@@ -50,6 +55,7 @@ const { library, screen, getCandles } = vi.hoisted(() => ({
 vi.mock('lightweight-charts', () => ({
   AreaSeries: 'area',
   CandlestickSeries: 'candles',
+  CrosshairMode: { Normal: 'libre', Magnet: 'pegada' },
   HistogramSeries: 'bars',
   LineSeries: 'line',
   createChart: (_container: unknown, options: object) => {
@@ -57,6 +63,7 @@ vi.mock('lightweight-charts', () => ({
     return {
       options: () => options,
       applyOptions: (changes: object) => library.chart.push(changes),
+      chartElement: () => library.element,
       addSeries: (type: string, seriesOptions: object, pane?: number) => {
         library.series.push(seriesOptions);
         const drawn = { type, pane, candles: 0, options: { visible: true, ...seriesOptions } };
@@ -72,6 +79,7 @@ vi.mock('lightweight-charts', () => ({
           },
           attachPrimitive: (primitive: ISeriesPrimitive) => library.primitives.push(primitive),
           priceToCoordinate: () => 50,
+          coordinateToPrice: () => 100,
           priceFormatter: () => ({ format: String }),
           priceScale: () => ({
             applyOptions: () => undefined,
@@ -92,6 +100,8 @@ vi.mock('lightweight-charts', () => ({
       timeScale: () => ({
         height: () => 28,
         timeToIndex: () => 0,
+        coordinateToLogical: () => 0,
+        logicalToCoordinate: () => 0,
         scrollToRealTime: () => undefined,
         scrollToPosition: library.scrollToPosition,
         width: () => library.width,
@@ -341,6 +351,134 @@ describe('PriceChart: objetos', () => {
   });
 });
 
+describe('PriceChart: dibujos', () => {
+  const state = () => useChartStore.getState();
+  const line = { tool: 'horizontal', points: [{ time: MINUTE, price: 100 }] } as const;
+
+  /** Abre la gráfica con dos velas. `press` manda una tecla y dice si nadie la canceló. */
+  async function open({ desktop = true } = {}) {
+    screen.desktop = desktop;
+    respondWith(1, 2);
+    const opened = await mountWithDialogs(<PriceChart />);
+    page = opened;
+    return {
+      press: (key: string, details = {}) =>
+        opened.send('keydown', opened.byTestId('chart')!, { key, ...details }),
+      pressEnterOn: (testId: string) =>
+        opened.send('click', opened.byTestId(testId)!, { detail: 0 }),
+    };
+  }
+
+  const clickOnChart = () =>
+    act(async () => {
+      const target = { tagName: 'CANVAS', setPointerCapture: () => undefined };
+      for (const type of ['pointerdown', 'pointerup']) {
+        const event = Object.assign(new Event(type), { button: 0, clientX: 9, clientY: 9 });
+        library.element.dispatchEvent(Object.defineProperty(event, 'target', { value: target }));
+      }
+    });
+
+  /** Si la cruz se pega al cierre de la vela. */
+  const crosshair = () =>
+    library.chart
+      .flatMap((changes) => ('crosshair' in changes ? [Object(changes.crosshair).mode] : []))
+      .findLast((mode) => mode !== undefined);
+  const attribute = (name: string) => page.byTestId('chart')!.attributes.get(name);
+
+  it('la barra sale en escritorio, y la gráfica dice cuántos dibujos hay', async () => {
+    await open();
+    expect(page.testIds()).toContain('drawings-toolbar');
+    expect(attribute('data-drawings')).toBe('0');
+    await act(async () => state().addDrawing('BTCUSD', line));
+    expect(attribute('data-drawings')).toBe('1');
+    await act(async () => useUiStore.setState({ symbol: 'ETHUSD' }));
+    expect(attribute('data-drawings')).toBe('0');
+    await page.unmount();
+    await open({ desktop: false });
+    expect(page.testIds()).not.toContain('drawings-toolbar');
+  });
+
+  it('se dibuja con el ratón, también después de cambiar el tipo. Al cerrarse, ya no', async () => {
+    await open();
+    await act(async () => state().setChartType('line'));
+    await act(async () => state().setDrawingTool('horizontal'));
+    await clickOnChart();
+    const drawn = [{ tool: 'horizontal', points: [{ time: 2 * MINUTE, price: 100 }] }];
+    expect(state().drawings.BTCUSD).toMatchObject(drawn);
+    await page.unmount();
+    state().setDrawingTool('horizontal');
+    await clickOnChart();
+    expect(state().drawings.BTCUSD).toMatchObject(drawn);
+  });
+
+  it('se dibuja con el teclado, desde la barra', async () => {
+    const { pressEnterOn } = await open();
+    await pressEnterOn('drawing-tool-trend');
+    expect(state().drawings.BTCUSD).toMatchObject([{ tool: 'trend' }]);
+    expect(state().drawingTool).toBeNull();
+  });
+
+  it('con Enter hundido sale uno solo', async () => {
+    const { press } = await open();
+    expect(await press('Enter')).toBe(true);
+    expect(await press('Enter', { repeat: true })).toBe(false);
+    expect(await press('ArrowDown', { repeat: true })).toBe(true);
+  });
+
+  it('Esc suelta la herramienta', async () => {
+    const { press } = await open();
+    await act(async () => state().setDrawingTool('trend'));
+    await press('a');
+    expect(state().drawingTool).toBe('trend');
+    await press('Escape');
+    expect(state().drawingTool).toBeNull();
+  });
+
+  it.each(['Delete', 'Backspace'])('%s borra solo el elegido', async (key) => {
+    const { press } = await open();
+    await act(async () => {
+      state().addDrawing('BTCUSD', line);
+      state().addDrawing('BTCUSD', line);
+      state().selectDrawing(1);
+    });
+    // Siempre cancelada: en algunos navegadores, Retroceso vuelve a la página anterior.
+    expect([await press(key), await press(key)]).toEqual([false, false]);
+    expect(state().drawings.BTCUSD).toMatchObject([{ id: 2 }]);
+  });
+
+  it('con una herramienta, la cruz va donde está el cursor, y no en el cierre', async () => {
+    await open();
+    const isCross = () => attribute('class')!.includes('cursor-crosshair');
+    expect([crosshair(), isCross()]).toEqual(['pegada', false]);
+    await act(async () => state().setDrawingTool('trend'));
+    expect([crosshair(), isCross()]).toEqual(['libre', true]);
+    await act(async () => state().setDrawingTool(null));
+    expect([crosshair(), isCross()]).toEqual(['pegada', false]);
+  });
+
+  it('la herramienta sigue en otra temporalidad, y se suelta en otro símbolo o en celular', async () => {
+    await open();
+    const choose = () => act(async () => state().setDrawingTool('trend'));
+    await choose();
+    await act(async () => state().setInterval('5m'));
+    expect(state().drawingTool).toBe('trend');
+    await act(async () => useUiStore.setState({ symbol: 'ETHUSD' }));
+    expect([state().drawingTool, crosshair()]).toEqual([null, 'pegada']);
+    await choose();
+    screen.desktop = false;
+    await page.render(<PriceChart />);
+    expect([state().drawingTool, crosshair()]).toEqual([null, 'pegada']);
+  });
+
+  it('los números del máximo y el mínimo quedan encima de los dibujos', async () => {
+    await open();
+    const drawings = library.primitives.findIndex(({ hitTest }) => hitTest);
+    const extremes = library.primitives.findIndex(({ autoscaleInfo }) => autoscaleInfo);
+    expect(drawings).toBeGreaterThan(-1);
+    expect(extremes).toBeGreaterThan(drawings);
+  });
+});
+
 describe('PriceChart: indicadores', () => {
   const ema: ChartIndicator = { id: 'ema', params: { period: 3 }, color: 2 };
   const volume: ChartIndicator = { id: 'volume', params: {}, color: 4 };
@@ -394,7 +532,7 @@ describe('PriceChart: indicadores', () => {
 
   it('las velas le dejan su lugar a la leyenda mientras esté', async () => {
     page = await mount(<PriceChart />);
-    const [, extremes] = library.primitives;
+    const extremes = library.primitives.find(({ autoscaleInfo }) => autoscaleInfo);
     const above = () => extremes!.autoscaleInfo!(0 as never, 9 as never)!.margins?.above;
     // 52 px de la leyenda y 7,5 del número del máximo, menos el 20 % que ya queda libre.
     expect(above()).toBe(19.5);

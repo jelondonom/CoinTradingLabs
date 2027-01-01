@@ -10,7 +10,7 @@ type Draw = Parameters<
 >[0];
 
 /** El lienzo de un panel o de su eje, en píxeles reales. */
-type Scope = Parameters<Draw>[0];
+export type Scope = Parameters<Draw>[0];
 
 /** Las cifras miden 0,7 veces la letra: con la base a la mitad de eso quedan centradas. */
 export const HALF_DIGIT = 0.35;

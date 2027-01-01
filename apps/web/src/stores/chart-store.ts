@@ -1,6 +1,6 @@
 import type { CandleInterval, InstrumentSymbol } from '@coin/shared';
 import { create } from 'zustand';
-import type { Drawing, Sketch } from '../lib/drawings/drawing.js';
+import type { Drawing, DrawingTool, Sketch } from '../lib/drawings/drawing.js';
 import {
   MAX_DRAWINGS,
   nextDrawingId,
@@ -49,6 +49,9 @@ type SavedChart = {
 export const PRICE_PANE = 0;
 export type SoloPane = ChartColor | typeof PRICE_PANE;
 
+/** Si el panel ampliado es el de un indicador: ahí no se ven ni el precio ni los dibujos. */
+const hidesPrice = (soloPane: SoloPane | null) => soloPane !== null && soloPane !== PRICE_PANE;
+
 type ChartState = SavedChart & {
   interval: CandleInterval;
   chartType: ChartType;
@@ -58,11 +61,18 @@ type ChartState = SavedChart & {
   objectsOpen: boolean;
   /** Se ven en todas las temporalidades (G12). */
   drawings: SavedDrawings;
+  /** La herramienta de dibujo puesta, o `null` si está el cursor. No se guarda. */
+  drawingTool: DrawingTool | null;
+  /** El `id` del dibujo elegido. No se guarda. */
+  selectedDrawing: number | null;
   /** Cambia la temporalidad y, si no se veía la gráfica, la muestra. */
   setInterval: (interval: CandleInterval) => void;
   setChartType: (chartType: ChartType) => void;
   setSoloPane: (soloPane: SoloPane | null) => void;
   setObjectsOpen: (objectsOpen: boolean) => void;
+  /** Pone una herramienta o el cursor. Ningún dibujo queda elegido. */
+  setDrawingTool: (drawingTool: DrawingTool | null) => void;
+  selectDrawing: (id: number | null) => void;
   // Lo que sigue también queda guardado en el navegador.
   /** Agrega uno con sus números iniciales. Con `MAX_INDICATORS` puestos no hace nada. */
   addIndicator: (id: IndicatorId) => void;
@@ -73,7 +83,10 @@ type ChartState = SavedChart & {
     changes: Partial<Pick<ChartIndicator, 'params' | 'hidden'>>,
   ) => void;
   setPaneWeights: (paneWeights: readonly number[]) => void;
-  /** Agrega un dibujo encima de los demás. Con `MAX_DRAWINGS` en ese símbolo no hace nada. */
+  /**
+   * Agrega un dibujo encima de los demás. Queda elegido, y vuelve el cursor. Con `MAX_DRAWINGS` en ese
+   * símbolo no hace nada.
+   */
   addDrawing: (symbol: InstrumentSymbol, sketch: Sketch) => void;
   removeDrawing: (symbol: InstrumentSymbol, id: number) => void;
   /** Borra todos los de un símbolo. */
@@ -162,11 +175,16 @@ export const useChartStore = create<ChartState>((set, get) => {
     symbol: InstrumentSymbol,
     edit: (drawings: readonly Drawing[]) => readonly Drawing[],
   ) => {
-    const before = get().drawings;
-    const drawings = { ...before, [symbol]: edit(before[symbol]) };
-    set({ drawings });
+    const { drawings: before, selectedDrawing } = get();
+    const edited = edit(before[symbol]);
+    const drawings = { ...before, [symbol]: edited };
+    // Ni el que se borra, porque su `id` lo puede tomar uno nuevo, ni el que se oculta siguen elegidos.
+    const isThere = edited.some(({ id, hidden }) => id === selectedDrawing && !hidden);
+    set({ drawings, selectedDrawing: isThere ? selectedDrawing : null });
     save(DRAWINGS_KEY, drawings);
   };
+  /** Para dibujar, o para ver el que se elige en el árbol, un indicador ampliado deja de estarlo. */
+  const showPrice = () => hidesPrice(get().soloPane) && { soloPane: null };
   return {
     interval: '1m',
     chartType: 'candles',
@@ -174,10 +192,18 @@ export const useChartStore = create<ChartState>((set, get) => {
     objectsOpen: false,
     ...loadChart(),
     drawings: readDrawings(load(DRAWINGS_KEY)),
+    drawingTool: null,
+    selectedDrawing: null,
     setInterval: (interval) => set({ interval, objectsOpen: false }),
     setChartType: (chartType) => set({ chartType }),
-    setSoloPane: (soloPane) => set({ soloPane }),
+    // Sin el precio a la vista no hay dónde dibujar, ni se sabría qué se borra.
+    setSoloPane: (soloPane) =>
+      set({ soloPane, ...(hidesPrice(soloPane) && { drawingTool: null, selectedDrawing: null }) }),
     setObjectsOpen: (objectsOpen) => set({ objectsOpen }),
+    setDrawingTool: (drawingTool) =>
+      set({ drawingTool, selectedDrawing: null, ...(drawingTool !== null && showPrice()) }),
+    selectDrawing: (selectedDrawing) =>
+      set({ selectedDrawing, ...(selectedDrawing !== null && showPrice()) }),
     addIndicator: (id) => {
       const { indicators, paneWeights } = get();
       const [color] = freeColors(indicators);
@@ -206,12 +232,13 @@ export const useChartStore = create<ChartState>((set, get) => {
         ),
       }),
     setPaneWeights: (paneWeights) => change({ paneWeights }),
-    addDrawing: (symbol, { tool, points }) =>
-      editDrawings(symbol, (drawings) =>
-        drawings.length < MAX_DRAWINGS
-          ? [...drawings, { id: nextDrawingId(drawings), tool, points }]
-          : drawings,
-      ),
+    addDrawing: (symbol, { tool, points }) => {
+      const drawings = get().drawings[symbol];
+      if (drawings.length === MAX_DRAWINGS) return;
+      const id = nextDrawingId(drawings);
+      editDrawings(symbol, () => [...drawings, { id, tool, points }]);
+      set({ drawingTool: null, selectedDrawing: id });
+    },
     removeDrawing: (symbol, id) =>
       editDrawings(symbol, (drawings) => drawings.filter((drawing) => drawing.id !== id)),
     clearDrawings: (symbol) => editDrawings(symbol, () => []),

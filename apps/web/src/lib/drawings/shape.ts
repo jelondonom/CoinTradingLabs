@@ -57,6 +57,14 @@ export function linesOf(sketch: Sketch, { width, toX, toY }: Scale): Line[] {
   }
 }
 
+/** Dónde van los puntos que muestra un dibujo elegido. La horizontal lleva uno, en la mitad del panel. */
+export function gripsOf({ tool, points }: Sketch, { width, toX, toY }: Scale): Position[] {
+  return points.map(({ time, price }) => ({
+    x: tool === 'horizontal' ? width / 2 : toX(time),
+    y: toY(price),
+  }));
+}
+
 /**
  * Lo que hay de `at` a una línea: hasta el punto que le queda enfrente, que es su proyección, o hasta la
  * punta más cercana si no hay ninguno.

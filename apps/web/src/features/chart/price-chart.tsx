@@ -2,11 +2,12 @@ import { CANDLES_MAX_LIMIT, getInstrument, type Candle } from '@coin/shared';
 import {
   AreaSeries,
   CandlestickSeries,
+  CrosshairMode,
   LineSeries,
   createChart,
   type IChartApi,
 } from 'lightweight-charts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { t } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
 import { api } from '../../lib/api/index.js';
@@ -21,12 +22,15 @@ import { cachedFormat } from './cached-format.js';
 import { toBar, toPoint } from './candle-data.js';
 import { areaColors, candleColors, layoutColors, lineColors, readColors } from './chart-colors.js';
 import { ChartPanes } from './chart-panes.js';
+import { createDrawingLayer, type DrawingLayer } from './drawing-layer.js';
+import { DrawingToolbar } from './drawing-toolbar.js';
 import { createIndicatorLayer, type IndicatorLayer } from './indicator-layer.js';
 import { createHistoryLoader, isReconnect } from './load-history.js';
 import { ObjectsSheet } from './objects-tree.js';
 import { findSoloPane, placeIndicators } from './placed-indicator.js';
 import { createExtremes, createLastPrice, type PriceSeries } from './price-marks.js';
 import { createReadings } from './readings.js';
+import { useDrawings } from './use-drawings.js';
 import { usePanesFit } from './use-panes-fit.js';
 
 /** Velas de margen entre la última y el eje. */
@@ -40,7 +44,7 @@ const SOLO_WEIGHTS = [1e-4, 1];
 
 /** Gráfica del símbolo activo. Los precios en vivo entran con `series.update()`, sin React. */
 export function PriceChart() {
-  const symbol = useUiStore((state) => state.symbol);
+  const { symbol, drawings, selected } = useDrawings();
   const interval = useChartStore((state) => state.interval);
   const chartType = useChartStore((state) => state.chartType);
   const saved = useChartStore((state) => state.indicators);
@@ -51,6 +55,9 @@ export function PriceChart() {
   const objectsFit = useUiStore((state) => state.chartExpanded || state.mobileTab === 'trade');
   const setObjectsOpen = useChartStore((state) => state.setObjectsOpen);
   const objectsOpen = useChartStore((state) => state.objectsOpen) && !isDesktop;
+  const drawingTool = useChartStore((state) => state.drawingTool);
+  const setDrawingTool = useChartStore((state) => state.setDrawingTool);
+  const removeDrawing = useChartStore((state) => state.removeDrawing);
   const indicators = useMemo(() => placeIndicators(saved, withPanes), [saved, withPanes]);
   const solo = findSoloPane(indicators, soloPane);
   /** Los que se pintan. */
@@ -63,6 +70,7 @@ export function PriceChart() {
   const chartRef = useRef<IChartApi | null>(null);
   const layerRef = useRef<IndicatorLayer | null>(null);
   const priceRef = useRef<PriceSeries | null>(null);
+  const drawingRef = useRef<DrawingLayer | null>(null);
   const legendHeightRef = useRef(0);
   const [axes, setAxes] = useState({ paneWidth: 0, timeAxis: 0 });
   const [hasHistory, setHasHistory] = useState(false);
@@ -71,6 +79,8 @@ export function PriceChart() {
 
   // Quien cambia de símbolo quiere ver su gráfica.
   useEffect(() => setObjectsOpen(false), [symbol, setObjectsOpen]);
+  // El dibujo elegido era del otro símbolo. Y en celular no hay barra: no habría cómo soltar la herramienta.
+  useEffect(() => setDrawingTool(null), [symbol, isDesktop, setDrawingTool]);
   useEffect(() => {
     if (!objectsFit) setObjectsOpen(false);
   }, [objectsFit, setObjectsOpen]);
@@ -161,10 +171,14 @@ export function PriceChart() {
     let colors = readColors(container);
     const addMarks = (series: PriceSeries) => {
       priceRef.current = series;
-      const getLast = () => candleBuffer.get(symbol).at(-1);
-      series.attachPrimitive(createLastPrice(chart, series, getLast, () => colors));
+      const getCandles = () => candleBuffer.get(symbol);
+      const getColors = () => colors;
+      series.attachPrimitive(createLastPrice(chart, series, () => getCandles().at(-1), getColors));
+      const layer = { chart, series, symbol, interval, getCandles, getColors };
+      drawingRef.current = createDrawingLayer(layer);
+      series.attachPrimitive(drawingRef.current.primitive);
       const getLegendHeight = () => legendHeightRef.current;
-      series.attachPrimitive(createExtremes(chart, series, () => colors, getLegendHeight));
+      series.attachPrimitive(createExtremes(chart, series, getColors, getLegendHeight));
     };
 
     let setData: (candles: readonly Candle[]) => void;
@@ -250,10 +264,18 @@ export function PriceChart() {
       unsubscribeTheme();
       loader.stop();
       unsubscribe();
+      drawingRef.current?.remove();
+      drawingRef.current = null;
       // Al desmontar, la gráfica ya fue destruida por el otro efecto y se llevó sus series.
       if (chartRef.current === chart) remove();
     };
   }, [symbol, interval, chartType]);
+
+  // De fábrica, la cruz se pega al cierre de la vela. Para dibujar va donde está el cursor.
+  useEffect(() => {
+    const mode = drawingTool ? CrosshairMode.Normal : CrosshairMode.Magnet;
+    chartRef.current?.applyOptions({ crosshair: { mode } });
+  }, [drawingTool]);
 
   // Va después del precio y con él: así sus líneas quedan encima de las velas.
   useEffect(() => {
@@ -284,33 +306,53 @@ export function PriceChart() {
     };
   }, [symbol, interval, chartType, shown, solo, readings, resizePanes, isDesktop]);
 
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') setDrawingTool(null);
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      // En algunos navegadores, Retroceso vuelve a la página anterior.
+      event.preventDefault();
+      if (selected) removeDrawing(symbol, selected.id);
+    }
+    // Con Enter hundido en una herramienta, cada repetición pondría otro dibujo.
+    if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  };
+
   return (
-    // `isolate`: el `z-index` del divisor no sale de aquí, y no tapa un menú abierto encima.
-    // `invisible`: con los objetos en su lugar, la gráfica conserva su tamaño y no recibe el foco.
-    <div className={cx('relative isolate h-full w-full', objectsOpen && 'invisible')}>
-      <div
-        ref={containerRef}
-        // `isolate`: los lienzos de la librería llevan `z-index` y taparían la leyenda.
-        className="absolute inset-0 isolate text-11"
-        role="img"
-        aria-label={t('chart.label', { symbol })}
-        data-testid="chart"
-        data-state={hasHistory ? 'ready' : 'building'}
-        data-interval={interval}
-      />
-      <ChartPanes
-        indicators={indicators}
-        solo={solo}
-        symbol={symbol}
-        readings={readings}
-        axes={axes}
-        priceLegendRef={followLegend}
-        onResize={resizePanes}
-      >
-        {/* A los lados queda libre más que el ancho del logo de TradingView. */}
-        {!hasHistory && <p className="mx-12 mt-3 text-center text-muted">{t('chart.building')}</p>}
-      </ChartPanes>
-      {objectsOpen && <ObjectsSheet />}
+    // `tabIndex`: un clic en la gráfica le da el foco, y así le llegan Esc y Suprimir.
+    <div tabIndex={-1} onKeyDown={onKeyDown} className="flex h-full outline-none!">
+      {isDesktop && (
+        <DrawingToolbar onInsert={(tool) => drawingRef.current?.insert(tool) ?? false} />
+      )}
+      {/* `isolate`: el `z-index` del divisor no sale de aquí, y no tapa un menú abierto encima.
+          `invisible`: con los objetos en su lugar, la gráfica conserva su tamaño y no recibe el foco. */}
+      <div className={cx('relative isolate min-w-0 flex-1', objectsOpen && 'invisible')}>
+        <div
+          ref={containerRef}
+          // `isolate`: los lienzos de la librería llevan `z-index` y taparían la leyenda.
+          className={cx('absolute inset-0 isolate text-11', drawingTool && 'cursor-crosshair')}
+          role="img"
+          aria-label={t('chart.label', { symbol })}
+          data-testid="chart"
+          data-state={hasHistory ? 'ready' : 'building'}
+          data-interval={interval}
+          data-drawings={drawings.length}
+        />
+        <ChartPanes
+          indicators={indicators}
+          solo={solo}
+          symbol={symbol}
+          readings={readings}
+          axes={axes}
+          priceLegendRef={followLegend}
+          onResize={resizePanes}
+        >
+          {/* A los lados queda libre más que el ancho del logo de TradingView. */}
+          {!hasHistory && (
+            <p className="mx-12 mt-3 text-center text-muted">{t('chart.building')}</p>
+          )}
+        </ChartPanes>
+        {objectsOpen && <ObjectsSheet />}
+      </div>
     </div>
   );
 }

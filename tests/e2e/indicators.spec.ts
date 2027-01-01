@@ -147,11 +147,16 @@ test('indicadores: con el cursor en una vela, la leyenda da los valores de esa v
   const { x, y, width } = (await page.getByTestId('chart').boundingBox())!;
   // Una vela con compresión y otra sin ella. La última, que es la que sale sin cursor, no la tiene.
   for (const [place, on] of [
-    [0.84, 1],
+    [0.82, 1],
     [0.4, 0],
   ] as const) {
-    await page.mouse.move(x + width * place, y + 60);
-    await expect.poll(async () => squeeze.on[await shownIndex()]).toBe(on);
+    await expect
+      .poll(async () => {
+        // En Safari, la gráfica ignora el ratón durante los primeros 500 ms de la página.
+        await page.mouse.move(x + width * place, y + 60);
+        return squeeze.on[await shownIndex()];
+      })
+      .toBe(on);
     await expect(momentum).toHaveAttribute('data-squeeze', on ? 'on' : /off|none/);
     await expectValues(page, SECOND, await shownIndex());
   }

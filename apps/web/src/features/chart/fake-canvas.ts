@@ -5,8 +5,9 @@ type Point = [x: number, y: number];
 /** Algo pintado, en píxeles del lienzo. */
 export type Drawn =
   | { shape: 'rect'; color: string; at: Point; size: Point }
-  | { shape: 'line'; color: string; from: Point; to: Point; width: number }
+  | { shape: 'line'; color: string; from: Point; to: Point; width: number; dash?: number[] }
   | { shape: 'circle'; color: string; at: Point; radius: number }
+  | { shape: 'ring'; color: string; at: Point; radius: number; width: number }
   | { shape: 'outline'; color: string; text: string; at: Point }
   | { shape: 'text'; color: string; text: string; at: Point; align: string; font: string };
 
@@ -16,8 +17,10 @@ export function drawOn(
   views: readonly IPrimitivePaneView[] | undefined,
 ): Drawn[] {
   const drawn: Drawn[] = [];
-  let path: Point[] = [];
+  let last: Point = [0, 0];
+  let lines: { from: Point; to: Point }[] = [];
   let circles: { at: Point; radius: number }[] = [];
+  let dash: number[] = [];
   const context = {
     fillStyle: '',
     strokeStyle: '',
@@ -25,13 +28,17 @@ export function drawOn(
     textAlign: '',
     lineWidth: 1,
     lineJoin: '',
-    setLineDash: () => undefined,
+    lineCap: '',
+    setLineDash: (next: number[]) => (dash = next),
     beginPath: () => {
-      path = [];
+      lines = [];
       circles = [];
     },
-    moveTo: (...point: Point) => path.push(point),
-    lineTo: (...point: Point) => path.push(point),
+    moveTo: (...point: Point) => (last = point),
+    lineTo: (...point: Point) => {
+      lines.push({ from: last, to: point });
+      last = point;
+    },
     arc: (x: number, y: number, radius: number) => circles.push({ at: [x, y], radius }),
     fill() {
       for (const circle of circles) {
@@ -39,9 +46,13 @@ export function drawOn(
       }
     },
     stroke() {
-      const [from, to] = path as [Point, Point];
-      drawn.push({ shape: 'line', color: this.strokeStyle, from, to, width: this.lineWidth });
+      const { strokeStyle: color, lineWidth: width } = this;
+      for (const line of lines) {
+        drawn.push({ shape: 'line', color, ...line, width, ...(dash.length > 0 && { dash }) });
+      }
+      for (const circle of circles) drawn.push({ shape: 'ring', color, ...circle, width });
     },
+    measureText: (text: string) => ({ width: 8 * text.length }),
     fillRect(x: number, y: number, w: number, h: number) {
       drawn.push({ shape: 'rect', color: this.fillStyle, at: [x, y], size: [w, h] });
     },
