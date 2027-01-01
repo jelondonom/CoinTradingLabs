@@ -3,6 +3,7 @@ import type { AccountEvents } from '../ws/account-events.js';
 import type { AccountQueue } from './orders/account-queue.js';
 import type { InstrumentCache } from './orders/instrument-cache.js';
 import type { OrderSlots } from './orders/order-slots.js';
+import type { ProtectionListener } from './orders/protection-watcher.js';
 import type { TickSource } from './orders/tick-source.js';
 import type { TradingRateLimits } from './rate-limit/rate-limiter.js';
 
@@ -41,4 +42,6 @@ export type TradingDeps = {
   orderSlots?: OrderSlots;
   /** Catálogo de instrumentos en memoria (DEF-006, P3). Sin él se lee en cada orden. */
   instruments?: InstrumentCache;
+  /** Vigilante de stop loss y take profit (D-42). Sin él las líneas se guardan y no se disparan. */
+  protections?: ProtectionListener;
 };

@@ -2,6 +2,7 @@ import {
   staleAfterMs,
   symbolSchema,
   type InstrumentSymbol,
+  type OrderTrigger,
   type PlaceOrderRequest,
 } from '@coin/shared';
 import { isTransactionTimeout, isUniqueViolation, type Tx } from '../../db/prisma.js';
@@ -10,10 +11,12 @@ import {
   dec,
   executeAmountOrder,
   executeMarketOrder,
+  type CrossedLine,
   type Decimal,
   type EngineTick,
   type MarketOrderInput,
   type MarketOrderResult,
+  type RejectReason,
 } from '../../engine/index.js';
 import { notFound } from '../../errors/app-error.js';
 import type {
@@ -57,11 +60,38 @@ function text(value: { toFixed(): string }): string {
 
 /**
  * Lo que pide el cliente: una orden de `POST /orders`, o cerrar una posición completa con
- * `POST /positions/:id/close` (tarea 8).
+ * `POST /positions/:id/close` (tarea 8). O lo que dispara el servidor: cerrarla porque un tick cruzó
+ * su stop loss o su take profit (D-42).
  */
 type OrderIntent =
   | { kind: 'order'; request: PlaceOrderRequest }
-  | { kind: 'close'; positionId: string; clientOrderId: string };
+  | { kind: 'close'; positionId: string; clientOrderId: string }
+  | ({ kind: 'protection' } & ProtectionFire);
+
+/** Un tick que cruzó una línea: qué posición se cierra, a qué precio y por cuál línea. */
+export type ProtectionFire = {
+  positionId: string;
+  symbol: InstrumentSymbol;
+  tick: EngineTick;
+  line: CrossedLine;
+};
+
+/** Por qué un cierre automático no vendió. No queda orden, rechazo ni asiento. */
+export type ProtectionSkip =
+  /** Ya la cerró la persona u otro proceso. */
+  | { reason: 'closed' }
+  /** Movieron o quitaron la línea antes de vender: estas son las que valen. */
+  | { reason: 'line_changed'; stopLoss: string | null; takeProfit: string | null }
+  /** Mercado cerrado o precio que envejeció en la espera: la línea sigue y vale otro precio. */
+  | { reason: RejectReason };
+
+/** Deshace la transacción de un cierre automático que ya no va. Nunca sale de este archivo. */
+class ProtectionSkipped extends Error {
+  constructor(readonly skip: ProtectionSkip) {
+    super(`cierre automático sin venta: ${skip.reason}`);
+    this.name = 'ProtectionSkipped';
+  }
+}
 
 /**
  * Ejecuta una orden market para la cuenta. El cliente solo aporta símbolo, lado, cantidad o monto
@@ -98,6 +128,29 @@ export function closePosition(
   return runOrder(deps, accountId, { kind: 'close', ...input }, log);
 }
 
+/**
+ * Cierra la posición completa porque `tick` cruzó una de sus líneas (D-42). Es el mismo camino de un
+ * cierre manual, con dos diferencias: el precio es el del tick que cruzó, no el último (SL1), y si ya
+ * no corresponde vender no deja una orden rechazada, sino el motivo.
+ *
+ * La línea tiene que ser la misma que cruzó el tick: si la movieron después, ese precio es anterior
+ * al cambio y no la dispara, aunque también la cruce.
+ */
+export async function closeByProtection(
+  deps: OrderDeps,
+  accountId: string,
+  fire: ProtectionFire,
+  log?: OrderEventsLogger,
+): Promise<{ sold: OrderRow } | { skipped: ProtectionSkip }> {
+  try {
+    const { order } = await runOrder(deps, accountId, { kind: 'protection', ...fire }, log);
+    return { sold: order };
+  } catch (error) {
+    if (error instanceof ProtectionSkipped) return { skipped: error.skip };
+    throw error;
+  }
+}
+
 /** 404 único para una posición ajena, cerrada o que no existe (D-27). */
 export const positionNotFound = (): Error => notFound('La posición no existe o ya está cerrada.');
 
@@ -108,8 +161,7 @@ function runOrder(
   log: OrderEventsLogger | undefined,
 ): Promise<PlaceOrderResult> {
   return deps.queue.run(accountId, async () => {
-    const clientOrderId =
-      intent.kind === 'order' ? (intent.request.clientOrderId ?? null) : intent.clientOrderId;
+    const clientOrderId = clientOrderIdOf(intent);
 
     const findReplay = async (): Promise<OrderRow | null> =>
       clientOrderId
@@ -126,6 +178,8 @@ function runOrder(
     let symbol: InstrumentSymbol;
     if (intent.kind === 'order') {
       symbol = intent.request.symbol;
+    } else if (intent.kind === 'protection') {
+      symbol = intent.symbol;
     } else {
       const position = await deps.db.position.findFirst({
         where: { id: intent.positionId, accountId, closedAt: null },
@@ -138,7 +192,8 @@ function runOrder(
     // tick, el catálogo y la hora se leen ya con lugar: una orden que esperó se ejecuta con el
     // precio de ese momento, y si el tick envejeció mientras tanto, el motor la rechaza.
     const transact = async (): Promise<SavedOrder> => {
-      const tick = await deps.ticks.getLastTick(symbol);
+      const tick =
+        intent.kind === 'protection' ? intent.tick : await deps.ticks.getLastTick(symbol);
       // Del catálogo en memoria (P3): una consulta menos dentro de la transacción.
       const instrument = deps.instruments ? await deps.instruments.get(symbol) : undefined;
       const now = deps.now();
@@ -214,6 +269,28 @@ async function publishOrderEvents(
   }
 }
 
+function clientOrderIdOf(intent: OrderIntent): string | null {
+  if (intent.kind === 'protection') return null;
+  return intent.kind === 'order' ? (intent.request.clientOrderId ?? null) : intent.clientOrderId;
+}
+
+/** Con la cuenta bloqueada: la línea que cruzó el tick sigue puesta al mismo precio. */
+function assertSameLine(
+  line: CrossedLine,
+  position: { stopLoss: Prisma.Decimal | null; takeProfit: Prisma.Decimal | null },
+): void {
+  const stopLoss = position.stopLoss?.toFixed() ?? null;
+  const takeProfit = position.takeProfit?.toFixed() ?? null;
+  const current: Record<OrderTrigger, string | null> = {
+    stop_loss: stopLoss,
+    take_profit: takeProfit,
+  };
+  const price = current[line.trigger];
+  if (price === null || !line.price.eq(dec(price))) {
+    throw new ProtectionSkipped({ reason: 'line_changed', stopLoss, takeProfit });
+  }
+}
+
 /** Tamaño de la orden: una cantidad (pedida o la de la posición que se cierra) o un monto (D-09). */
 type OrderSize = { quantity: Decimal } | { amountUsd: number };
 
@@ -277,19 +354,23 @@ async function executeInTransaction(
   // del tick y el bloqueo de la cuenta. La venta es siempre por toda la cantidad.
   const position = await tx.position.findFirst({
     where:
-      intent.kind === 'close'
-        ? { id: intent.positionId, accountId, symbol, closedAt: null }
-        : { accountId, symbol, closedAt: null },
+      intent.kind === 'order'
+        ? { accountId, symbol, closedAt: null }
+        : { id: intent.positionId, accountId, symbol, closedAt: null },
   });
   let side: PlaceOrderRequest['side'];
   let size: OrderSize;
-  if (intent.kind === 'close') {
+  if (intent.kind === 'order') {
+    side = intent.request.side;
+    size = sizeOf(intent.request);
+  } else {
+    if (intent.kind === 'protection') {
+      if (!position) throw new ProtectionSkipped({ reason: 'closed' });
+      assertSameLine(intent.line, position);
+    }
     if (!position) throw positionNotFound();
     side = 'sell';
     size = { quantity: dec(position.quantity.toString()) };
-  } else {
-    side = intent.request.side;
-    size = sizeOf(intent.request);
   }
 
   const engineInput: Omit<MarketOrderInput, 'quantity'> = {
@@ -320,21 +401,31 @@ async function executeInTransaction(
 
   const orderBase = {
     accountId,
-    clientOrderId:
-      intent.kind === 'order' ? (intent.request.clientOrderId ?? null) : intent.clientOrderId,
+    clientOrderId: clientOrderIdOf(intent),
     symbol,
     side,
     type: 'market' as const,
     quantity: text(quantity),
     amountUsd,
+    ...(intent.kind === 'protection' && {
+      trigger: intent.line.trigger,
+      triggerPrice: text(intent.line.price),
+    }),
     createdAt: at,
   };
   // En la auditoría, de dónde vino la orden: un cierre lleva la posición que pidió cerrar.
   const source =
-    intent.kind === 'close' ? { source: 'close_position', positionId: intent.positionId } : {};
+    intent.kind === 'order'
+      ? {}
+      : {
+          source: intent.kind === 'close' ? 'close_position' : 'protection',
+          positionId: intent.positionId,
+        };
   const tickAudit = tick && { bid: text(dec(tick.bid)), ask: text(dec(tick.ask)), ts: tick.ts };
 
   if (result.status === 'rejected') {
+    // Un cierre automático no deja rechazos: se intentaría con cada precio.
+    if (intent.kind === 'protection') throw new ProtectionSkipped({ reason: result.reason });
     const order = await writeRejectedOrder(tx, orderBase, result.reason, {
       actor: account.userId,
       payload: {

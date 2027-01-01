@@ -1,4 +1,4 @@
-import { tickSchema, type InstrumentSymbol } from '@coin/shared';
+import { symbolSchema, tickSchema, type InstrumentSymbol } from '@coin/shared';
 import type { EngineTick } from '../../engine/index.js';
 
 /** De dónde lee el motor el último precio. El motor nunca acepta precios del cliente. */
@@ -10,6 +10,19 @@ export interface TickSource {
 /** Llave de Redis con el último tick. Propuesta al Agente Datos de Mercado. */
 export function lastTickKey(symbol: InstrumentSymbol): string {
   return `last:${symbol}`;
+}
+
+const TICK_CHANNEL_PREFIX = 'ticks:';
+
+/** Canal por el que market-data avisa cada tick de un símbolo. */
+export function tickChannel(symbol: InstrumentSymbol): string {
+  return `${TICK_CHANNEL_PREFIX}${symbol}`;
+}
+
+/** El símbolo de un canal de ticks, o `null` si no es uno del catálogo. */
+export function symbolOfChannel(channel: string): InstrumentSymbol | null {
+  if (!channel.startsWith(TICK_CHANNEL_PREFIX)) return null;
+  return symbolSchema.safeParse(channel.slice(TICK_CHANNEL_PREFIX.length)).data ?? null;
 }
 
 /** Lo mínimo que este módulo necesita de un cliente de Redis. */

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { OrderRejectReason, OrderSide } from '@coin/shared';
+import type { OrderRejectReason, OrderSide, OrderTrigger } from '@coin/shared';
 import { Prisma, type Order as OrderRow } from '../../generated/prisma/client.js';
 import type { Tx } from '../../db/prisma.js';
 
@@ -15,6 +15,9 @@ export type OrderWrite = {
   type: 'market';
   quantity: DecimalText;
   amountUsd: DecimalText | null;
+  /** Línea que disparó un cierre automático, y su precio (D-42). Sin ella, la envió el cliente. */
+  trigger?: OrderTrigger;
+  triggerPrice?: DecimalText;
   createdAt: Date;
 };
 
@@ -56,12 +59,14 @@ function insertOrder(
   const filled = 'filledPrice' in outcome;
   return Prisma.sql`
     INSERT INTO "orders" ("id", "account_id", "client_order_id", "symbol", "side", "type",
-      "quantity", "amount_usd", "status", "reject_reason", "filled_price", "created_at", "filled_at")
+      "quantity", "amount_usd", "status", "reject_reason", "filled_price", "trigger",
+      "trigger_price", "created_at", "filled_at")
     VALUES (${id}::uuid, ${order.accountId}::uuid, ${order.clientOrderId}::uuid, ${order.symbol},
       ${order.side}::"order_side", ${order.type}::"order_type", ${order.quantity}::numeric,
       ${order.amountUsd}::numeric, ${filled ? 'filled' : 'rejected'}::"order_status",
       ${filled ? null : outcome.rejectReason}::"order_reject_reason",
-      ${filled ? outcome.filledPrice : null}::numeric, ${order.createdAt}::timestamptz,
+      ${filled ? outcome.filledPrice : null}::numeric, ${order.trigger ?? null}::"order_trigger",
+      ${order.triggerPrice ?? null}::numeric, ${order.createdAt}::timestamptz,
       ${filled ? order.createdAt : null}::timestamptz)
     RETURNING ${ORDER_COLUMNS}`;
 }
