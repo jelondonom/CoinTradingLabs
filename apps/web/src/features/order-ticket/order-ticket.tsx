@@ -12,6 +12,7 @@ import { dataValue } from '../../lib/data-value.js';
 import { focusById, focusFirst } from '../../lib/focus.js';
 import { CURRENCY, formatMoney, formatPrice, formatQuantity } from '../../lib/format.js';
 import { LOGIN_ROUTE, navigate } from '../../lib/router.js';
+import { checkAccountFeed } from '../../lib/ws/account-feed.js';
 import { useAccountStore } from '../../stores/account-store.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
@@ -141,6 +142,7 @@ export function OrderTicket({ isDesktop }: { isDesktop: boolean }) {
     const outcome = await sender.send(intent);
     setSendingSide(null);
     if (!outcome) return;
+    checkAccountFeed();
     const view = resultView(outcome);
     setResult({ view, intent });
     // Si el ticket se ocultó mientras se enviaba (la columna o la gráfica ampliada), vuelve: nadie puede

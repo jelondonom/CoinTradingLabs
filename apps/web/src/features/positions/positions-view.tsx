@@ -18,6 +18,7 @@ import {
   formatQuantity,
   formatTime,
 } from '../../lib/format.js';
+import { checkAccountFeed } from '../../lib/ws/account-feed.js';
 import { useAccountStore } from '../../stores/account-store.js';
 import { useMarketStore } from '../../stores/market-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
@@ -258,6 +259,7 @@ export function PositionsView({ isDesktop, visible }: { isDesktop: boolean; visi
     setResult(null);
     setClose({ positionId: intent.positionId, sending: true });
     const outcome = await sender.send(intent);
+    checkAccountFeed();
     const view = outcome && closeResultView(outcome);
     const active = document.activeElement;
     // Mientras se enviaba, la persona pudo pasar al ticket: ahí el foco no se toca.

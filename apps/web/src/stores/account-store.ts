@@ -7,7 +7,7 @@ import {
   type Position,
 } from '@coin/shared';
 import { create } from 'zustand';
-import type { SocketState } from '../lib/ws/market-socket.js';
+import type { SocketState } from '../lib/ws/live-socket.js';
 
 /** `idle`: sin sesión, el WS de cuenta no está abierto. */
 export type AccountConnection = 'idle' | SocketState;

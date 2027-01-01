@@ -18,6 +18,8 @@ const placeOrder = vi.hoisted(() =>
   vi.fn<(order: PlaceOrderRequest) => Promise<ApiResult<Order>>>(),
 );
 vi.mock('../../lib/api/index.js', () => ({ api: { placeOrder } }));
+const checkAccountFeed = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/ws/account-feed.js', () => ({ checkAccountFeed }));
 
 const BID = 47_166.97;
 const ASK = 47_166.98;
@@ -65,6 +67,7 @@ function reset<State>(store: StoreApi<State>) {
 
 beforeEach(() => {
   placeOrder.mockReset();
+  checkAccountFeed.mockReset();
   useSessionStore.setState({ status: 'authenticated' });
   useAccountStore.setState({ account: anAccount({ balance: 5000 }) });
   useMarketStore.setState({ connection: 'live' });
@@ -260,6 +263,17 @@ describe('OrderTicket: el envío', () => {
     await page.press(t('ticket.confirmSell'));
     expect(isDisabled('ticket-sell')).toBe(true);
     expect(page.focusedTestId()).toBe('ticket-amount');
+  });
+
+  it('con la respuesta, revisa la conexión que trae la posición y el saldo (DEF-015)', async () => {
+    let answer: (result: ApiResult<Order>) => void = () => undefined;
+    placeOrder.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await show();
+    await page.press(BUY);
+    await page.press(t('ticket.confirmBuy'));
+    expect(checkAccountFeed).not.toHaveBeenCalled();
+    await act(async () => answer(filled(placeOrder.mock.calls[0]![0])));
+    expect(checkAccountFeed).toHaveBeenCalledTimes(1);
   });
 
   it('el resultado se quita con la X, y el foco pasa al ticket', async () => {
