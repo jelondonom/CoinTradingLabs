@@ -11,7 +11,9 @@ import {
   type SymbolStatus,
   type Tick,
 } from '@coin/shared';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { once } from 'node:events';
+import { connect as tcpConnect, type Socket } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp, type MarketDataApp } from './app.js';
 import type { CandleStore } from './candles/candle-store.js';
 
@@ -709,5 +711,71 @@ describe('market-data', () => {
     expect(client.messages[0]?.type).toBe('pong');
     expect(client.messages[1]).toMatchObject({ type: 'error', code: 'invalid_message' });
     client.close();
+  });
+
+  describe('ping del protocolo cada 30 s', () => {
+    let silent: Socket | undefined;
+
+    // Solo `setInterval` es simulado: la red y los demás temporizadores son los de verdad.
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
+    afterEach(() => {
+      silent?.destroy();
+      vi.useRealTimers();
+    });
+
+    /** Abre el WebSocket a mano y después no contesta nada, como quien perdió la red. */
+    async function connectSilent(target: MarketDataApp): Promise<Socket> {
+      const address = new URL(await target.server.listen({ host: '127.0.0.1', port: 0 }));
+      const socket = tcpConnect(Number(address.port), address.hostname);
+      socket.on('error', () => {});
+      const request = [
+        `GET ${WS_MARKET_PATH} HTTP/1.1`,
+        `Host: ${address.host}`,
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        'Sec-WebSocket-Version: 13',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+      ];
+      socket.write(`${request.join('\r\n')}\r\n\r\n`);
+      const [reply] = (await once(socket, 'data')) as [Buffer];
+      expect(reply.toString()).toMatch(/^HTTP\/1\.1 101 /);
+      return socket;
+    }
+
+    it('corta a quien no contesta, en el ciclo siguiente al ping', async () => {
+      app = await buildApp();
+      silent = await connectSilent(app);
+      expect(app.clientCount()).toBe(1);
+
+      const received = once(silent, 'data');
+      vi.advanceTimersByTime(30_000);
+      expect((await received)[0]).toEqual(Buffer.from([0x89, 0x00])); // un `ping` vacío
+      expect(app.clientCount()).toBe(1);
+
+      const closed = once(silent, 'close');
+      vi.advanceTimersByTime(30_000);
+      await closed;
+      await vi.waitFor(() => expect(app!.clientCount()).toBe(0));
+    });
+
+    it('no corta a quien contesta: sigue conectado y recibiendo precios', async () => {
+      app = await buildApp();
+      const client = await connect(app);
+      client.send({ type: 'subscribe', symbols: ['BTCUSD'] });
+      await client.sync();
+
+      for (let cycle = 0; cycle < 3; cycle += 1) {
+        vi.advanceTimersByTime(30_000);
+        // Dos idas y vueltas: al terminar, el servidor ya recibió el `pong` del protocolo.
+        await client.sync();
+        await client.sync();
+      }
+      app.publishTick({ symbol: 'BTCUSD', bid: 99, ask: 101, last: 100, ts: Date.now() });
+      await client.sync();
+
+      expect(app.clientCount()).toBe(1);
+      expect(client.messages.map((message) => message.type)).toContain('tick');
+      client.close();
+    });
   });
 });

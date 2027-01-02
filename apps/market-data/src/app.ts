@@ -47,6 +47,11 @@ const MINUTE_MS = CANDLE_INTERVAL_MS['1m'];
 const HOLD_NEW_CANDLE_MS = 3_000;
 /** Si un feed pasa este tiempo sin ningún precio, `/health` lo da por caído. */
 const FEED_SILENCE_MS = 10_000;
+/**
+ * Cada cuánto se manda un `ping` del protocolo a los clientes del WS. Quien no contestó el anterior
+ * se corta: sin red no avisa, y el servidor le acumularía en memoria todo lo que no puede enviar.
+ */
+const PING_EVERY_MS = 30_000;
 
 export type MarketDataApp = HistoryTarget & {
   server: FastifyInstance;
@@ -83,6 +88,8 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
     logger: options.logLevel ? { level: options.logLevel } : false,
   });
   const clients = new Map<WebSocket, Subscription>();
+  /** Clientes que todavía no contestan el último `ping`. El `pong` lo manda el navegador solo. */
+  const awaitingPong = new WeakSet<WebSocket>();
   /** Último tick enviado de cada símbolo: llega a quien se suscribe después (D-28). */
   const lastTicks = new Map<InstrumentSymbol, Tick>();
   const candles = new CandleAggregator();
@@ -180,9 +187,26 @@ export async function buildApp(options: MarketDataAppOptions = {}): Promise<Mark
       }
     });
 
+    socket.on('pong', () => awaitingPong.delete(socket));
     socket.on('close', () => clients.delete(socket));
     socket.on('error', () => clients.delete(socket));
   });
+
+  const pingTimer = setInterval(() => {
+    let cut = 0;
+    for (const socket of clients.keys()) {
+      if (awaitingPong.has(socket)) {
+        // Sin cierre en dos pasos, que un cliente sin red no contestaría: suelta ya la cola.
+        socket.terminate();
+        cut += 1;
+      } else {
+        awaitingPong.add(socket);
+        socket.ping();
+      }
+    }
+    if (cut > 0) server.log.info({ cut }, 'ws de mercado: cortados por no contestar el ping');
+  }, PING_EVERY_MS);
+  server.addHook('onClose', async () => clearInterval(pingTimer));
 
   const candlePayload = (candle: Candle) =>
     JSON.stringify({ type: 'candle', data: candle } satisfies MarketServerMessage);
