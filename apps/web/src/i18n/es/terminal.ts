@@ -138,6 +138,11 @@ export const terminal = {
   // Sigue lo que se recibe, en negrita.
   'positions.confirmLine': 'Vendes {quantity} y recibes ≈',
   'positions.confirm': 'Cerrar posición',
+  'positions.parts': 'Cuánto vender',
+  'positions.part': '{part}\u00a0%',
+  'positions.partAll': 'Todo',
+  'positions.sellTitle': '¿Vender el {part} de {symbol}?',
+  'positions.sell': 'Vender {part}',
   'positions.closedTitle': 'Posición cerrada',
   'positions.notClosedTitle': 'No se cerró la posición',
   'positions.unsureTitle': 'No supimos si el cierre llegó',
