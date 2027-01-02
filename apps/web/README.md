@@ -74,6 +74,8 @@ las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
   TradingView sale cortado. Si no cabe todo, la terminal se desliza. En Posiciones y en Historial, la
   gráfica y la lista se reparten el alto 11 a 14.
 - Una orden market nunca envía precio.
+- En Posiciones, "Todo" cierra con `POST /positions/:id/close` y no tiene mínimo (D-31). Una parte es una
+  venta por monto, `POST /orders`, con el mínimo de cualquier orden; el historial no la marca "Cierre".
 - La atribución a TradingView de Lightweight Charts no se quita: ni el logo de la gráfica ni el aviso
   (`app.chartNotice`), que va con el origen del precio en `components/page-notices.tsx`: en escritorio, en
   la línea de abajo; en celular, al final de la terminal.

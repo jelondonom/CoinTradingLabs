@@ -29,6 +29,7 @@ import { ticketStatus, ticketStatusMessage } from '../order-ticket/ticket-status
 import { SymbolNotice } from '../symbols/symbol-notice.js';
 import { STATE_NOTICE, symbolStateIn } from '../symbols/symbol-state.js';
 import { CloseConfirm } from './close-confirm.js';
+import { partSale, type ClosePart } from './close-part.js';
 import { closeResultView } from './close-result.js';
 import { createCloseSender, type CloseIntent } from './close-sender.js';
 import { OpenTotal } from './open-total.js';
@@ -41,28 +42,32 @@ const SUCCESS_VISIBLE_MS = 6_000;
 /** Una sola instancia: el `clientOrderId` pendiente sobrevive si el panel se oculta. */
 const sender = createCloseSender({
   closePosition: (positionId, body) => api.closePosition(positionId, body),
+  placeOrder: (order) => api.placeOrder(order),
   newId: () => crypto.randomUUID(),
 });
 
 /** Las más nuevas primero, como en el boceto. */
 const byOpenedDesc = (a: Position, b: Position) => b.openedAt - a.openedAt;
 
-/** La posición que se está cerrando: primero pide confirmar y luego se envía. Una a la vez. */
-type CloseState = { positionId: string | null; sending: boolean };
+/** La posición que se vende, toda o una parte: primero pide confirmar y luego se envía. Una a la vez. */
+type CloseState = { positionId: string | null; part: ClosePart; sending: CloseIntent | null };
 
-const NOT_CLOSING: CloseState = { positionId: null, sending: false };
+/** Al abrir está marcado "Todo": cerrar son dos toques (G18). */
+const NOT_CLOSING: CloseState = { positionId: null, part: 100, sending: null };
 
 type RowProps = {
   position: Position;
   isDesktop: boolean;
   close: CloseState;
   onOpen: (positionId: string) => void;
+  onPart: (part: ClosePart) => void;
   onCancel: () => void;
   onConfirm: (intent: CloseIntent) => void;
 };
 
 /** Una posición: en escritorio, una fila de la tabla; en celular, tres líneas. */
-function PositionRow({ position, isDesktop, close, onOpen, onCancel, onConfirm }: RowProps) {
+function PositionRow(props: RowProps) {
+  const { position, isDesktop, close, onOpen, onPart, onCancel, onConfirm } = props;
   const { symbol } = position;
   const instrument = getInstrument(symbol);
   const bid = useMarketStore((state) => state.ticks[symbol]?.bid);
@@ -73,6 +78,8 @@ function PositionRow({ position, isDesktop, close, onOpen, onCancel, onConfirm }
   const buttonRef = useRef<HTMLButtonElement>(null);
   const confirming = close.positionId === position.id;
 
+  // Mientras se envía, lo que se confirmó: si ya llegó, la posición es más pequeña.
+  const sale = (confirming && close.sending?.sale) || partSale(position, close.part, bid);
   const valuation = valuePosition(position, bid);
   const pnl = formatPnl(valuation.pnl);
   const notice = STATE_NOTICE[symbolNow];
@@ -92,12 +99,11 @@ function PositionRow({ position, isDesktop, close, onOpen, onCancel, onConfirm }
     );
   }
 
-  // El mínimo nunca bloquea un cierre (D-31).
   const status = ticketStatus({
     connected,
     session,
     symbol: symbolNow,
-    belowMinimum: false,
+    belowMinimum: sale.belowMinimum,
     sending: false,
   });
 
@@ -105,6 +111,14 @@ function PositionRow({ position, isDesktop, close, onOpen, onCancel, onConfirm }
     if (close.sending) return;
     buttonRef.current?.focus();
     onCancel();
+  }
+
+  function confirmSale() {
+    const target = { positionId: position.id, symbol };
+    const { part } = close;
+    if (part === 100) onConfirm({ ...target, part, sale });
+    // Sin precio no hay monto, y el botón ya está bloqueado.
+    else if (sale.amountUsd !== null) onConfirm({ ...target, part, sale, held: position.quantity });
   }
 
   // Con el foco en la fila, Esc cancela. `tabIndex`: en Safari, un botón no recibe el foco con el ratón, y sin
@@ -135,7 +149,7 @@ function PositionRow({ position, isDesktop, close, onOpen, onCancel, onConfirm }
       ref={buttonRef}
       type="button"
       data-testid={confirming ? 'position-cancel' : `position-close-${symbol}`}
-      disabled={close.sending}
+      disabled={close.sending !== null}
       onKeyDown={ignoreRepeatedPress}
       onClick={() => (confirming ? cancel() : onOpen(position.id))}
       className={cx(
@@ -150,12 +164,14 @@ function PositionRow({ position, isDesktop, close, onOpen, onCancel, onConfirm }
 
   const confirm = confirming && (
     <CloseConfirm
-      position={position}
-      bid={bid}
+      symbol={symbol}
+      part={close.part}
+      sale={sale}
       blockedReason={status === 'ready' ? null : ticketStatusMessage(status, symbol)}
-      sending={close.sending}
+      sending={close.sending !== null}
       cancelRef={buttonRef}
-      onConfirm={() => onConfirm({ positionId: position.id, symbol })}
+      onPart={onPart}
+      onConfirm={confirmSale}
       className={isDesktop ? 'min-h-11 py-1' : 'col-span-3 pt-2'}
     />
   );
@@ -230,7 +246,7 @@ function PositionRow({ position, isDesktop, close, onOpen, onCancel, onConfirm }
  * Posiciones abiertas con P&L vivo y "Cerrar" (P5, boceto aprobado `terminal-v2.html`). Los datos son los del
  * servidor (`GET /account` y el WS de cuenta); entre eventos el P&L se recalcula con el `bid` solo para
  * mostrar. El cierre se confirma debajo de su fila, va a `POST /api/positions/:id/close` y la fila se va
- * cuando llega `position.closed`.
+ * cuando llega `position.closed`. Una parte (G18) es una venta por monto, `POST /api/orders`, y la fila sigue.
  */
 export function PositionsView({ isDesktop, visible }: { isDesktop: boolean; visible: boolean }) {
   const positions = useAccountStore((state) => state.positions);
@@ -257,10 +273,10 @@ export function PositionsView({ isDesktop, visible }: { isDesktop: boolean; visi
 
   async function send(intent: CloseIntent) {
     setResult(null);
-    setClose({ positionId: intent.positionId, sending: true });
+    setClose({ positionId: intent.positionId, part: intent.part, sending: intent });
     const outcome = await sender.send(intent);
     checkAccountFeed();
-    const view = outcome && closeResultView(outcome);
+    const view = outcome && closeResultView(outcome, intent.part);
     const active = document.activeElement;
     // Mientras se enviaba, la persona pudo pasar al ticket: ahí el foco no se toca.
     const stayed =
@@ -285,8 +301,9 @@ export function PositionsView({ isDesktop, visible }: { isDesktop: boolean; visi
       close={close}
       onOpen={(positionId) => {
         setResult(null);
-        setClose({ positionId, sending: false });
+        setClose({ ...NOT_CLOSING, positionId });
       }}
+      onPart={(part) => setClose((now) => (now.sending ? now : { ...now, part }))}
       onCancel={() => setClose(NOT_CLOSING)}
       onConfirm={(intent) => void send(intent)}
     />
@@ -333,7 +350,7 @@ export function PositionsView({ isDesktop, visible }: { isDesktop: boolean; visi
           <TicketResult
             testId="position-result"
             view={result.view}
-            retryDisabled={close.sending}
+            retryDisabled={close.sending !== null}
             onRetry={() => void send(result.intent)}
           />
         </div>

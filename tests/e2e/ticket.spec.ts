@@ -230,7 +230,6 @@ test('DEF-020: desde la posición se vende una parte, y lo demás sigue abierto'
   await page.getByTestId(`position-close-${SYMBOL}`).click();
   await expect(page.getByTestId('position-confirm')).toBeVisible();
 
-  test.fail(true, 'DEF-020: solo se puede cerrar todo');
   // Al abrir está marcado "Todo": cerrar sigue siendo dos toques.
   const pressed = page.locator('[data-testid^="position-part-"][aria-pressed="true"]');
   await expect(pressed).toHaveAttribute('data-testid', 'position-part-100', { timeout: 2_000 });
