@@ -23,9 +23,9 @@
 | DEF-014 | Media                           | Web         | Cerrado (2026-12-31)                  | En iPhone, un doble toque en "Confirmar" abre Ranking y tapa el aviso de la compra          |
 | DEF-015 | Alta                            | Web         | Cerrado (2027-01-01)                  | Si la conexión se muere sin avisar, la app sigue diciendo "En vivo" con el precio quieto    |
 | DEF-016 | Media                           | Web         | Cerrado (2027-01-01)                  | El punto de los miles se lee como decimal: "50.000" compra 50 USD                           |
-| DEF-017 | Media                           | Web         | Abierto (2026-12-31)                  | Antes de la hora y después del cierre, la app dice que el símbolo no está disponible        |
+| DEF-017 | Media                           | Web         | Cerrado (2027-01-02)                  | Antes de la hora y después del cierre, la app dice que el símbolo no está disponible        |
 | DEF-018 | Media                           | Web         | Cerrado (2027-01-01)                  | Pegar el mensaje completo de la invitación da "Ese código no es válido"                     |
-| DEF-019 | Media                           | Web         | Abierto (2026-12-31)                  | "Atrás" desde Ranking saca de la app, y recargar vuelve siempre a BTCUSD en 1m              |
+| DEF-019 | Media                           | Web         | Cerrado (2027-01-02)                  | "Atrás" desde Ranking saca de la app, y recargar vuelve siempre a BTCUSD en 1m              |
 | DEF-020 | Media                           | Web         | Abierto (2026-12-31)                  | Posiciones no muestra cómo vender una parte: solo ofrece cerrar todo                        |
 | DEF-021 | Baja                            | Web         | Abierto (2026-12-31)                  | Al cerrar una posición, el aviso no dice si se ganó o se perdió                             |
 
@@ -56,6 +56,11 @@ DEF-015, DEF-016 y DEF-018 se volvieron a probar el 2027-01-01 sobre `main` en `
 corrección de los PR #209, #210 y #212, y se cierran. QA usó la web compilada, con la API y el mercado
 simulados en local, en Chromium y WebKit, a 1280×800 y en celular. En ese commit, el E2E del CI está en verde
 en los dos navegadores.
+
+DEF-017 y DEF-019 se volvieron a probar de la misma forma el 2027-01-01, con la corrección de los PR #211 y
+#213 puesta sobre `main`, y se cierran el 2027-01-02. Lo que entró en `main` (`a292d56`) es lo que se probó: en
+la web solo cambiaron después dos comentarios del código. En ese commit, el E2E del CI está en verde en los dos
+navegadores.
 
 ## DEF-001: el redondeo a centavos por orden crea dinero
 
@@ -716,10 +721,19 @@ solo puede separar miles. Quien lo corrija borra la línea `test.fail(…)` (D-2
 **Resultado real**: todo se ve abierto y "Comprar" está activo. La orden se rechaza con "Este símbolo no está
 disponible para operar ahora."
 
-**Evidencia**: `tests/e2e/ticket.spec.ts`, caso `DEF-017` con `test.fail`.
+**Evidencia**: `tests/e2e/ticket.spec.ts`, caso `DEF-017`.
 
 **Para cerrarlo**: basta un texto que sirva para los dos motivos. Avisar antes de comprar, con la hora, pide un
 dato nuevo en el contrato: lo decide el Gerente. Quien lo corrija borra la línea `test.fail(…)` (D-21).
+
+**Cierre** (2027-01-02)
+
+- Corrección de Frontend Terminal en `0407339`, rama `fix/web-fuera-de-horario`. El aviso dice ahora "No se puede
+  operar ahora: la competencia no ha empezado o ya terminó, o este símbolo está en pausa."
+- Vuelto a probar con una compra antes de la hora: el aviso sale completo en la pantalla y el historial dice lo
+  mismo. Sin la corrección, ese caso falla.
+- Después del cierre no se probó aparte: el servidor responde con el mismo motivo (`docs/engine-rules.md` §5,
+  fila 2), y la web muestra el mismo texto.
 
 ## DEF-018: pegar el mensaje completo de la invitación da "Ese código no es válido"
 
@@ -774,9 +788,21 @@ dato nuevo en el contrato: lo decide el Gerente. Quien lo corrija borra la líne
 **Resultado real**: el paso 1 sale de la app, a lo que había antes en el navegador. El 2 vuelve a BTCUSD en 1m,
 con el ticket en BTCUSD.
 
-**Evidencia**: `tests/e2e/terminal.spec.ts`, dos casos `DEF-019` con `test.fail`; el de "Atrás", solo en celular.
+**Evidencia**: `tests/e2e/terminal.spec.ts`, dos casos `DEF-019`; el de "Atrás", solo en celular.
 
 **Para cerrarlo**: quien corrija cada parte borra la línea `test.fail(…)` de su caso (D-21).
+
+**Cierre** (2027-01-02)
+
+- Corrección de Frontend Terminal en `cde323c`, rama `feat/web-atras-y-recargar`. En celular, "Atrás" vuelve a la
+  terminal desde otra sección o desde la gráfica ampliada. El símbolo y la temporalidad quedan guardados en el
+  navegador.
+- Vuelto a probar "Atrás" en celular con 12 recorridos. Desde Ranking, Mercados y Cuenta vuelve a la terminal,
+  también después de varias secciones, de toques muy rápidos o de "Adelante". Desde la terminal sale de la app, como
+  antes. Después de salir de la cuenta, no la vuelve a mostrar.
+- Vuelto a probar la recarga en los dos tamaños: siguen AAPL y 5m, o XAUUSD y 1d, también en el ticket. Si lo guardado
+  está dañado, el símbolo ya no existe o el navegador no deja guardar, abre en BTCUSD y 1m.
+- Sin la corrección fallan 11 casos en celular y 2 en escritorio.
 
 ## DEF-020: Posiciones no muestra cómo vender una parte: solo ofrece cerrar todo
 
