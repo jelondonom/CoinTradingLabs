@@ -30,6 +30,14 @@ describe('gráfica guardada', () => {
     expect(store.getState()).toMatchObject({ indicators: [], paneWeights: [3] });
   });
 
+  it('abre en 1m y, al recargar, en la temporalidad elegida (DEF-019)', async () => {
+    const storage = fakeStorage();
+    const store = await openWith(storage);
+    expect(store.getState().interval).toBe('1m');
+    store.getState().setInterval('5m');
+    expect((await openWith(storage)).getState().interval).toBe('5m');
+  });
+
   it('conserva el orden, los números y los colores', async () => {
     const saved = {
       indicators: [ema(50, 4), { id: 'macd', params: { fast: 5, slow: 35, signal: 5 }, color: 2 }],

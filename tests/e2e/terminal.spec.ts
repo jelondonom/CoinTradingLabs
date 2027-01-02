@@ -192,7 +192,6 @@ test('DEF-019: en celular, "Atrás" desde Ranking vuelve a la terminal', async (
   await expect(page.getByTestId('nav-ranking')).toHaveAttribute('aria-current', 'page');
   await page.goBack();
 
-  test.fail(true, 'DEF-019: "Atrás" saca de la app');
   const terminal = page.getByTestId('nav-terminal');
   await expect(terminal).toHaveAttribute('aria-current', 'page', { timeout: 5_000 });
 });
@@ -210,7 +209,6 @@ test('DEF-019: al recargar siguen el símbolo y la temporalidad', async ({ page 
   await page.reload();
   await expect(page.getByTestId('connection-status')).toHaveAttribute('data-state', 'live');
 
-  test.fail(true, 'DEF-019: vuelve a BTCUSD en 1m');
   await expect(symbol).toContainText('AAPL', { timeout: 5_000 });
   await expect(chart).toHaveAttribute('data-interval', '5m');
 });

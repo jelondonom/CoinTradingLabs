@@ -53,7 +53,9 @@ las mismas variables que leen los servidores; sin ellas valen 3000 y 3001.
 - Se entra en oscuro, sin mirar el tema del sistema operativo. El botón de tema guarda la elección en
   `localStorage` (`coin.theme`); al volver, `index.html` la pone en `<html data-theme>` antes de pintar.
 - Los favoritos de Seguimiento se guardan solo en el navegador, en `localStorage` (`coin.favorites`): no
-  son de la cuenta (G14).
+  son de la cuenta (G14). El símbolo y la temporalidad elegidos, igual (`coin.symbol` y `coin.interval`).
+- En celular, "Atrás" vuelve a la terminal desde otra sección o desde la gráfica ampliada, en vez de salir
+  de la app (`lib/use-back-to-terminal.ts`).
 - El cliente muestra saldo, P&L y ranking tal como los envía el servidor; no los calcula.
 - El cambio de 24 h sí lo calcula la web, para que se mueva con cada precio: el último precio contra
   `open24h` de `GET /market/summary` (ADR-0007). Si falta uno de los dos sale una raya, nunca un 0.
