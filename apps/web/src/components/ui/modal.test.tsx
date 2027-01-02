@@ -79,7 +79,7 @@ describe('Modal', () => {
 
   it('si el navegador la cierra por su cuenta, se vuelve a abrir hasta que la quiten', async () => {
     const { modal, focusedTestId, remove, send } = await setup();
-    // Lo que hacen Chrome y Safari al tercer Esc seguido.
+    // Lo que hacen Chrome y Safari al segundo Esc seguido.
     (modal as unknown as HTMLDialogElement).close();
     expect(focusedTestId()).toBe('opener');
     await send('close', modal);
