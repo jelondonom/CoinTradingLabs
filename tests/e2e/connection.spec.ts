@@ -8,7 +8,7 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { SYMBOL, buyAmount, codeOf, enterAsGuest, login, showPanel } from './helpers.js';
 
-/** La web da por muerta una conexión con 45 s sin mensajes, y lo revisa cada 20 s. */
+/** La web da por muerta una conexión con 20 s sin mensajes, y lo revisa cada 5 s. */
 const A_MINUTE_MS = 65_000;
 
 type Channel = 'market' | 'account';

@@ -145,21 +145,29 @@ test('indicadores: con el cursor en una vela, la leyenda da los valores de esa v
     volumes.indexOf(await dataValue(page.getByTestId('indicator-value-volume-1-value')));
   const momentum = page.getByTestId('indicator-value-squeeze-1-momentum');
   const { x, y, width } = (await page.getByTestId('chart').boundingBox())!;
-  // Una vela con compresión y otra sin ella. La última, que es la que sale sin cursor, no la tiene.
-  for (const [place, on] of [
-    [0.82, 1],
-    [0.4, 0],
-  ] as const) {
+  /** Señala ese punto, a la izquierda del anterior, y devuelve su vela, que es más vieja. */
+  const pointAt = async (place: number, previous: number) => {
     await expect
       .poll(async () => {
         // En Safari, la gráfica ignora el ratón durante los primeros 500 ms de la página.
         await page.mouse.move(x + width * place, y + 60);
-        return squeeze.on[await shownIndex()];
+        return shownIndex();
       })
-      .toBe(on);
-    await expect(momentum).toHaveAttribute('data-squeeze', on ? 'on' : /off|none/);
-    await expectValues(page, SECOND, await shownIndex());
-  }
+      .toBeLessThan(previous);
+    const index = await shownIndex();
+    await expect(momentum).toHaveAttribute('data-squeeze', squeeze.on[index] ? 'on' : /off|none/);
+    await expectValues(page, SECOND, index);
+    return index;
+  };
+
+  // Sin cursor sale la última vela: cada punto tiene que dar una más vieja que el de antes.
+  const near = await pointAt(0.82, referenceCandles.length - 1);
+  const middle = await pointAt(0.61, near);
+  const far = await pointAt(0.4, middle);
+  const states = [near, far].map((index) => squeeze.on[index]);
+  expect(states, 'una vela con compresión y otra sin ella').toEqual([1, 0]);
+  // A igual distancia en la pantalla, igual cantidad de velas, o una de diferencia.
+  expect(Math.abs(near - middle - (middle - far))).toBeLessThanOrEqual(1);
 });
 
 test('paneles: el divisor cambia el alto con el teclado y con el ratón, y sigue al recargar', async ({
