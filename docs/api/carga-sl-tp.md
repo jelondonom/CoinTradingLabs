@@ -4,8 +4,8 @@ Responsable: Agente Backend. Es la prueba 10 de [`docs/qa/plan-staging.md`](../q
 corre en staging,** del 18 al 20 de enero de 2027, con QA (Gerente, 2027-01-02). Las reglas que comprueba
 están en [`docs/engine-rules.md`](../engine-rules.md), §13.
 
-Para que SL/TP entre al simulacro tiene que pasar antes del **20 de enero** (SL4). Conviene correrla el
-primer día: si algo falla, queda tiempo para corregirlo.
+Para que SL/TP entre al simulacro tiene que pasar antes del **20 de enero** (SL4). Se corre el
+**18 de enero** (Gerente, 2027-01-02): si algo falla, queda tiempo para corregirlo.
 
 ## Qué hace
 
@@ -64,5 +64,6 @@ cerrar: las líneas siguen puestas y se disparan solas. Espera a que pase o usa 
 
 ## Estado
 
-El script está probado contra una API de mentira (`protection-load.test.ts`). Falta correrlo contra la de
-verdad.
+El CI corre el script con 5 cuentas contra la API real y Postgres, con precios de prueba
+(`protection-load.integration.test.ts`), y sus casos de fallo contra una API de mentira
+(`protection-load.test.ts`). Falta la corrida con las 450 cuentas en staging.
