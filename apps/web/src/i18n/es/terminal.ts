@@ -116,6 +116,7 @@ export const terminal = {
   'login.guest': 'Ver el mercado sin ingresar',
   'login.demo': 'Practicas con {balance} ficticios. No es dinero real.',
   'login.tooShort': 'Escribe tu código completo.',
+  'login.tooLong': 'Pega solo el código. Tiene esta forma: XXXXX-XXXXX.',
   'session.logout': 'Salir',
   'session.unknown': 'No pudimos comprobar tu sesión. Reintentando sola…',
   'positions.empty': 'Aún no tienes posiciones abiertas.',

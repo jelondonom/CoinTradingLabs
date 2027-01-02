@@ -162,6 +162,5 @@ test('DEF-018: pegar el mensaje completo de la invitación también entra', asyn
   await expect(field).not.toHaveValue('');
   await page.getByTestId('login-submit').click();
 
-  test.fail(true, 'DEF-018: "Ese código no es válido"');
   await expect(page).not.toHaveURL(/\/ingreso/, { timeout: 5_000 });
 });
