@@ -24,6 +24,7 @@ export function fakeChart(minutes: readonly number[], { visible = true } = {}) {
     chartElement: () => element,
     options: () => ({ layout: { fontSize: 11, fontFamily: 'sistema' } }),
     paneSize: () => PANE,
+    clearCrosshairPosition: () => undefined,
     timeScale: () => ({
       width: () => PANE.width,
       timeToIndex: (time: UTCTimestamp) => 5 + times.indexOf(time),

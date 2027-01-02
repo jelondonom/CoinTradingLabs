@@ -4,14 +4,16 @@ import { findTouched, type Position } from '../../lib/drawings/shape.js';
 import { useChartStore } from '../../stores/chart-store.js';
 import type { ChartColors } from './chart-colors.js';
 import { viewsOf } from './draw.js';
-import { drawSketch } from './drawing-marks.js';
+import { drawCross, drawCrossPrice, drawSketch } from './drawing-marks.js';
 import { createDrawingScale, type DrawingScaleOptions } from './drawing-scale.js';
 
-/** A cuántos píxeles de una línea se la puede tocar con el ratón. */
-const REACH = 6;
-
-/** Lo que se puede correr el ratón durante un clic, en píxeles. Desde ahí es un arrastre. */
-const CLICK_SLOP = 4;
+/**
+ * A cuántos píxeles de una línea se la puede tocar, y cuánto se puede correr un clic: desde ahí es un
+ * arrastre. Con el dedo o con un lápiz, lo que se toca de una línea mide 44 px, como un botón.
+ */
+type Pointer = Readonly<{ reach: number; slop: number }>;
+const MOUSE: Pointer = { reach: 6, slop: 4 };
+const FINGER: Pointer = { reach: 22, slop: 10 };
 
 /** Lo del estado que cambia lo que se pinta aquí. */
 const PAINTED = ['drawings', 'drawingTool', 'selectedDrawing'] as const;
@@ -27,8 +29,8 @@ export type DrawingLayer = {
 };
 
 /**
- * Pinta los dibujos, los hace con el ratón y elige el que se toca. Lee y cambia el estado de la gráfica sin
- * pasar por React.
+ * Pinta los dibujos, los hace con el ratón o con el dedo y elige el que se toca. Lee y cambia el estado de la
+ * gráfica sin pasar por React.
  */
 export function createDrawingLayer({
   getColors,
@@ -41,31 +43,48 @@ export function createDrawingLayer({
   const listening = new AbortController();
   let repaint = () => {};
 
-  /** El dibujo que se está haciendo. Su última punta sigue al cursor. */
+  /** El dibujo que se está haciendo. Su última punta sigue al cursor o al dedo. */
   let sketch: Sketch | undefined;
-  /** Desde dónde está hundido el botón, y si ahí empezó `sketch`. */
-  let press: (Position & { isFirst: boolean; moved: boolean }) | undefined;
+  /** Desde dónde está hundido el botón o el dedo, y cómo estaba `sketch` antes. */
+  let press: (Position & { by: Pointer; before: Sketch | undefined; moved: boolean }) | undefined;
 
-  const findAt = (at: Position) => {
+  const findAt = (at: Position, { reach }: Pointer) => {
     const scale = getScale();
-    return scale && findTouched(getState().drawings[symbol], scale, at, REACH);
+    return scale && findTouched(getState().drawings[symbol], scale, at, reach);
   };
+
+  /** Lo que se necesita para pintar, si se ve el precio. */
+  const getPen = () => {
+    const scale = getScale();
+    const format = (price: number) => series.priceFormatter().format(price);
+    return scale && { chart, scale, colors: getColors(), format };
+  };
+
+  /** El punto que se está marcando con el dedo. Con el ratón ya está la cruz de la librería. */
+  const getAim = () => (press?.by === FINGER ? sketch?.points.at(-1) : undefined);
 
   // En la capa de encima: al señalar una vela, la librería las trae todas al frente. Además, se pinta con
   // cada movimiento del cursor, y así la línea lo sigue.
   const views = viewsOf((scope) => {
-    const scale = getScale();
-    if (!scale) return;
+    const pen = getPen();
+    if (!pen) return;
     const { drawings, selectedDrawing } = getState();
-    const format = (price: number) => series.priceFormatter().format(price);
-    const marks = { chart, scale, colors: getColors(), format };
     for (const drawing of drawings[symbol]) {
-      if (!drawing.hidden) drawSketch(scope, marks, drawing, drawing.id === selectedDrawing);
+      if (!drawing.hidden) drawSketch(scope, pen, drawing, drawing.id === selectedDrawing);
     }
-    if (sketch) drawSketch(scope, marks, sketch, true);
+    const aim = getAim();
+    if (aim) drawCross(scope, pen, aim);
+    if (sketch) drawSketch(scope, pen, sketch, true);
   }, 'top');
 
-  /** Dónde está el cursor en el panel del precio, que es el primero. Si está fuera, el borde más cercano. */
+  const axisViews = viewsOf((scope) => {
+    const aim = getAim();
+    if (!aim) return;
+    const pen = getPen();
+    if (pen) drawCrossPrice(scope, pen, aim);
+  }, 'top');
+
+  /** El lugar en el panel del precio, que es el primero. Si está fuera, el borde más cercano. */
   const placeOf = ({ clientX, clientY }: PointerEvent) => {
     const { left, top } = element.getBoundingClientRect();
     const { width, height } = chart.paneSize();
@@ -81,24 +100,36 @@ export function createDrawingLayer({
     if (sketch && point) sketch = { ...sketch, points: [...sketch.points.slice(0, -1), point] };
   };
 
-  /** Si sus dos puntas caen en el mismo sitio. */
-  const isDot = ({ points: [start, end] }: Sketch) => {
+  /** Si sus dos puntas caen en el mismo sitio. La horizontal tiene una sola. */
+  const isDot = ({ points: [start, end] }: Sketch, { slop }: Pointer) => {
     const scale = getScale();
     if (!scale || !start || !end) return false;
     const run = scale.toX(end.time) - scale.toX(start.time);
-    return Math.hypot(run, scale.toY(end.price) - scale.toY(start.price)) < CLICK_SLOP;
+    return Math.hypot(run, scale.toY(end.price) - scale.toY(start.price)) < slop;
+  };
+
+  /** Todo queda como antes de hundir el botón o el dedo. */
+  const onCancel = () => {
+    if (!press) return;
+    sketch = press.before;
+    press = undefined;
+    repaint();
   };
 
   const onDown = (event: PointerEvent) => {
-    // El botón se pudo soltar fuera de la gráfica, sin que aquí se supiera.
-    press = undefined;
+    // Con otro dedo ya no es un dibujo, es un zoom. Y el botón se pudo soltar sin que aquí se supiera.
+    onCancel();
     const { x, y, isInside } = placeOf(event);
     const target = event.target as Element;
     // Ni en los ejes, ni en otro panel, ni en el enlace del logo.
-    if (event.button !== 0 || !isInside || target.tagName !== 'CANVAS') return;
-    press = { x, y, isFirst: !sketch, moved: false };
+    const isOnPrice = isInside && target.tagName === 'CANVAS';
+    if (!event.isPrimary || event.button !== 0 || !isOnPrice) return;
+    const by = event.pointerType === 'mouse' ? MOUSE : FINGER;
+    press = { x, y, by, before: sketch, moved: false };
     const tool = getState().drawingTool;
     if (!tool) return;
+    // Un toque largo de antes pudo dejar puesta la de la librería, y se verían dos.
+    if (by === FINGER) chart.clearCrosshairPosition();
     const point = pointAt({ x, y });
     // Las dos puntas empiezan juntas.
     if (!sketch && point) sketch = { tool, points: Array(DRAWING_TOOLS[tool]).fill(point) };
@@ -109,54 +140,68 @@ export function createDrawingLayer({
   };
 
   const onMove = (event: PointerEvent) => {
-    if (!press && !sketch) return;
+    // Sin nada hundido, la línea sigue al ratón. Un dedo que se mueve entonces está haciendo zoom.
+    if (!press && (!sketch || event.pointerType !== 'mouse')) return;
     const at = placeOf(event);
-    if (press && Math.hypot(at.x - press.x, at.y - press.y) >= CLICK_SLOP) press.moved = true;
+    if (press) press.moved ||= Math.hypot(at.x - press.x, at.y - press.y) >= press.by.slop;
+    if (!sketch || (press && !press.moved)) return;
     stretchTo(at);
+    // Con el ratón repinta la cruz de la librería, al seguirlo. Al dedo no lo sigue.
+    if (press?.by === FINGER) repaint();
   };
 
   const onUp = (event: PointerEvent) => {
     if (!press) return;
-    const { isFirst, moved } = press;
+    const { by, moved } = press;
     press = undefined;
     const at = placeOf(event);
     const { drawingTool, addDrawing, selectDrawing } = getState();
-    if (!drawingTool && !moved) selectDrawing(findAt(at)?.id ?? null);
-    stretchTo(at);
+    if (!drawingTool && !moved) selectDrawing(findAt(at, by)?.id ?? null);
+    if (moved) stretchTo(at);
     if (!sketch) return;
-    // Con dos clics, cada uno marca una punta. Arrastrando salen las dos de una vez.
-    if (sketch.points.length > 1 && ((isFirst && !moved) || isDot(sketch))) return;
-    addDrawing(symbol, sketch);
+    // Arrastrando salen las dos puntas. Con un clic sale la primera, que se queda esperando a la otra.
+    if (!isDot(sketch, by)) addDrawing(symbol, sketch);
+    // La cruz se va con el dedo.
+    else repaint();
   };
 
-  /** El navegador se quedó con el gesto. */
-  const onCancel = () => {
-    if (press?.isFirst) sketch = undefined;
-    press = undefined;
-    repaint();
+  const isDrawing = () => press !== undefined && getState().drawingTool !== null;
+
+  /**
+   * Arrastrar con una herramienta dibuja, y la gráfica no se mueve: la librería no se entera de que se hundió
+   * el botón, ni de que el dedo se corre. El zoom con dos dedos sí le llega.
+   */
+  const keepFromLibrary = (event: Event) => {
+    if (!isDrawing()) return;
+    event.stopPropagation();
+    // El navegador tampoco hace nada con ese dedo: si no, Chrome se queda con el toque siguiente.
+    if (event.type === 'touchmove') event.preventDefault();
   };
 
-  /** Con una herramienta puesta, arrastrar dibuja: la librería no se entera, y la gráfica no se mueve. */
-  const onLibraryDown = (event: Event) => {
-    if (press && getState().drawingTool) event.stopPropagation();
+  /** Con un toque largo, la librería pondría su cruz, que no se movería. Así deja de esperarlo. */
+  const skipLongTap = ({ target }: Event) => {
+    if (isDrawing()) target?.dispatchEvent(new Event('touchcancel'));
   };
 
+  const { signal } = listening;
   const listeners = {
     pointerdown: onDown,
     pointermove: onMove,
     pointerup: onUp,
     pointercancel: onCancel,
-    mousedown: onLibraryDown,
-    touchstart: onLibraryDown,
+    mousedown: keepFromLibrary,
+    touchmove: keepFromLibrary,
   };
   for (const [type, listener] of Object.entries(listeners)) {
     // `capture`: antes que la librería, que escucha en sus lienzos.
-    const how = { capture: true, passive: true, signal: listening.signal };
+    const how = { capture: true, passive: false, signal };
     element.addEventListener(type, listener as EventListener, how);
   }
+  // Este va después de ella: la espera empieza con el toque.
+  element.addEventListener('touchstart', skipLongTap, { passive: true, signal });
 
   const unsubscribe = useChartStore.subscribe((state, before) => {
-    if (state.drawingTool !== before.drawingTool) sketch = undefined;
+    if (state.drawingTool !== before.drawingTool) sketch = press = undefined;
     if (PAINTED.some((key) => state[key] !== before[key])) repaint();
   });
 
@@ -166,8 +211,9 @@ export function createDrawingLayer({
         repaint = requestUpdate;
       },
       paneViews: () => views,
+      priceAxisPaneViews: () => axisViews,
       hitTest: (x, y) => {
-        const touched = getState().drawingTool ? undefined : findAt({ x, y });
+        const touched = getState().drawingTool ? undefined : findAt({ x, y }, MOUSE);
         if (!touched) return null;
         return { cursorStyle: 'pointer', externalId: `drawing-${touched.id}`, zOrder: 'top' };
       },

@@ -79,8 +79,12 @@ export function PriceChart() {
 
   // Quien cambia de símbolo quiere ver su gráfica.
   useEffect(() => setObjectsOpen(false), [symbol, setObjectsOpen]);
-  // El dibujo elegido era del otro símbolo. Y en celular no hay barra: no habría cómo soltar la herramienta.
-  useEffect(() => setDrawingTool(null), [symbol, isDesktop, setDrawingTool]);
+  // El dibujo elegido era del otro símbolo.
+  useEffect(() => setDrawingTool(null), [symbol, setDrawingTool]);
+  // Sin la barra no habría cómo soltar la herramienta.
+  useEffect(() => {
+    if (!withPanes) setDrawingTool(null);
+  }, [withPanes, setDrawingTool]);
   useEffect(() => {
     if (!objectsFit) setObjectsOpen(false);
   }, [objectsFit, setObjectsOpen]);
@@ -317,12 +321,18 @@ export function PriceChart() {
     if (event.key === 'Enter' && event.repeat) event.preventDefault();
   };
 
+  const toolbar = withPanes && (
+    <DrawingToolbar onInsert={(tool) => drawingRef.current?.insert(tool) ?? false} />
+  );
+
   return (
-    // `tabIndex`: un clic en la gráfica le da el foco, y así le llegan Esc y Suprimir.
-    <div tabIndex={-1} onKeyDown={onKeyDown} className="flex h-full outline-none!">
-      {isDesktop && (
-        <DrawingToolbar onInsert={(tool) => drawingRef.current?.insert(tool) ?? false} />
-      )}
+    <div
+      // Un clic en la gráfica le da el foco, y así le llegan Esc y Suprimir.
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      className={cx('flex h-full outline-none!', !isDesktop && 'flex-col')}
+    >
+      {isDesktop && toolbar}
       {/* `isolate`: el `z-index` del divisor no sale de aquí, y no tapa un menú abierto encima.
           `invisible`: con los objetos en su lugar, la gráfica conserva su tamaño y no recibe el foco. */}
       <div className={cx('relative isolate min-w-0 flex-1', objectsOpen && 'invisible')}>
@@ -353,6 +363,7 @@ export function PriceChart() {
         </ChartPanes>
         {objectsOpen && <ObjectsSheet />}
       </div>
+      {!isDesktop && toolbar}
     </div>
   );
 }

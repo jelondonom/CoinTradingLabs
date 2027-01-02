@@ -360,6 +360,15 @@ describe('dibujos', () => {
     expect(now().soloPane).toBe(0);
   });
 
+  it('en celular, una herramienta cierra el árbol, que está en el lugar de la gráfica', async () => {
+    const { setObjectsOpen, setDrawingTool, now } = await openTab(fakeStorage());
+    setObjectsOpen(true);
+    setDrawingTool(null);
+    expect(now().objectsOpen).toBe(true);
+    setDrawingTool('trend');
+    expect(now().objectsOpen).toBe(false);
+  });
+
   it('al ampliar un indicador se sueltan la herramienta y el elegido, que no se verían', async () => {
     const { addDrawing, setSoloPane, setDrawingTool, now } = await openTab(fakeStorage());
     addDrawing('BTCUSD', line(1));

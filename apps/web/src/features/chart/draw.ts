@@ -58,6 +58,17 @@ type AxisLabel = {
   edge?: string;
 };
 
+/** La de un precio, con el alto de las de la librería. Si no cabe entera, se corre hacia adentro. */
+export function drawPriceLabel(
+  scope: Scope,
+  chart: IChartApi,
+  label: Omit<AxisLabel, 'height'>,
+): void {
+  const height = chart.options().layout.fontSize + 7;
+  const y = Math.min(Math.max(label.y, height / 2), scope.mediaSize.height - height / 2);
+  drawAxisLabel(scope, chart, { ...label, height, y });
+}
+
 /** Etiqueta con un valor, de lado a lado del eje. */
 export function drawAxisLabel(scope: Scope, chart: IChartApi, label: AxisLabel): void {
   const { context, bitmapSize, horizontalPixelRatio, verticalPixelRatio } = scope;

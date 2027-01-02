@@ -5,6 +5,7 @@ import { Panel } from '../../components/ui/panel.js';
 import { t } from '../../i18n/index.js';
 import { cx } from '../../lib/cx.js';
 import type { Drawing } from '../../lib/drawings/drawing.js';
+import { MAX_DRAWINGS } from '../../lib/drawings/saved-drawings.js';
 import { focusById } from '../../lib/focus.js';
 import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
 import { PRICE_PANE, useChartStore } from '../../stores/chart-store.js';
@@ -53,8 +54,14 @@ function IndicatorItem({ indicator }: { indicator: PlacedIndicator }) {
   );
 }
 
+type DrawingItemProps = {
+  drawing: Drawing;
+  /** En celular cierra el árbol, que tapa la gráfica. */
+  onSelect?: () => void;
+};
+
 /** Al tocar su nombre queda elegido, y en la gráfica se ve cuál es, aunque estuviera oculto. */
-function DrawingItem({ drawing }: { drawing: Drawing }) {
+function DrawingItem({ drawing, onSelect }: DrawingItemProps) {
   const { id, tool, hidden = false } = drawing;
   const symbol = useUiStore((state) => state.symbol);
   const isSelected = useChartStore((state) => state.selectedDrawing === id);
@@ -74,6 +81,7 @@ function DrawingItem({ drawing }: { drawing: Drawing }) {
         onClick={() => {
           if (hidden) changeDrawing(symbol, id, { hidden: false });
           selectDrawing(isSelected ? null : id);
+          if (!isSelected) onSelect?.();
         }}
         className="flex min-h-11 flex-1 basis-32 items-center gap-x-2 pl-4 text-left hover:bg-raised focus-visible:-outline-offset-2! aria-pressed:after:absolute aria-pressed:after:inset-y-1 aria-pressed:after:left-0 aria-pressed:after:border-l-3 aria-pressed:after:border-brand lg:min-h-8"
       >
@@ -142,9 +150,18 @@ function ObjectsTree({ className, onClose }: ObjectsTreeProps) {
           {itemsIn(PRICE_PANE)}
         </Group>
         {drawings.length > 0 && (
-          <Group title={t('objects.drawings')}>
+          <Group
+            title={
+              <>
+                {t('objects.drawings')}
+                {/* Por eso la barra está apagada: con el dedo no sale el nombre de sus botones. */}
+                {drawings.length === MAX_DRAWINGS &&
+                  ` · ${t('indicators.full', { max: MAX_DRAWINGS })}`}
+              </>
+            }
+          >
             {drawings.map((drawing) => (
-              <DrawingItem key={drawing.id} drawing={drawing} />
+              <DrawingItem key={drawing.id} drawing={drawing} onSelect={onClose} />
             ))}
           </Group>
         )}

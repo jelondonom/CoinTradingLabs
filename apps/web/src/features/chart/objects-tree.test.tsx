@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ICONS } from '../../assets/icons.js';
 import { mountWithDialogs } from '../../components/ui/fake-dialog.js';
+import { MAX_DRAWINGS } from '../../lib/drawings/saved-drawings.js';
 import { DESKTOP_QUERY } from '../../lib/use-media-query.js';
 import { useChartStore, type ChartIndicator } from '../../stores/chart-store.js';
 import { useUiStore } from '../../stores/ui-store.js';
@@ -175,6 +176,18 @@ describe('dibujos en el árbol de objetos', () => {
     expect(drawings()[0]!.hidden).toBeFalsy();
   });
 
+  it('con treinta dice que son el máximo: la barra, apagada, lo dice solo con el ratón', async () => {
+    const { addDrawing } = useChartStore.getState();
+    const add = (count: number) =>
+      act(async () => {
+        for (let i = 0; i < count; i++) addDrawing('BTCUSD', line);
+      });
+    await add(MAX_DRAWINGS - 3);
+    expect(tree()[1]![0]).toBe('Dibujos');
+    await add(1);
+    expect(tree()[1]![0]).toBe('Dibujos · Máximo 30');
+  });
+
   it('la X lo quita, y el foco pasa a "Agregar indicador". Sin ninguno, el grupo se va', async () => {
     await page.pressTestId('object-remove-drawing-1');
     expect(drawings()).toMatchObject([{ id: 2 }]);
@@ -216,6 +229,17 @@ describe('árbol de objetos en celular', () => {
   it('se cierra con la X, y el foco vuelve al botón que lo abrió', async () => {
     await page.press('Cerrar');
     expect(useChartStore.getState().objectsOpen).toBe(false);
+    expect(page.focusedId()).toBe(indicatorsButtonId(false));
+  });
+
+  it('se cierra también al elegir un dibujo: tapa la gráfica, donde se ve cuál es', async () => {
+    const state = () => useChartStore.getState();
+    await act(async () => state().addDrawing('BTCUSD', line));
+    // El que llega ya está elegido: tocarlo lo suelta, y no hay nada que mostrar.
+    await page.press('Línea horizontal 1');
+    expect(state()).toMatchObject({ selectedDrawing: null, objectsOpen: true });
+    await page.press('Línea horizontal 1');
+    expect(state()).toMatchObject({ selectedDrawing: 1, objectsOpen: false });
     expect(page.focusedId()).toBe(indicatorsButtonId(false));
   });
 });

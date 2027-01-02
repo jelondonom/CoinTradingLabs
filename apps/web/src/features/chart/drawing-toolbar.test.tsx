@@ -51,6 +51,14 @@ describe('herramientas', () => {
     expect(pressed()).toEqual(['drawing-tool-cursor']);
   });
 
+  it('en escritorio va de pie, y en celular, acostada', async () => {
+    const orientation = () => attribute('drawings-toolbar', 'aria-orientation');
+    expect(orientation()).toBe('vertical');
+    await page.unmount();
+    page = await mountWithDialogs(<DrawingToolbar onInsert={onInsert} />);
+    expect(orientation()).toBe('horizontal');
+  });
+
   it('con el ratón se elige una, y con el cursor se suelta', async () => {
     await page.press('Retroceso de Fibonacci');
     expect(state().drawingTool).toBe('fibonacci');
