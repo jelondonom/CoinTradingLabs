@@ -12,7 +12,7 @@
     "db:setup": "pnpm --filter @coin/api db:migrate && pnpm --filter @coin/api db:seed",
     "build": "pnpm -r build",
     "build:shared": "pnpm --filter @coin/shared build",
-    "test": "pnpm build:shared && pnpm -r test",
+    "test": "pnpm build:shared && pnpm -r --reporter-hide-prefix test",
     "lint": "eslint . && prettier --check . && pnpm build:shared && pnpm -r typecheck",
     "format": "prettier --write .",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait",
