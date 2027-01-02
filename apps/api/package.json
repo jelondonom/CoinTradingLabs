@@ -16,7 +16,8 @@
     "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts",
     "competition:create": "tsx --env-file-if-exists=../../.env src/scripts/create-competition.ts",
     "accounts:import": "tsx --env-file-if-exists=../../.env src/scripts/import-accounts.ts",
-    "ranking:snapshot": "tsx --env-file-if-exists=../../.env src/scripts/snapshot-cutoff.ts"
+    "ranking:snapshot": "tsx --env-file-if-exists=../../.env src/scripts/snapshot-cutoff.ts",
+    "load:protection": "tsx src/testing/protection-load.ts"
   },
   "dependencies": {
     "@coin/shared": "workspace:*",

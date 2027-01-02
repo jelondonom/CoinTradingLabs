@@ -16,6 +16,7 @@ no coinciden, es un error en uno de los dos.
 | Tipos de orden        | Solo `market`                                                        |
 | Dirección             | Solo largos. Una venta únicamente reduce o cierra una posición larga |
 | Venta parcial         | Permitida                                                            |
+| Cierre automático     | Un stop loss y un take profit por posición (D-42, §13)               |
 | Comisiones            | Ninguna. El único costo es la diferencia entre `bid` y `ask`         |
 | Moneda                | Todo cotiza y se liquida en USD                                      |
 | Posiciones por cuenta | Una posición abierta por símbolo (posición neta, precio promedio)    |
@@ -27,7 +28,8 @@ del Gerente. Mientras no se decidan, no existen.
 ## 2. Principios
 
 1. El servidor es la única fuente de verdad. El cliente envía símbolo, lado, cantidad y
-   `clientOrderId`; nunca precios, saldos ni P&L.
+   `clientOrderId`; nunca precios, saldos ni P&L. El stop loss y el take profit (§13) son el único
+   precio que envía: dicen cuándo vender, nunca a cuánto.
 2. El motor es puro: recibe estado (cuenta, posición, instrumento, tick, hora) y devuelve un
    resultado. No lee reloj, red ni base de datos.
 3. Todo cálculo usa `decimal.js`. Los valores viajan como `number` en el cable (ADR-0002) y se
@@ -203,6 +205,7 @@ Los tests del motor y las pruebas de QA deben comprobar siempre:
 4. `equity − saldo inicial = P&L realizado + P&L no realizado`.
 5. Una posición cerrada tiene `quantity = 0` y `costBasis = 0`.
 6. El mismo `clientOrderId` en la misma cuenta nunca produce dos ejecuciones.
+7. Un stop loss o un take profit produce como máximo una venta por posición (§13).
 
 ## 10. Coordinación de contratos
 
@@ -356,6 +359,7 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
   - **Eventos**: tras cada orden ejecutada llegan, en orden, `order.filled`, `position.update` o
     `position.closed` y `account.update`. Una orden rechazada solo manda `order.rejected`, porque
     no cambia ni saldo ni posiciones (B2). Una orden repetida por `clientOrderId` no manda nada.
+    Un cierre automático manda lo mismo que uno manual; cambiar una línea, solo `position.update` (§13).
     Los eventos se publican después del commit y dentro de la cola de la cuenta; si publicar falla,
     la orden no falla y queda un `error` en el log.
   - **Mensajes del cliente**: `ping` → `pong`; cualquier otro → `error invalid_message`, sin cerrar.
@@ -470,8 +474,9 @@ seguidos (por ejemplo, 30 órdenes a las 10:00:59 y otras 30 a las 10:01:00).
 
 ## 12. Fuera de V0
 
-Órdenes limit y stop, cortos, margen, stop-out, comisiones y horarios de
-mercado por activo. Cada uno requiere una versión nueva del contrato y de este documento.
+Órdenes limit y stop (el stop loss y el take profit de §13 son líneas de una posición, no órdenes),
+cortos, margen, stop-out, comisiones y horarios de mercado por activo. Cada uno requiere una versión
+nueva del contrato y de este documento.
 
 ## 13. Stop loss y take profit (D-42)
 
@@ -536,3 +541,5 @@ Plan aprobado por el Gerente el 2026-12-29 (SL1 a SL4). Código: `apps/api/src/e
   vigente. El log lleva `alert: 'protection_failed'`, como máximo una vez cada 10 s.
 - **Órdenes:** `orders.trigger` y `trigger_price` dicen qué línea disparó un cierre automático y a qué
   precio estaba. Son `null` en toda orden que envía el cliente.
+- **Carga:** 450 disparos a la vez, en staging, antes del 2027-01-20 (SL4). Cómo se corre y cuándo pasa:
+  [`docs/api/carga-sl-tp.md`](api/carga-sl-tp.md).
