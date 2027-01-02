@@ -61,7 +61,7 @@ export function Modal({
     };
     show();
     ignoreSecondClick();
-    // Al tercer Esc seguido, el navegador la cierra aunque la pantalla no la haya quitado: quedaría
+    // Al segundo Esc seguido, el navegador la cierra aunque la pantalla no la haya quitado: quedaría
     // invisible, y su botón no la volvería a abrir.
     dialog.addEventListener('close', show);
     return () => {

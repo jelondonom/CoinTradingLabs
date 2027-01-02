@@ -343,8 +343,9 @@ Se entra en oscuro, y un botón pasa a claro (#153). El tema del sistema operati
   completa.
 - **La página de muestra, en Chromium y WebKit a 1280 × 800 y 360 × 740, en los dos temas:** todo el
   texto visible da 4,5 o más; de 50 a 400 % de zoom no hay scroll horizontal; en celular ningún control
-  mide menos de 44 px; y el foco se ve en cada parada del teclado. QA lo repite en el CI, menos el zoom y
-  solo en Chromium (`tests/e2e/screen-rules.spec.ts`).
+  mide menos de 44 px; y el foco se ve en cada parada del teclado. QA lo repite en el CI, menos el zoom
+  (`tests/e2e/screen-rules.spec.ts`): en Chromium, que bloquea el PR, y en WebKit, que por ahora solo
+  informa.
 - **La app con estos valores (2026-12-25), en los mismos anchos y temas:** en 44 capturas, el texto con
   menos contraste da 5,85 en oscuro y 5,41 en claro. Con los de V0.1 daba 5,65 y 4,62. En el CI,
   `index.css.test.ts` vigila el contraste de cada variable.
