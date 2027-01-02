@@ -359,6 +359,10 @@ DESC`, en páginas de `limit` (50 si no se envía, 100 como máximo; fuera de 1�
     Los eventos se publican después del commit y dentro de la cola de la cuenta; si publicar falla,
     la orden no falla y queda un `error` en el log.
   - **Mensajes del cliente**: `ping` → `pong`; cualquier otro → `error invalid_message`, sin cerrar.
+  - **Quien pierde la red**: el servidor manda cada 30 s un `ping` del protocolo WebSocket, distinto del
+    mensaje `ping` de arriba; el navegador lo contesta solo. Si al siguiente no hubo respuesta, corta la
+    conexión y suelta lo que tenía por enviar: entre 30 y 60 s después de la última señal. Al volver la
+    red, la web se conecta otra vez y recibe un snapshot nuevo.
   - Los eventos viven en memoria (un solo proceso de API, A2).
 
 - **Ingreso**: un código de inscripción por asistente, sin contraseña (aprobado por
