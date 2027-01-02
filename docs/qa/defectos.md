@@ -21,10 +21,10 @@
 | DEF-012 | Baja                            | Web         | Cerrado (2026-12-29)                  | En celular, con la letra muy grande, la confirmación de la compra se corta a la derecha     |
 | DEF-013 | Baja                            | Web         | Cerrado (2026-12-30)                  | Con los paneles de indicadores bajos, la leyenda tapa el logo de TradingView                |
 | DEF-014 | Media                           | Web         | Cerrado (2026-12-31)                  | En iPhone, un doble toque en "Confirmar" abre Ranking y tapa el aviso de la compra          |
-| DEF-015 | Alta                            | Web         | Abierto (2026-12-31)                  | Si la conexión se muere sin avisar, la app sigue diciendo "En vivo" con el precio quieto    |
-| DEF-016 | Media                           | Web         | Abierto (2026-12-31)                  | El punto de los miles se lee como decimal: "50.000" compra 50 USD                           |
+| DEF-015 | Alta                            | Web         | Cerrado (2027-01-01)                  | Si la conexión se muere sin avisar, la app sigue diciendo "En vivo" con el precio quieto    |
+| DEF-016 | Media                           | Web         | Cerrado (2027-01-01)                  | El punto de los miles se lee como decimal: "50.000" compra 50 USD                           |
 | DEF-017 | Media                           | Web         | Abierto (2026-12-31)                  | Antes de la hora y después del cierre, la app dice que el símbolo no está disponible        |
-| DEF-018 | Media                           | Web         | Abierto (2026-12-31)                  | Pegar el mensaje completo de la invitación da "Ese código no es válido"                     |
+| DEF-018 | Media                           | Web         | Cerrado (2027-01-01)                  | Pegar el mensaje completo de la invitación da "Ese código no es válido"                     |
 | DEF-019 | Media                           | Web         | Abierto (2026-12-31)                  | "Atrás" desde Ranking saca de la app, y recargar vuelve siempre a BTCUSD en 1m              |
 | DEF-020 | Media                           | Web         | Abierto (2026-12-31)                  | Posiciones no muestra cómo vender una parte: solo ofrece cerrar todo                        |
 | DEF-021 | Baja                            | Web         | Abierto (2026-12-31)                  | Al cerrar una posición, el aviso no dice si se ganó o se perdió                             |
@@ -51,6 +51,11 @@ DEF-015 a DEF-021 salieron de la prueba de "usuario nuevo" del 2026-12-31: la mi
 (`plan-simulacro.md`) hecha como alguien que nunca vio la app, a 360×740 y 1280×800, en oscuro y en claro,
 con la web compilada y `FEED=live`. El código era el de `main` en `e477779`. Los siete se corrigen antes del
 piloto del 23 de enero (Gerente, QA16, 2026-12-31).
+
+DEF-015, DEF-016 y DEF-018 se volvieron a probar el 2027-01-01 sobre `main` en `bd51732`, ya con la
+corrección de los PR #209, #210 y #212, y se cierran. QA usó la web compilada, con la API y el mercado
+simulados en local, en Chromium y WebKit, a 1280×800 y en celular. En ese commit, el E2E del CI está en verde
+en los dos navegadores.
 
 ## DEF-001: el redondeo a centavos por orden crea dinero
 
@@ -628,12 +633,30 @@ casos en iPhone: Safari sin aviso de cierre en iOS 15 y 16, corregido hacia la v
 ([247943](https://bugs.webkit.org/show_bug.cgi?id=247943)), y conexiones nuevas que no abren al volver a la
 app en iOS 26.3 ([308073](https://bugs.webkit.org/show_bug.cgi?id=308073), abierto) [SIN VERIFICAR POR QA].
 
-**Evidencia**: `tests/e2e/connection.spec.ts`, dos casos `DEF-015` con `test.fail`. Simulan la red y adelantan
-el reloj un minuto.
+**Evidencia**: `tests/e2e/connection.spec.ts`, dos casos `DEF-015`. Simulan la red y adelantan el reloj un
+minuto.
 
 **Para cerrarlo**: no esperar el aviso del navegador después del silencio, ponerle límite a una conexión que
 no abre (market-data usa 10 s) y revisar la conexión al volver a la página. Quien lo corrija borra las dos
 líneas `test.fail(…)` (D-21).
+
+**Cierre** (2027-01-01)
+
+- Corrección de Frontend Terminal en `31aa804`, rama `fix/web-conexion-muda`. Cada 5 s mira la conexión; con
+  20 s sin mensajes la cambia por otra, sin esperar el aviso del navegador. También cambia la que no abre en
+  10 s, y pregunta al volver a la página, al recuperar la red y después de cada orden.
+- Vuelto a probar con el mismo proxy y el reloj de verdad. El tiempo más alto de los dos tamaños:
+
+| Caso                                                       | Chromium | WebKit (Safari) |
+| ---------------------------------------------------------- | -------- | --------------- |
+| Conexión muda: de vuelta, con el precio en movimiento      | 23,7 s   | 24,0 s          |
+| Lo mismo, al volver de 2 minutos con la pantalla bloqueada | 0,4 s    | 0,6 s           |
+| Conexión nueva sin respuesta durante 3 s: de vuelta        | 11,3 s   | 11,3 s          |
+| Comprar con la conexión muda: cuándo sale la posición      | 5,3 s    | 5,4 s           |
+
+- Con la red sana no hay avisos falsos: más de 3 minutos con la misma conexión en WebKit, y 90 s en Chromium.
+- La pantalla bloqueada es una simulación: la página oculta y con los relojes detenidos. Falta verlo en un iPhone
+  de verdad: eso es del piloto.
 
 ## DEF-016: el punto de los miles se lee como decimal: "50.000" compra 50 USD
 
@@ -661,10 +684,17 @@ líneas `test.fail(…)` (D-21).
 
 `2500`, `2500,50`, `2500.50`, `$2500` y `2 500` se entienden bien.
 
-**Evidencia**: `tests/e2e/ticket.spec.ts`, caso `DEF-016` con `test.fail`.
+**Evidencia**: `tests/e2e/ticket.spec.ts`, caso `DEF-016`.
 
 **Para cerrarlo**: el monto tiene como mucho dos decimales, así que un punto o una coma con tres cifras detrás
 solo puede separar miles. Quien lo corrija borra la línea `test.fail(…)` (D-21).
+
+**Cierre** (2027-01-01)
+
+- Corrección de Frontend Terminal en `96478ce`, rama `fix/web-miles`: un punto o una coma con tres cifras detrás
+  separa miles. El campo conserva lo que se escribió.
+- Vuelto a probar con los ocho montos de arriba y siete más, como `50,000`, `2,500.50` y `$ 50.000,00`, escritos
+  tecla por tecla y pegados: la confirmación dice siempre el monto correcto. `50.000` compró 50.000 USD.
 
 ## DEF-017: antes de la hora y después del cierre, la app dice que el símbolo no está disponible
 
@@ -710,13 +740,20 @@ dato nuevo en el contrato: lo decide el Gerente. Quien lo corrija borra la líne
 
 **Resultado real**: "Ese código no es válido. Revísalo e intenta de nuevo."
 
-**Evidencia**: `tests/e2e/flow.spec.ts`, caso `DEF-018` con `test.fail`. Pega un mensaje con el código después
-de la letra 64.
+**Evidencia**: `tests/e2e/flow.spec.ts`, caso `DEF-018`. Pega un mensaje con el código después de la letra 64.
 
 **Para cerrarlo**: sacar el código del texto pegado antes de que el campo lo corte. Si no trae uno solo, decir
 "Pega solo el código". Quien lo corrija borra la línea `test.fail(…)` (D-21).
 
 **Mientras tanto**: en el piloto y el simulacro, el código va solo, en un mensaje aparte (QA17).
+
+**Cierre** (2027-01-01)
+
+- Corrección de Frontend Terminal en `f422431`, rama `feat/web-pegar-mensaje`: del texto pegado toma el único
+  `XXXXX-XXXXX`. Si no hay uno solo, dice "Pega solo el código. Tiene esta forma: XXXXX-XXXXX.".
+- Vuelto a probar con 13 textos: el código solo, mensajes largos, con saltos de línea, copiado de WhatsApp con la
+  hora, en negrita, en minúsculas y con raya larga. Con todos entra al primer intento.
+- Sin código, con dos distintos o con uno cortado, sale el aviso y no se gasta ningún intento de los 10.
 
 ## DEF-019: "Atrás" desde Ranking saca de la app, y recargar vuelve siempre a BTCUSD en 1m
 
