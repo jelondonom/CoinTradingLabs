@@ -14,6 +14,7 @@ import { readSession, tokenHash } from '../modules/auth/session.js';
 import type { TradingDeps } from '../modules/deps.js';
 import { toOrderDto } from '../modules/dto.js';
 import type { AccountEvents } from './account-events.js';
+import { WS_PING_EVERY_MS, cutIfSilent } from './heartbeat.js';
 
 /** Máximo de `setTimeout` en Node (unos 24,8 días). Una sesión puede durar hasta 31. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -34,8 +35,13 @@ export type AccountWsDeps = TradingDeps & { events: AccountEvents };
  * - Al conectar, `account.snapshot` con la vista de `GET /account` y las últimas
  *   `ORDERS_DEFAULT_LIMIT` órdenes (D-27). Después, los eventos de cada orden que publica
  *   `place-order.ts`.
+ * - Cada `pingEveryMs`, un `ping` del protocolo; a quien no lo contesta se le corta la conexión.
  */
-export function registerAccountWs(app: FastifyInstance, deps: AccountWsDeps): void {
+export function registerAccountWs(
+  app: FastifyInstance,
+  deps: AccountWsDeps,
+  pingEveryMs: number = WS_PING_EVERY_MS,
+): void {
   const allowedOrigins = new Set(deps.allowedOrigins ?? DEV_ALLOWED_ORIGINS);
 
   app.get(
@@ -76,6 +82,7 @@ export function registerAccountWs(app: FastifyInstance, deps: AccountWsDeps): vo
         socket.close(code, reason);
       };
       socket.on('close', runCleanups);
+      addCleanup(cutIfSilent(socket, pingEveryMs));
 
       // Los mensajes que lleguen antes del snapshot esperan a que salga: el snapshot siempre es
       // lo primero que recibe el cliente.
