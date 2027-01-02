@@ -217,7 +217,6 @@ test('DEF-017: antes de la hora, el rechazo habla de la competencia y no del sí
   const result = await buyAmount(page, testInfo, '1000');
   await expect(result).toHaveAttribute('data-state', 'error');
 
-  test.fail(true, 'DEF-017: dice "Este símbolo no está disponible", con todos los símbolos');
   await expect(result).toContainText(/competencia/i, { timeout: 2_000 });
 });
 

@@ -194,7 +194,9 @@ export const terminal = {
   'errors.belowMinimum': 'El monto mínimo por orden es {min}.',
   'errors.noPrice': 'Este símbolo no tiene precio en este momento. Intenta en unos segundos.',
   'errors.stalePrice': 'El precio de este símbolo no está al día. Espera a que vuelva a moverse.',
-  'errors.marketClosed': 'Este símbolo no está disponible para operar ahora.',
+  // El servidor usa `market_closed` para los dos motivos y no dice cuál fue (engine-rules §5).
+  'errors.marketClosed':
+    'No se puede operar ahora: la competencia no ha empezado o ya terminó, o este símbolo está en pausa.',
   'errors.invalidProtection':
     'El stop loss va por debajo del precio actual y el take profit, por encima. Revísalos e intenta de nuevo.',
   'errors.validationError': 'Algún dato no es válido. Revísalo e intenta de nuevo.',
