@@ -6,6 +6,7 @@ import { LOGIN_ROUTE, TERMINAL_ROUTE, navigate } from '../../lib/router.js';
 import { stopAccountFeed } from '../../lib/ws/account-feed.js';
 import { useAccountStore } from '../../stores/account-store.js';
 import { useSessionStore } from '../../stores/session-store.js';
+import { isMessage } from './enrollment-code.js';
 
 /** Espera entre comprobaciones de la sesión cuando no hay red: crece hasta 30 s, como el WS. */
 export const SESSION_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 30_000] as const;
@@ -14,6 +15,8 @@ export type LoginOutcome =
   | { kind: 'ok' }
   /** El código no cumple el contrato (de 4 a 64 caracteres): no se envía. */
   | { kind: 'too_short' }
+  /** Es más que un código: un mensaje que no lo trae, o dos códigos. Tampoco se envía. */
+  | { kind: 'too_long' }
   | { kind: 'failed'; failure: ApiFailure };
 
 type SessionStoreView = Pick<
@@ -93,6 +96,7 @@ export function createSessionActions(deps: SessionDeps) {
   }
 
   async function login(code: string): Promise<LoginOutcome> {
+    if (isMessage(code)) return { kind: 'too_long' };
     const parsed = loginRequestSchema.safeParse({ code });
     if (!parsed.success) return { kind: 'too_short' };
     const result = await deps.api.login(parsed.data.code);
