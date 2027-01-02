@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto: ingreso</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --bg: #090c11;
+        --surface: #10141b;
+        --raised: #1b212b;
+        --text: #e8ebf0;
+        --muted: #9aa4b2;
+        --line: #2a313d;
+        --control: #707a8a;
+        --brand: #ff9020;
+        --on-brand: #10141b;
+        --accent: #93bbfb;
+        --warn-bg: #3a2e0a;
+        --warn-text: #f4dc8c;
+        color-scheme: dark;
+      }
+      :root:has(#tema-claro:checked) {
+        --bg: #f4f5f7;
+        --surface: #ffffff;
+        --raised: #eaedf1;
+        --text: #14181f;
+        --muted: #566070;
+        --line: #d5d9e0;
+        --control: #7a8391;
+        --brand: #d86702;
+        --on-brand: #10141b;
+        --accent: #0844b0;
+        --warn-bg: #fdf0d5;
+        --warn-text: #7a4b00;
+        color-scheme: light;
+      }
+      /* Cada momento muestra solo lo suyo */
+      :root:has(#m-normal:checked) [data-en]:not([data-en~='normal']),
+      :root:has(#m-enviando:checked) [data-en]:not([data-en~='enviando']),
+      :root:has(#m-codigo:checked) [data-en]:not([data-en~='codigo']),
+      :root:has(#m-red:checked) [data-en]:not([data-en~='red']),
+      :root:has(#m-vencida:checked) [data-en]:not([data-en~='vencida']) {
+        display: none;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: var(--bg);
+      }
+      body {
+        margin: 0;
+        color: var(--text);
+        font:
+          400 0.875rem/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      h1 {
+        font-size: 1.25rem;
+        line-height: 1.4;
+      }
+      h2 {
+        font-size: 1rem;
+      }
+      h3 {
+        font-size: 0.875rem;
+      }
+      h1,
+      h2,
+      h3 {
+        font-weight: 600;
+      }
+      label {
+        cursor: pointer;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .tenue {
+        color: var(--muted);
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .oculto {
+        position: absolute;
+        width: 0;
+        height: 0;
+      }
+
+      /* Página */
+      main {
+        max-width: 80rem;
+        margin: 0 auto;
+        padding: 1.5rem 1.5rem 3rem;
+      }
+      .cabeza {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+      }
+      input[type='radio'] {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+      }
+      .tema,
+      .momentos {
+        display: flex;
+        flex-wrap: wrap;
+      }
+      .tema label,
+      .momentos label {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 0.75rem;
+        color: var(--muted);
+      }
+      .tema label:hover,
+      .momentos label:hover {
+        color: var(--text);
+      }
+      label:has(:checked) {
+        color: var(--text) !important;
+        font-weight: 600;
+      }
+      label:has(:checked)::after {
+        content: '';
+        position: absolute;
+        inset: auto 0.75rem 0;
+        height: 0.125rem;
+        background: var(--brand);
+      }
+      label:has(:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+      .momentos {
+        position: sticky;
+        z-index: 9;
+        top: 0;
+        margin: 0.5rem 0 1rem -0.75rem;
+        background: var(--bg);
+      }
+      .abajo {
+        display: grid;
+        grid-template: auto 1fr / 22.5rem minmax(0, 34rem);
+        gap: 2rem;
+        margin-top: 2rem;
+      }
+      .movil {
+        grid-row: 1 / 3;
+        grid-column: 1;
+      }
+      .abajo h2 {
+        margin-bottom: 0.75rem;
+      }
+      .notas {
+        padding-top: 2.125rem;
+      }
+      .notas ul {
+        display: grid;
+        gap: 0.75rem;
+        margin: 0.5rem 0 0;
+        padding-left: 1.125rem;
+      }
+      table {
+        align-self: start;
+        width: 100%;
+        border-collapse: collapse;
+      }
+      caption {
+        padding-bottom: 0.5rem;
+        font-weight: 600;
+        text-align: left;
+      }
+      th,
+      td {
+        padding: 0.5rem 0.75rem 0.5rem 0;
+        border-top: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        width: 40%;
+        color: var(--muted);
+        font-weight: 400;
+      }
+      code {
+        font: inherit;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      /* EL INGRESO */
+      .ingreso {
+        overflow: hidden;
+        outline: 1px solid var(--line);
+        line-height: 1.25rem;
+      }
+      .pc {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 26.25rem;
+        height: 48.125rem;
+        font-size: 0.8125rem;
+      }
+      .cel {
+        display: flex;
+        flex-direction: column;
+        width: 22.5rem;
+        max-width: 100%;
+        height: 46.25rem;
+      }
+
+      /* Donde va a estar la gráfica: su rejilla, vacía, y el logo */
+      .vista {
+        --alto: 10rem;
+        --centro: 22.625rem;
+        position: relative;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      /* Dos rayas por cada alto del logo. El precio queda en la mitad de dos, a la altura del campo */
+      .vista::before {
+        content: '';
+        position: absolute;
+        top: calc(var(--centro) - var(--alto) * 20.525);
+        right: 0;
+        left: 0;
+        height: calc(var(--alto) * 41);
+        background: linear-gradient(
+            color-mix(in srgb, var(--line) 60%, transparent) 1px,
+            transparent 1px
+          )
+          0 0 / 100% calc(var(--alto) / 2);
+      }
+      .marca {
+        position: absolute;
+        top: calc(var(--centro) - var(--alto) / 2);
+        right: 0;
+        left: 0;
+        height: var(--alto);
+      }
+      .logo {
+        position: absolute;
+        left: 50%;
+        height: 100%;
+        translate: -50%;
+      }
+      .logo .marca-c,
+      .logo .marca-o {
+        fill: none;
+        stroke-width: 4.8;
+      }
+      .marca-c {
+        stroke: var(--brand);
+      }
+      .marca-o {
+        stroke: var(--text);
+      }
+      .marca-l {
+        fill: var(--text);
+      }
+      /* La vela del logo cierra en 7,2 de 32: de ahí sale la línea del precio */
+      .marca::before {
+        content: '';
+        position: absolute;
+        top: 22.5%;
+        right: 0;
+        left: calc(50% + var(--alto) * 0.418);
+        height: 1px;
+        background: repeating-linear-gradient(90deg, var(--muted) 0 2px, transparent 2px 5px);
+      }
+      .resto {
+        position: absolute;
+        top: 100%;
+        left: calc(50% - var(--alto) * 1.215);
+        margin-top: 1rem;
+        font-size: 1.75rem;
+        font-weight: 600;
+        line-height: 1;
+      }
+      .precio {
+        position: absolute;
+        top: 22.5%;
+        right: 0;
+        translate: 0 -50%;
+        padding: 0 0.5rem;
+        background: var(--raised);
+        font-size: 0.6875rem;
+        line-height: 1.125rem;
+      }
+
+      .entrar {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--surface);
+      }
+      .pc .entrar {
+        border-left: 1px solid var(--line);
+      }
+      .cuerpo {
+        display: grid;
+        gap: 1rem;
+        padding: 1.5rem 1.25rem;
+      }
+      .pc .cuerpo {
+        flex: 1;
+        align-content: start;
+        padding: 14.5rem 1.5rem 1.5rem;
+      }
+      .entrar > .aviso {
+        padding-right: 1.25rem;
+        padding-left: 1.25rem;
+      }
+      .pc .entrar > .aviso {
+        margin-bottom: -2.25rem;
+        padding-right: 1.5rem;
+        padding-left: 1.5rem;
+      }
+      .titulo {
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .grupo {
+        display: grid;
+        gap: 0.25rem;
+      }
+      .nombre {
+        font-weight: 600;
+      }
+      .campo {
+        width: 100%;
+        height: 2.75rem;
+        padding: 0 0.625rem;
+        border: 1px solid var(--control);
+        border-radius: 0.25rem;
+        background: var(--bg);
+        color: inherit;
+        font: inherit;
+        font-size: 1rem;
+        letter-spacing: 0.025em;
+        text-transform: uppercase;
+      }
+      .pc .campo {
+        height: 2.25rem;
+        font-size: 0.8125rem;
+      }
+      .campo::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      .campo[aria-invalid] {
+        border-color: var(--warn-text);
+        box-shadow: 0 0 0 1px var(--warn-text);
+      }
+      .campo:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .ayuda {
+        color: var(--muted);
+        font-size: 0.75rem;
+        line-height: 1rem;
+      }
+      .falla {
+        display: flex;
+        gap: 0.375rem;
+        color: var(--warn-text);
+        font-size: 0.75rem;
+        line-height: 1rem;
+      }
+      .ico {
+        flex: none;
+        width: 1.125rem;
+        height: 1.125rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+      }
+      .falla .ico {
+        width: 1rem;
+        height: 1rem;
+      }
+      .aviso {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        background: var(--warn-bg);
+        color: var(--warn-text);
+      }
+      .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        min-height: 2.75rem;
+        border: 1px solid transparent;
+        border-radius: 0.25rem;
+        font-weight: 600;
+      }
+      .pc .btn {
+        min-height: 2.25rem;
+      }
+      .btn-marca {
+        background: var(--brand);
+        color: var(--on-brand);
+      }
+      label.btn-marca:hover {
+        background: color-mix(in srgb, var(--brand) 86%, #fff);
+      }
+      .btn-llano {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .anillo {
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid;
+        border-right-color: transparent;
+        border-radius: 50%;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .anillo {
+          animation: gira 1s linear infinite;
+        }
+      }
+      @keyframes gira {
+        to {
+          rotate: 360deg;
+        }
+      }
+      .cel .cuerpo {
+        flex: 1;
+        align-content: start;
+      }
+      .pie-demo {
+        padding: 0.75rem 1.25rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+      .pc .pie-demo {
+        padding: 0.75rem 1.5rem;
+      }
+
+      .cel .vista {
+        --alto: 4rem;
+        --centro: 4.5rem;
+        flex: none;
+        height: 9rem;
+      }
+      .cel .logo {
+        left: 1.25rem;
+        translate: none;
+      }
+      .cel .marca::before {
+        left: calc(1.25rem + var(--alto) * 1.66);
+      }
+
+      @media (max-width: 63.99em) {
+        .computador {
+          display: none;
+        }
+        main {
+          padding: 1rem 0 2rem;
+        }
+        .cabeza,
+        .abajo h2,
+        .notas {
+          padding-right: 0.75rem;
+          padding-left: 0.75rem;
+        }
+        .notas {
+          padding-top: 0;
+        }
+        .abajo {
+          grid-template: none / minmax(0, 1fr);
+          gap: 1.5rem;
+          margin-top: 0;
+        }
+        .movil {
+          grid-area: auto;
+        }
+        table {
+          width: auto;
+          margin: 0 0.75rem;
+        }
+        .momentos {
+          margin-left: 0;
+        }
+        .momentos > label {
+          padding: 0 0.625rem;
+        }
+        .momentos > label:has(:checked)::after {
+          right: 0.625rem;
+          left: 0.625rem;
+        }
+        .momentos {
+          padding-left: 0.125rem;
+        }
+        .tema {
+          margin-left: -0.75rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="oculto" aria-hidden="true">
+      <symbol id="i-warning" viewBox="0 0 20 20">
+        <path d="M10 2.8 18.2 17H1.8ZM10 7.8v4.6M10 13.8v1.6" />
+      </symbol>
+    </svg>
+    <main>
+      <header class="cabeza">
+        <div>
+          <h1>Ingreso</h1>
+          <p class="tenue">Boceto de Diseño UI. El código es inventado.</p>
+        </div>
+        <fieldset class="tema">
+          <legend class="sr">Tema</legend>
+          <label><input type="radio" name="tema" id="tema-oscuro" checked />Oscuro</label
+          ><label><input type="radio" name="tema" id="tema-claro" />Claro</label>
+        </fieldset>
+      </header>
+      <fieldset class="momentos">
+        <legend class="sr">Momento</legend>
+        <label><input type="radio" name="momento" id="m-normal" checked />Normal</label
+        ><label><input type="radio" name="momento" id="m-enviando" />Enviando</label
+        ><label><input type="radio" name="momento" id="m-codigo" />Código</label
+        ><label><input type="radio" name="momento" id="m-red" />Conexión</label
+        ><label><input type="radio" name="momento" id="m-vencida" />Sesión</label>
+      </fieldset>
+      <section class="computador">
+        <h2 class="sr">En el computador</h2>
+        <div class="ingreso pc">
+          <div class="vista">
+            <div class="marca">
+              <svg class="logo" viewBox="0 0 79.5 32" role="img" aria-label="COIN">
+                <path class="marca-c" d="M16.96 9.8a8.6 8.6 0 1 0 0 12.4" />
+                <circle class="marca-o" cx="34.4" cy="16" r="8.6" />
+                <path
+                  class="marca-l"
+                  d="M52.2 1.5H54v5.7h2.4v17.6H54v5.7h-1.8v-5.7h-2.4V7.2h2.4z"
+                />
+                <path class="marca-l" d="M61.6 27V5h5.7l7.2 12.9V5h5v22h-5.7l-7.2-12.9V27z" /></svg
+              ><span class="resto">Trading Labs</span
+              ><span class="precio num" aria-hidden="true">100.000,00 USD</span>
+            </div>
+          </div>
+          <div class="entrar">
+            <p class="aviso" data-en="vencida">
+              <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-warning" /></svg
+              ><span>Tu sesión terminó. Vuelve a ingresar con tu código.</span>
+            </p>
+            <div class="cuerpo">
+              <p class="titulo">Ingresa con tu código</p>
+              <div class="grupo">
+                <span class="nombre">Código de inscripción</span>
+                <input
+                  class="campo"
+                  id="codigo-1-normal"
+                  value=""
+                  placeholder="XXXXX-XXXXX"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Código de inscripción"
+                  data-en="normal vencida"
+                /><input
+                  class="campo"
+                  id="codigo-1-enviando"
+                  value="7KQ4M-X2R9B"
+                  placeholder="XXXXX-XXXXX"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Código de inscripción"
+                  data-en="enviando red"
+                /><input
+                  class="campo"
+                  id="codigo-1-codigo"
+                  value="7KQ4M-X2R9B"
+                  placeholder="XXXXX-XXXXX"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-label="Código de inscripción"
+                  aria-invalid="true"
+                  data-en="codigo"
+                />
+                <p class="ayuda" data-en="normal enviando vencida">
+                  Puedes pegar el mensaje que recibiste al inscribirte.
+                </p>
+                <p class="falla" data-en="codigo">
+                  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-warning" /></svg
+                  ><span>Ese código no es válido. Revísalo e intenta de nuevo.</span>
+                </p>
+              </div>
+              <p class="aviso" data-en="red">
+                <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                  <use href="#i-warning" /></svg
+                ><span>No hay conexión. Revisa tu internet e intenta de nuevo.</span>
+              </p>
+              <label class="btn btn-marca" for="m-enviando" data-en="normal codigo red vencida"
+                >Entrar</label
+              >
+              <span class="btn btn-marca" data-en="enviando"
+                ><span class="anillo"></span>Entrando</span
+              >
+              <span class="btn btn-llano">Ver el mercado sin ingresar</span>
+            </div>
+            <p class="pie-demo">Practicas con 100.000,00 USD ficticios. No es dinero real.</p>
+          </div>
+        </div>
+      </section>
+      <section class="abajo">
+        <div class="notas">
+          <div data-en="normal">
+            <h3>Normal</h3>
+            <ul>
+              <li>
+                Hay una sola cosa por hacer: escribir el código. Solo son naranjas el logo y Entrar.
+              </li>
+              <li>
+                La ayuda dice que se puede pegar todo el mensaje. Ya funciona, pero hoy la pantalla
+                no lo cuenta.
+              </li>
+              <li>
+                En el computador, el logo va donde después está la gráfica, y el formulario, donde
+                se opera. De la vela del logo sale la línea del precio, con el dinero de práctica, a
+                la altura del campo.
+              </li>
+              <li>
+                En el celular, el campo y Entrar quedan arriba, porque el teclado ocupa la parte de
+                abajo.
+              </li>
+            </ul>
+          </div>
+          <div data-en="enviando">
+            <h3>Enviando</h3>
+            <ul>
+              <li>
+                El botón muestra que está trabajando, no cambia de ancho y no acepta otro toque.
+              </li>
+              <li>El código se queda escrito.</li>
+            </ul>
+          </div>
+          <div data-en="codigo">
+            <h3>Código no válido</h3>
+            <ul>
+              <li>
+                El error es del campo: sale en el campo, en el lugar de la ayuda, y nada se mueve.
+              </li>
+              <li>Es amarillo, nunca rojo. Dice qué pasó y qué hacer.</li>
+              <li>Igual si el código está incompleto, o si lo que pegaron no trae uno solo.</li>
+            </ul>
+          </div>
+          <div data-en="red">
+            <h3>Sin conexión</h3>
+            <ul>
+              <li>
+                El código está bien, así que el campo no se pinta. El aviso sale en el mismo lugar.
+              </li>
+              <li>
+                Igual con el servidor caído o con demasiados intentos, que además dice cuánto
+                esperar.
+              </li>
+              <li>El código sigue escrito: basta tocar Entrar otra vez.</li>
+            </ul>
+          </div>
+          <div data-en="vencida">
+            <h3>Sesión terminada</h3>
+            <ul>
+              <li>
+                Le pasa a quien ya había entrado. El aviso va arriba, antes de pedir el código.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="movil">
+          <h2>En el celular</h2>
+          <div class="ingreso cel">
+            <div class="vista">
+              <div class="marca">
+                <svg class="logo" viewBox="0 0 79.5 32" role="img" aria-label="COIN">
+                  <path class="marca-c" d="M16.96 9.8a8.6 8.6 0 1 0 0 12.4" />
+                  <circle class="marca-o" cx="34.4" cy="16" r="8.6" />
+                  <path
+                    class="marca-l"
+                    d="M52.2 1.5H54v5.7h2.4v17.6H54v5.7h-1.8v-5.7h-2.4V7.2h2.4z"
+                  />
+                  <path
+                    class="marca-l"
+                    d="M61.6 27V5h5.7l7.2 12.9V5h5v22h-5.7l-7.2-12.9V27z"
+                  /></svg
+                ><span class="precio num" aria-hidden="true">100.000,00 USD</span>
+              </div>
+            </div>
+            <div class="entrar">
+              <p class="aviso" data-en="vencida">
+                <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                  <use href="#i-warning" /></svg
+                ><span>Tu sesión terminó. Vuelve a ingresar con tu código.</span>
+              </p>
+              <div class="cuerpo">
+                <p class="titulo">Ingresa con tu código</p>
+                <div class="grupo">
+                  <span class="nombre">Código de inscripción</span>
+                  <input
+                    class="campo"
+                    id="codigo-2-normal"
+                    value=""
+                    placeholder="XXXXX-XXXXX"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label="Código de inscripción"
+                    data-en="normal vencida"
+                  /><input
+                    class="campo"
+                    id="codigo-2-enviando"
+                    value="7KQ4M-X2R9B"
+                    placeholder="XXXXX-XXXXX"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label="Código de inscripción"
+                    data-en="enviando red"
+                  /><input
+                    class="campo"
+                    id="codigo-2-codigo"
+                    value="7KQ4M-X2R9B"
+                    placeholder="XXXXX-XXXXX"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label="Código de inscripción"
+                    aria-invalid="true"
+                    data-en="codigo"
+                  />
+                  <p class="ayuda" data-en="normal enviando vencida">
+                    Puedes pegar el mensaje que recibiste al inscribirte.
+                  </p>
+                  <p class="falla" data-en="codigo">
+                    <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-warning" /></svg
+                    ><span>Ese código no es válido. Revísalo e intenta de nuevo.</span>
+                  </p>
+                </div>
+                <p class="aviso" data-en="red">
+                  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-warning" /></svg
+                  ><span>No hay conexión. Revisa tu internet e intenta de nuevo.</span>
+                </p>
+                <label class="btn btn-marca" for="m-enviando" data-en="normal codigo red vencida"
+                  >Entrar</label
+                >
+                <span class="btn btn-marca" data-en="enviando"
+                  ><span class="anillo"></span>Entrando</span
+                >
+                <span class="btn btn-llano">Ver el mercado sin ingresar</span>
+              </div>
+              <p class="pie-demo">Practicas con 100.000,00 USD ficticios. No es dinero real.</p>
+            </div>
+          </div>
+        </div>
+        <table>
+          <caption>
+            Para Frontend: con qué se monta
+          </caption>
+          <tbody>
+            <tr>
+              <th scope="row">Código</th>
+              <td><code>Field</code>, con <code>help</code> y <code>error</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Entrar</th>
+              <td><code>Button</code> <code>brand</code>, con <code>loading</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Ver el mercado sin ingresar</th>
+              <td><code>Button</code> <code>plain</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Sin conexión y sesión terminada</th>
+              <td><code>Notice</code> <code>error</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Logo con la línea</th>
+              <td>CSS, sin imágenes. El monto es <code>INITIAL_BALANCE_USD</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Tableta</th>
+              <td>Como en el celular. El formulario no pasa de 420 px de ancho</td>
+            </tr>
+            <tr>
+              <th scope="row">Textos</th>
+              <td>
+                Los de hoy, menos tres: la ayuda, el ejemplo dentro del campo y “Entrando”, sin
+                puntos
+              </td>
+            </tr>
+            <tr>
+              <th scope="row"><code>data-testid</code></th>
+              <td>
+                Los mismos. <code>login-error</code> sale en el campo o en el aviso, nunca en los
+                dos
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>
