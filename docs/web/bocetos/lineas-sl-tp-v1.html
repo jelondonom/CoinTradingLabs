@@ -1,0 +1,1929 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boceto: stop loss y take profit en la gráfica</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --bg: #090c11;
+        --surface: #10141b;
+        --raised: #1b212b;
+        --text: #e8ebf0;
+        --muted: #9aa4b2;
+        --line: #2a313d;
+        --control: #707a8a;
+        --brand: #ff9020;
+        --on-brand: #10141b;
+        --up: #3ddc97;
+        --down: #f65b72;
+        --accent: #93bbfb;
+        --warn-bg: #3a2e0a;
+        --warn-text: #f4dc8c;
+        --chart-1: #0a9dc4;
+        color-scheme: dark;
+      }
+      :root:has(#tema-claro:checked) {
+        --bg: #f4f5f7;
+        --surface: #ffffff;
+        --raised: #eaedf1;
+        --text: #14181f;
+        --muted: #566070;
+        --line: #d5d9e0;
+        --control: #7a8391;
+        --brand: #d86702;
+        --on-brand: #10141b;
+        --up: #00644c;
+        --down: #9e0412;
+        --accent: #0844b0;
+        --warn-bg: #fdf0d5;
+        --warn-text: #7a4b00;
+        --chart-1: #008fb5;
+        color-scheme: light;
+      }
+      /* Cada momento muestra solo lo suyo */
+      :root:has(#m-quieta:checked) [data-en]:not([data-en~='quieta']),
+      :root:has(#m-arrastra:checked) [data-en]:not([data-en~='arrastra']),
+      :root:has(#m-suelta:checked) [data-en]:not([data-en~='suelta']),
+      :root:has(#m-guarda:checked) [data-en]:not([data-en~='guarda']),
+      :root:has(#m-falla:checked) [data-en]:not([data-en~='falla']) {
+        display: none;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: var(--bg);
+      }
+      body {
+        margin: 0;
+        color: var(--text);
+        font:
+          400 0.875rem/1.45 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      dl,
+      dd,
+      figure,
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      h1 {
+        font-size: 1.25rem;
+        line-height: 1.3;
+      }
+      h2 {
+        font-size: 1rem;
+      }
+      h3 {
+        font-size: 0.875rem;
+      }
+      h1,
+      h2,
+      h3,
+      strong,
+      th {
+        font-weight: 600;
+      }
+      label {
+        cursor: pointer;
+      }
+      .num,
+      table {
+        font-variant-numeric: tabular-nums;
+      }
+      .tenue {
+        color: var(--muted);
+      }
+      .sube {
+        color: var(--up);
+      }
+      .baja {
+        color: var(--down);
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .oculto {
+        position: absolute;
+        width: 0;
+        height: 0;
+      }
+      .ico {
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+      }
+      .arriba {
+        rotate: 180deg;
+      }
+
+      /* Página */
+      main {
+        max-width: 80rem;
+        margin: 0 auto;
+        padding: 1.5rem 1.5rem 3rem;
+      }
+      .cabeza {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+      }
+      input[type='radio'] {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+      }
+      .tema,
+      .momentos {
+        display: flex;
+        flex-wrap: wrap;
+      }
+      .tema label,
+      .momentos label {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 0.75rem;
+        color: var(--muted);
+      }
+      .tema label:hover,
+      .momentos label:hover {
+        color: var(--text);
+      }
+      label:has(:checked) {
+        color: var(--text) !important;
+        font-weight: 600;
+      }
+      label:has(:checked)::after {
+        content: '';
+        position: absolute;
+        inset: auto 0.75rem 0;
+        height: 0.125rem;
+        background: var(--brand);
+      }
+      label:has(:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+      .momentos {
+        position: sticky;
+        z-index: 9;
+        top: 0;
+        margin: 0.5rem 0 1rem -0.75rem;
+        background: var(--bg);
+      }
+      section + section,
+      .ancha + section {
+        margin-top: 2rem;
+      }
+      section > h2 {
+        margin-bottom: 0.75rem;
+      }
+      .ancha {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .notas {
+        order: -1;
+        margin-bottom: 1.5rem;
+      }
+      @media (min-width: 75em) {
+        .ancha {
+          grid-template-columns: minmax(0, 1fr) 18rem;
+          gap: 1.5rem;
+        }
+        .notas {
+          position: sticky;
+          top: 3.75rem;
+          order: 0;
+          align-self: start;
+        }
+      }
+      .notas ul {
+        display: grid;
+        gap: 0.75rem;
+        margin: 0.5rem 0 1rem;
+        padding-left: 1.125rem;
+      }
+      .celulares {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(0, 22.5rem));
+        gap: 1rem 2.5rem;
+      }
+      .celulares > h2 {
+        grid-column: 1 / -1;
+        margin-bottom: 0;
+      }
+      .pie,
+      figcaption {
+        padding-top: 0.625rem;
+        color: var(--muted);
+      }
+      .pie > strong,
+      figcaption > strong {
+        display: block;
+        color: var(--text);
+      }
+      .casos {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+        gap: 1.5rem;
+      }
+      .casos > h2 {
+        grid-column: 1 / -1;
+        margin-bottom: 0;
+      }
+
+      /* Marco: la parte de la app que rodea la gráfica */
+      .pc,
+      .cel {
+        background: var(--surface);
+        outline: 1px solid var(--line);
+      }
+      .pc {
+        font-size: 0.8125rem;
+      }
+      .cel {
+        display: flex;
+        flex-direction: column;
+        height: 46.25rem;
+      }
+      .cab,
+      .sub {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 0.5rem;
+        height: 3rem;
+        padding: 0 0.75rem;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      .sub {
+        height: 3.25rem;
+        gap: 0;
+        justify-content: space-between;
+      }
+      .simbolo {
+        font-size: 0.875rem;
+      }
+      .precio {
+        font-size: 1.25rem;
+      }
+      .cel .precio {
+        margin-left: auto;
+      }
+      .pc .intervalos {
+        margin-left: auto;
+      }
+      .con-ico {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        margin-left: 0.5rem;
+      }
+      .intervalos {
+        display: flex;
+        align-self: stretch;
+        gap: 1.25rem;
+        color: var(--muted);
+      }
+      .cel .intervalos {
+        gap: 1.375rem;
+      }
+      .intervalos > span,
+      .hojas > span {
+        display: grid;
+        place-items: center;
+      }
+      .intervalos > .elegido {
+        padding-top: 0.125rem;
+        border-bottom: 0.125rem solid var(--brand);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .operar {
+        flex: none;
+        margin-right: -0.375rem;
+      }
+      .graf {
+        display: grid;
+        flex: 1;
+        grid-template-columns: minmax(0, 1fr) 4.25rem;
+        grid-template-rows: minmax(0, 1fr) auto;
+        min-height: 0;
+      }
+      .pc .graf {
+        grid-template: 27rem auto / 2.75rem minmax(0, 1fr) 4.375rem;
+      }
+      .barra {
+        display: grid;
+        grid-row: 1 / 3;
+        align-content: start;
+        gap: 0.25rem;
+        justify-items: center;
+        padding-top: 0.25rem;
+        border-right: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .barra > span {
+        display: grid;
+        place-items: center;
+        width: 100%;
+        height: 2rem;
+      }
+      .barra > .elegido {
+        color: var(--text);
+        box-shadow: inset 0.1875rem 0 0 var(--brand);
+      }
+      .barra > hr {
+        width: 1.75rem;
+        margin: 0;
+        border: 0;
+        border-top: 1px solid var(--line);
+      }
+      .hojas {
+        display: grid;
+        flex: none;
+        grid-template-columns: repeat(3, 1fr);
+        height: 2.75rem;
+        margin: 0 0.5rem;
+        color: var(--muted);
+      }
+      .hojas > .elegido {
+        color: var(--text);
+        border-bottom: 0.125rem solid var(--brand);
+        font-weight: 600;
+      }
+      .ticket {
+        display: grid;
+        flex: none;
+        gap: 0.375rem;
+        padding: 0.625rem 0.75rem;
+        border-top: 1px solid var(--line);
+      }
+      .montos {
+        display: flex;
+        gap: 0.375rem;
+      }
+      .montos > * {
+        flex: 1;
+      }
+      .monto {
+        display: flex;
+        flex: 2.6;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 0.75rem;
+        border: 1px solid var(--control);
+        border-radius: 0.25rem;
+        background: var(--bg);
+        color: var(--muted);
+      }
+      .monto strong {
+        color: var(--text);
+      }
+      .montos > .btn {
+        min-width: 2.75rem;
+        padding: 0 0.25rem;
+        font-weight: 400;
+      }
+      .montos > .elegido {
+        border-bottom: 0.1875rem solid var(--brand);
+      }
+      .dos {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.75rem;
+      }
+      .montos > .vende,
+      .montos > .compra {
+        flex-direction: column;
+        gap: 0;
+        min-height: 3rem;
+        font-size: 0.75rem;
+        line-height: 1.3;
+      }
+      .montos strong {
+        font-size: 0.875rem;
+      }
+      .vende {
+        border: 2px solid var(--down);
+        color: var(--down);
+      }
+      .compra {
+        border: 0;
+        background: var(--up);
+        color: var(--surface);
+      }
+      .nav {
+        display: grid;
+        flex: none;
+        grid-template-columns: repeat(4, 1fr);
+        height: 3.5rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+      .nav > span {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+      }
+      .nav > .elegido {
+        box-shadow: inset 0 0.125rem 0 var(--brand);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .logo {
+        height: 1.875rem;
+      }
+      .logo .marca-c,
+      .logo .marca-o {
+        fill: none;
+        stroke-width: 4.8;
+      }
+      .marca-c {
+        stroke: var(--brand);
+      }
+      .marca-o {
+        stroke: var(--text);
+      }
+      .marca-l {
+        fill: var(--text);
+      }
+      .vivo {
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+      .vivo::before {
+        content: '';
+        display: inline-block;
+        width: 0.4375rem;
+        height: 0.4375rem;
+        margin-right: 0.375rem;
+        border-radius: 50%;
+        background: var(--text);
+      }
+      .cuenta {
+        display: grid;
+        margin-left: auto;
+        font-size: 0.75rem;
+        line-height: 1.35;
+        text-align: right;
+      }
+      .cuenta strong {
+        font-size: 0.875rem;
+      }
+
+      /* Botones */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        min-height: 2.75rem;
+        padding: 0 0.75rem;
+        border: 1px solid var(--control);
+        border-radius: 0.25rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      label.btn:hover {
+        background: var(--raised);
+      }
+      .btn-marca,
+      label.btn-marca:hover {
+        border-color: transparent;
+        background: var(--brand);
+        color: var(--on-brand);
+      }
+      label.btn-marca:hover {
+        background: color-mix(in srgb, var(--brand) 86%, #fff);
+      }
+      .btn-quieto {
+        border-style: dashed;
+        background: var(--raised);
+        color: var(--muted);
+      }
+      .anillo {
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid;
+        border-right-color: transparent;
+        border-radius: 50%;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .anillo {
+          animation: gira 1s linear infinite;
+        }
+      }
+      @keyframes gira {
+        to {
+          rotate: 360deg;
+        }
+      }
+
+      /* La gráfica de hoy */
+      .lienzo {
+        position: relative;
+        overflow: hidden;
+      }
+      .eje {
+        position: relative;
+        border-left: 1px solid var(--line);
+        font-size: 0.6875rem;
+      }
+      .dibujo {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        fill: none;
+      }
+      .dibujo path {
+        vector-effect: non-scaling-stroke;
+      }
+      .rejilla {
+        stroke: var(--line);
+        opacity: 0.6;
+      }
+      .mecha-s {
+        stroke: var(--up);
+      }
+      .mecha-b {
+        stroke: var(--down);
+      }
+      .vela-s {
+        fill: var(--up);
+      }
+      .vela-b {
+        fill: var(--down);
+      }
+      .ema {
+        stroke: var(--chart-1);
+        stroke-width: 2px;
+      }
+      .horizontal,
+      .tendencia {
+        stroke: var(--text);
+      }
+      .horizontal {
+        stroke-dasharray: 6 4;
+      }
+      .ultimo {
+        stroke: var(--up);
+        stroke-dasharray: 2 3;
+      }
+      .ultimo.cae {
+        stroke: var(--down);
+      }
+      .tic {
+        position: absolute;
+        left: 0.5625rem;
+        translate: 0 -50%;
+        color: var(--muted);
+      }
+      .etiqueta {
+        position: absolute;
+        z-index: 1;
+        left: 0;
+        right: 0;
+        translate: 0 -50%;
+        height: 1.125rem;
+        padding-left: 0.5625rem;
+        line-height: 1.125rem;
+      }
+      .et-ultimo {
+        z-index: 2;
+        background: var(--up);
+        color: var(--surface);
+      }
+      .et-ultimo.cae {
+        background: var(--down);
+      }
+      .extremo {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .extremo.izq {
+        translate: -100% -50%;
+      }
+      .extremo.der {
+        translate: 0 -50%;
+      }
+      .extremo.izq::after,
+      .extremo.der::before {
+        content: '';
+        width: 1.25rem;
+        height: 1px;
+        background: var(--text);
+      }
+      .tiempo {
+        position: relative;
+        grid-column: 1;
+        height: 1.75rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.6875rem;
+        line-height: 1.6875rem;
+      }
+      .pc .tiempo {
+        grid-column: 2;
+      }
+      .tiempo span {
+        position: absolute;
+        translate: -50% 0;
+        white-space: nowrap;
+      }
+      .leyenda {
+        position: absolute;
+        top: 0.5rem;
+        left: 0.75rem;
+        display: grid;
+        gap: 0.25rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+      .leyenda > span {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+      }
+      .leyenda i {
+        width: 0.875rem;
+        height: 0.1875rem;
+        background: var(--chart-1);
+      }
+      .leyenda strong {
+        color: var(--text);
+      }
+      .leyenda .ico {
+        width: 1rem;
+        height: 1rem;
+      }
+      .logo-tv {
+        position: absolute;
+        left: 0.75rem;
+        bottom: 0.5rem;
+        display: grid;
+        place-items: center;
+        width: 35px;
+        height: 19px;
+        border: 1px dashed var(--control);
+        background: var(--surface);
+        color: var(--muted);
+        font-size: 0.6875rem;
+      }
+
+      /* LO NUEVO: las líneas */
+      .pos {
+        position: absolute;
+        right: 0;
+        left: 0;
+        height: 0;
+      }
+      .trazo {
+        position: absolute;
+        top: -1px;
+        right: 0;
+        left: 0;
+        height: 2px;
+        background: var(--brand);
+      }
+      .fina > .trazo {
+        top: 0;
+        height: 1px;
+      }
+      .nueva > .trazo {
+        background: repeating-linear-gradient(90deg, var(--brand) 0 8px, transparent 8px 12px);
+      }
+      .et-pos {
+        background: var(--brand);
+        color: var(--on-brand);
+        font-weight: 600;
+      }
+      .ficha {
+        position: absolute;
+        right: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        height: 1.375rem;
+        padding: 0 0.375rem 0 0.5rem;
+        background: var(--surface);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .ficha .ico {
+        width: 0.875rem;
+        height: 0.875rem;
+        stroke-width: 2;
+      }
+      label.ficha:hover {
+        background: var(--raised);
+      }
+      .cel label.ficha::before {
+        content: '';
+        position: absolute;
+        inset: -0.6875rem 0 -0.6875rem -1rem;
+      } /* 44 px para el dedo */
+      .sl > .ficha {
+        top: 1px;
+      }
+      .tp > .ficha {
+        bottom: 1px;
+      }
+      .nueva > .ficha,
+      .nueva > label.ficha:hover {
+        background: var(--brand);
+        color: var(--on-brand);
+      }
+      .globo {
+        position: absolute;
+        right: 0;
+        bottom: 1px;
+        display: grid;
+        padding: 0.25rem 0.5rem;
+        background: var(--brand);
+        color: var(--on-brand);
+        font-size: 0.6875rem;
+        line-height: 1.35;
+        white-space: nowrap;
+      }
+      .globo strong {
+        font-size: 0.8125rem;
+      }
+      .cursor {
+        position: absolute;
+        left: 46%;
+        translate: -50% -50%;
+        color: var(--text);
+        filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface));
+      }
+      .cursor .ico {
+        display: block;
+        stroke-width: 2.5;
+      }
+      .dedo {
+        position: absolute;
+        right: 0;
+        translate: 0 -40%;
+        width: 3rem;
+        height: 3rem;
+        border: 2px solid var(--text);
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--text) 24%, transparent);
+      }
+      .cel .globo {
+        right: 3.375rem;
+        font-size: 0.75rem;
+      }
+      .cel .globo strong {
+        font-size: 0.875rem;
+      }
+      .suelta {
+        z-index: 1;
+      }
+      .suelta.tp {
+        top: 0;
+        border-top: 2px solid var(--brand);
+      }
+      .suelta.sl {
+        bottom: 0;
+        border-bottom: 2px solid var(--brand);
+      }
+
+      /* LO NUEVO: la confirmación */
+      .recuadro {
+        position: absolute;
+        z-index: 3;
+        left: 50%;
+        display: grid;
+        gap: 0.5rem;
+        width: min(20rem, 100% - 1rem);
+        padding: 0.75rem;
+        translate: -50%;
+        border: 1px solid var(--control);
+        border-radius: 0.5rem;
+        background: var(--surface);
+        font-size: 0.8125rem;
+      }
+      .recuadro dl {
+        display: grid;
+        gap: 0.125rem;
+      }
+      .recuadro dl > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .recuadro dt {
+        color: var(--muted);
+      }
+      .recuadro dd {
+        font-weight: 600;
+      }
+      .recuadro .tenue {
+        font-size: 0.75rem;
+      }
+      .aviso {
+        display: flex;
+        gap: 0.5rem;
+        margin: 0 -0.75rem;
+        padding: 0.5rem 0.75rem;
+        background: var(--warn-bg);
+        color: var(--warn-text);
+      }
+      .botones {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .botones > .btn {
+        flex: 1;
+      }
+      .pc .botones > .btn {
+        min-height: 2.25rem;
+      }
+
+      /* Los tres casos y la tabla */
+      .caso {
+        background: none;
+      }
+      .recuadro.quieto {
+        position: static;
+        width: 100%;
+        max-width: 20rem;
+        translate: none;
+      }
+      .caso .graf {
+        height: 13rem;
+        background: var(--surface);
+        outline: 1px solid var(--line);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 0.5rem 1rem 0.5rem 0;
+        border-top: 1px solid var(--line);
+        text-align: left;
+      }
+      thead th {
+        border: 0;
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .muestra {
+        display: grid;
+        grid-template-columns: 1fr 4.25rem;
+        align-items: center;
+        width: 15rem;
+        height: 1.75rem;
+        background: var(--surface);
+        font-size: 0.6875rem;
+      }
+      .muestra .etiqueta {
+        position: static;
+        translate: none;
+      }
+      .raya {
+        height: 0;
+        border-top: 1px solid var(--text);
+      }
+      .r-pos {
+        border-top: 2px solid var(--brand);
+      }
+      .r-nueva {
+        height: 2px;
+        border: 0;
+        background: repeating-linear-gradient(90deg, var(--brand) 0 8px, transparent 8px 12px);
+      }
+      .r-ultimo {
+        height: 1px;
+        border: 0;
+        background: repeating-linear-gradient(90deg, var(--up) 0 2px, transparent 2px 5px);
+      }
+      .r-ema {
+        border-top: 2px solid var(--chart-1);
+      }
+      .r-cursor {
+        height: 1px;
+        border: 0;
+        background: repeating-linear-gradient(90deg, var(--muted) 0 6px, transparent 6px 12px);
+      }
+      .et-ema {
+        background: var(--raised);
+        box-shadow: inset 0.1875rem 0 0 var(--chart-1);
+        font-weight: 600;
+      }
+      .et-cursor {
+        background: var(--raised);
+      }
+
+      @media (max-width: 22.4em) {
+        .cel > .cab > .sube {
+          display: none;
+        }
+      } /* 400 % de zoom */
+      @media (max-width: 63.99em) {
+        .computador {
+          display: none;
+        }
+        .computador + .celulares {
+          margin-top: 1rem;
+        }
+        main {
+          padding: 1rem 0 2rem;
+        }
+        .cabeza,
+        .notas,
+        .celulares > h2,
+        .pie,
+        .casos,
+        .vecinas {
+          padding-right: 0.75rem;
+          padding-left: 0.75rem;
+        }
+        .tema {
+          margin-left: -0.75rem;
+        }
+        .notas {
+          margin-bottom: 0;
+        }
+        .momentos > label {
+          padding: 0 0.625rem;
+        }
+        .momentos > label:has(:checked)::after {
+          right: 0.625rem;
+          left: 0.625rem;
+        }
+        .momentos {
+          padding-left: 0.125rem;
+        }
+        .momentos {
+          margin-left: 0;
+        }
+        thead {
+          display: none;
+        }
+        tr {
+          display: grid;
+          padding: 0.5rem 0;
+          border-top: 1px solid var(--line);
+        }
+        th,
+        td {
+          padding: 0.125rem 0;
+          border: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="oculto" aria-hidden="true">
+      <symbol id="i-account" viewBox="0 0 20 20">
+        <path
+          d="M6.6 6.4a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0zM3 17.4c.5-3.9 3.2-5.8 7-5.8s6.5 1.9 7 5.8"
+        />
+      </symbol>
+      <symbol id="i-broom" viewBox="0 0 20 20">
+        <path d="M18 2 11.7 8.3M9 5.6l5.4 5.4L10.9 18 2 9.1ZM5 12l2.4-2.4M8 15l2.4-2.4" />
+      </symbol>
+      <symbol id="i-candles" viewBox="0 0 20 20">
+        <path d="M6 2v3.5M6 13v4M14 3v4M14 14.5V18M3.7 5.5h4.6V13H3.7zM11.7 7h4.6v7.5h-4.6z" />
+      </symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 20 20"><path d="M4.8 7.4 10 12.6l5.2-5.2" /></symbol>
+      <symbol id="i-close" viewBox="0 0 20 20">
+        <path d="M4.8 4.8 15.2 15.2M15.2 4.8 4.8 15.2" />
+      </symbol>
+      <symbol id="i-cursor" viewBox="0 0 20 20">
+        <path d="M10 2.2v5.3M10 12.5v5.3M2.2 10h5.3M12.5 10h5.3" />
+      </symbol>
+      <symbol id="i-expand" viewBox="0 0 20 20">
+        <path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 20 20">
+        <path
+          d="M1.5 10C3.8 6.2 6.6 4.4 10 4.4S16.2 6.2 18.5 10C16.2 13.8 13.4 15.6 10 15.6S3.8 13.8 1.5 10ZM7.4 10a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0z"
+        />
+      </symbol>
+      <symbol id="i-fibonacci" viewBox="0 0 20 20">
+        <path
+          d="M2 3.6h12.4M2 8h16M2 11.8h16M5.6 16.4H18M14.4 3.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM2.4 16.4a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z"
+        />
+      </symbol>
+      <symbol id="i-horizontal" viewBox="0 0 20 20">
+        <path d="M1.5 10h6.3M12.2 10h6.3M7.8 10a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0z" />
+      </symbol>
+      <symbol id="i-indicators" viewBox="0 0 20 20">
+        <path d="M1.8 13.6c3 0 3.2-8.2 6-8.2s3 7.4 5.6 7.4c2.2 0 2.6-3 4.8-3" />
+      </symbol>
+      <symbol id="i-mover" viewBox="0 0 20 20">
+        <path d="M10 2.6v14.8M6.2 6.4 10 2.6l3.8 3.8M6.2 13.6l3.8 3.8 3.8-3.8" />
+      </symbol>
+      <symbol id="i-ranking" viewBox="0 0 20 20">
+        <path d="M2.7 17v-5.5h4.8M7.5 17V4.2h5V17M12.5 9h4.8v8M1.2 17h17.6" />
+      </symbol>
+      <symbol id="i-rectangle" viewBox="0 0 20 20">
+        <path
+          d="M5.4 4.8h10.8v8.7M14.6 15.2H3.8V6.5M2.1999999999999997 4.8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM14.6 15.2a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z"
+        />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 20 20">
+        <path
+          d="M4.6 10a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0zM8.1 10a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0zM15.4 10H18M13.82 13.82l1.84 1.84M10 15.4V18M6.18 13.82l-1.84 1.84M4.6 10H2M6.18 6.18 4.34 4.34M10 4.6V2M13.82 6.18l1.84-1.84"
+        />
+      </symbol>
+      <symbol id="i-shrink" viewBox="0 0 20 20">
+        <path d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5" />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 20 20">
+        <path
+          d="M6.6 10a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0zM15.6 10h2.6M13.96 13.96l1.84 1.84M10 15.6v2.6M6.04 13.96 4.2 15.8M4.4 10H1.8M6.04 6.04 4.2 4.2M10 4.4V1.8M13.96 6.04 15.8 4.2"
+        />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 20 20">
+        <path d="M2.8 5.4h14.4M7.6 5.4V2.8h4.8v2.6M4.9 5.4l.8 11.8h8.6l.8-11.8" />
+      </symbol>
+      <symbol id="i-trend" viewBox="0 0 20 20">
+        <path
+          d="M4.2 15.8 15.8 4.2M1.7000000000000002 16.8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0zM15.3 3.2a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z"
+        />
+      </symbol>
+      <symbol id="i-warning" viewBox="0 0 20 20">
+        <path d="M10 2.8 18.2 17H1.8ZM10 7.8v4.6M10 13.8v1.6" />
+      </symbol>
+      <symbol id="i-watchlist" viewBox="0 0 20 20">
+        <path d="M2.5 5H9M2.5 10h4.5M2.5 15H9M10.5 13.2l2.3-4 2 2.4L18 5.4" />
+      </symbol>
+    </svg>
+    <main>
+      <header class="cabeza">
+        <div>
+          <h1>Stop loss y take profit en la gráfica</h1>
+          <p class="tenue">Boceto de Diseño UI. Los precios son inventados.</p>
+        </div>
+        <fieldset class="tema">
+          <legend class="sr">Tema</legend>
+          <label><input type="radio" name="tema" id="tema-oscuro" checked />Oscuro</label
+          ><label><input type="radio" name="tema" id="tema-claro" />Claro</label>
+        </fieldset>
+      </header>
+      <fieldset class="momentos">
+        <legend class="sr">Momento</legend>
+        <label><input type="radio" name="momento" id="m-quieta" checked />Quieta</label
+        ><label><input type="radio" name="momento" id="m-arrastra" />Arrastrar</label
+        ><label><input type="radio" name="momento" id="m-suelta" />Soltar</label
+        ><label><input type="radio" name="momento" id="m-guarda" />Guardando</label
+        ><label><input type="radio" name="momento" id="m-falla" />Error</label>
+      </fieldset>
+      <div class="ancha">
+        <div>
+          <section class="computador">
+            <h2 class="sr">En el computador</h2>
+            <figure class="marco pc">
+              <div class="cab">
+                <strong class="simbolo">BTCUSD</strong><span class="tenue">Bitcoin</span
+                ><strong class="precio num">101.351,80</strong
+                ><span class="sube num">▲ +0,85 %</span
+                ><span class="intervalos"
+                  ><span>1m</span><span>5m</span><span>15m</span><span>1h</span
+                  ><span class="elegido">4h</span><span>1d</span></span
+                ><span class="tenue con-ico"
+                  ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-indicators" /></svg
+                  >Indicadores</span
+                >
+              </div>
+              <div class="graf">
+                <div class="barra">
+                  <span class="elegido"
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-cursor" /></svg></span
+                  ><span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-trend" /></svg></span
+                  ><span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-horizontal" /></svg></span
+                  ><span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-rectangle" /></svg></span
+                  ><span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-fibonacci" /></svg
+                  ></span>
+                  <hr />
+                  <span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-trash" /></svg></span
+                  ><span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-broom" /></svg
+                  ></span>
+                </div>
+                <div class="lienzo">
+                  <svg
+                    class="dibujo"
+                    viewBox="0 0 960 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      class="rejilla"
+                      d="M0 92.65H960M0 77.94H960M0 63.24H960M0 48.53H960M0 33.82H960M0 19.12H960M0 4.41H960"
+                    />
+                    <path
+                      class="mecha-s"
+                      d="M35 43.75V49.72M95 62.67V66.17M105 58.96V65.08M165 76.64V80.2M175 74.08V78.7M235 84.85V86.05M255 85.2V90.13M265 85.79V90.06M275 83.85V86.83M285 81.75V86.38M305 80.45V84.59M315 80.56V82.98M345 81.71V85.33M355 78.31V83.18M365 71.63V81.58M385 71.62V77.92M425 70.36V74.26M435 67.62V72.08M445 65.36V69.2M455 63.44V67M465 60.07V67.17M475 59.34V61.93M485 50.75V61.48M505 51.59V57.54M515 50.26V52.6M525 46.79V54.04M535 46.19V49.39M545 43.28V47.49M565 41.29V46.78M585 41.07V46.31M595 41.11V42.9M605 34.54V43.6M625 35.29V43.47M635 28.94V38.24M645 27.33V31.13M685 29.65V35.89M755 43.73V47M785 44.57V51.8M795 43.61V46.29M815 43.14V46.02M825 41.44V45.21M865 42.87V48.48M875 35.54V44.81M895 36.31V41.43"
+                    />
+                    <path
+                      class="mecha-b"
+                      d="M5 40.18V46.08M15 43.64V47.79M25 46.97V50.19M45 43.49V51.08M55 47.36V53.26M65 50.35V57.14M75 53.34V63.81M85 61.65V66.45M115 59.22V63.11M125 61.79V67.58M135 66.6V70.65M145 65.76V71.45M155 68.64V81.75M185 74.53V80.22M195 76.71V80.97M205 77.34V82.07M215 80.97V85.33M225 82.28V86.13M245 84.39V87.82M295 81.62V85.02M325 78.12V81.84M335 80.38V85.31M375 73.68V78.49M395 71.67V74.3M405 69.66V73.8M415 71.64V73.13M495 52.29V58.5M555 42.46V49.51M575 41.95V46.8M615 34.41V43.01M655 25.8V27.85M665 27.14V31.56M675 27.77V35.1M695 29.69V33.32M705 32.3V39.81M715 35.38V39.65M725 37.64V48.15M735 42.61V46.76M745 44.46V47.1M765 43.59V45.95M775 41.45V50.49M805 44.46V47.69M835 44.42V47.24M845 44.33V47.06M855 46.84V48.64M885 36.59V39.58"
+                    />
+                    <path
+                      class="vela-s"
+                      d="M31.7 46.31h6.6V48.38h-6.6zM91.7 64.09h6.6V65.63h-6.6zM101.7 61.72h6.6V64.09h-6.6zM161.7 77.79h6.6V79.04h-6.6zM171.7 76.33h6.6V77.79h-6.6zM231.7 84.97h6.6V86.05h-6.6zM251.7 86.69h6.6V87.75h-6.6zM261.7 86.39h6.6V86.69h-6.6zM271.7 84.82h6.6V86.39h-6.6zM281.7 81.82h6.6V84.82h-6.6zM301.7 82.52h6.6V84.52h-6.6zM311.7 81.11h6.6V82.52h-6.6zM341.7 82.11h6.6V85.25h-6.6zM351.7 79.94h6.6V82.11h-6.6zM361.7 75.31h6.6V79.94h-6.6zM381.7 71.8h6.6V77.21h-6.6zM421.7 71.21h6.6V73.11h-6.6zM431.7 68.87h6.6V71.21h-6.6zM441.7 65.59h6.6V68.87h-6.6zM451.7 65.14h6.6V65.59h-6.6zM461.7 61.19h6.6V65.14h-6.6zM471.7 60.49h6.6V61.19h-6.6zM481.7 53.39h6.6V60.49h-6.6zM501.7 52.15h6.6V55.61h-6.6zM511.7 51.18h6.6V52.15h-6.6zM521.7 48.61h6.6V51.18h-6.6zM531.7 46.86h6.6V48.61h-6.6zM541.7 43.93h6.6V46.86h-6.6zM561.7 42.68h6.6V46.49h-6.6zM581.7 42.48h6.6V45.15h-6.6zM591.7 42.34h6.6V42.64h-6.6zM601.7 36.73h6.6V42.34h-6.6zM621.7 36.94h6.6V41.8h-6.6zM631.7 30.59h6.6V36.94h-6.6zM641.7 27.39h6.6V30.59h-6.6zM681.7 31.3h6.6V34.89h-6.6zM751.7 43.92h6.6V45.47h-6.6zM781.7 45.5h6.6V49.54h-6.6zM791.7 44.94h6.6V45.5h-6.6zM811.7 44.88h6.6V45.55h-6.6zM821.7 44.58h6.6V44.88h-6.6zM861.7 43.95h6.6V47.95h-6.6zM871.7 38.46h6.6V43.95h-6.6zM891.7 38.59h6.6V38.96h-6.6z"
+                    />
+                    <path
+                      class="vela-b"
+                      d="M1.7000000000000002 41.01h6.6V44.6h-6.6zM11.7 44.6h6.6V47.54h-6.6zM21.7 47.54h6.6V48.38h-6.6zM41.7 46.31h6.6V49.04h-6.6zM51.7 49.04h6.6V52.13h-6.6zM61.7 52.13h6.6V55.15h-6.6zM71.7 55.15h6.6V62.75h-6.6zM81.7 62.75h6.6V65.63h-6.6zM111.7 61.72h6.6V62.77h-6.6zM121.7 62.77h6.6V66.79h-6.6zM131.7 66.79h6.6V67.17h-6.6zM141.7 67.17h6.6V70.9h-6.6zM151.7 70.9h6.6V79.04h-6.6zM181.7 76.33h6.6V77.36h-6.6zM191.7 77.36h6.6V79.05h-6.6zM201.7 79.05h6.6V81.18h-6.6zM211.7 81.18h6.6V83.52h-6.6zM221.7 83.52h6.6V86.05h-6.6zM241.7 84.97h6.6V87.75h-6.6zM291.7 81.82h6.6V84.52h-6.6zM321.7 81.11h6.6V81.46h-6.6zM331.7 81.46h6.6V85.25h-6.6zM371.7 75.31h6.6V77.21h-6.6zM391.7 71.8h6.6V72.31h-6.6zM401.7 72.31h6.6V72.93h-6.6zM411.7 72.93h6.6V73.23h-6.6zM491.7 53.39h6.6V55.61h-6.6zM551.7 43.93h6.6V46.49h-6.6zM571.7 42.68h6.6V45.15h-6.6zM611.7 36.73h6.6V41.8h-6.6zM651.7 27.39h6.6V27.69h-6.6zM661.7 27.69h6.6V29.52h-6.6zM671.7 29.52h6.6V34.89h-6.6zM691.7 31.3h6.6V32.71h-6.6zM701.7 32.71h6.6V37.86h-6.6zM711.7 37.86h6.6V38.91h-6.6zM721.7 38.91h6.6V44.16h-6.6zM731.7 44.16h6.6V44.72h-6.6zM741.7 44.72h6.6V45.47h-6.6zM761.7 43.92h6.6V44.58h-6.6zM771.7 44.58h6.6V49.54h-6.6zM801.7 44.94h6.6V45.55h-6.6zM831.7 44.58h6.6V44.88h-6.6zM841.7 44.87h6.6V46.93h-6.6zM851.7 46.93h6.6V47.95h-6.6zM881.7 38.46h6.6V38.96h-6.6z"
+                    />
+                    <path
+                      class="ema"
+                      d="M5 44L15 44.34L25 44.73L35 44.88L45 45.27L55 45.93L65 46.8L75 48.32L85 49.97L95 51.32L105 52.31L115 53.3L125 54.59L135 55.79L145 57.23L155 59.3L165 61.06L175 62.52L185 63.93L195 65.37L205 66.88L215 68.46L225 70.14L235 71.55L245 73.09L255 74.39L265 75.53L275 76.42L285 76.93L295 77.65L305 78.12L315 78.4L325 78.69L335 79.32L345 79.58L355 79.62L365 79.21L375 79.02L385 78.33L395 77.76L405 77.3L415 76.9L425 76.36L435 75.64L445 74.69L455 73.78L465 72.58L475 71.43L485 69.71L495 68.37L505 66.82L515 65.33L525 63.74L535 62.13L545 60.4L555 59.07L565 57.51L575 56.33L585 55.01L595 53.81L605 52.18L615 51.19L625 49.83L635 48L645 46.04L655 44.29L665 42.88L675 42.12L685 41.09L695 40.29L705 40.06L715 39.95L725 40.35L735 40.77L745 41.22L755 41.47L765 41.77L775 42.51L785 42.79L795 43L805 43.24L815 43.4L825 43.51L835 43.64L845 43.95L855 44.33L865 44.3L875 43.74L885 43.29L895 42.84"
+                    />
+                    <path class="horizontal" d="M0 63.97H960" />
+                    <path class="tendencia" d="M345 84.56L725 36.03" />
+                    <path class="ultimo" d="M0 38.59H960" /></svg
+                  ><span class="extremo izq" style="left: 68.23%; top: 25.8%">103.091,29</span
+                  ><span class="extremo der" style="left: 26.56%; top: 90.13%">94.342,67</span>
+                  <div class="pos tp" style="top: 11.76%">
+                    <span class="trazo"></span
+                    ><span class="ficha"
+                      >Take profit<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-mover" /></svg
+                    ></span>
+                  </div>
+                  <div class="pos sl" style="top: 85.29%" data-en="quieta">
+                    <span class="trazo"></span
+                    ><label class="ficha" for="m-arrastra"
+                      >Stop loss<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-mover" /></svg
+                    ></label>
+                  </div>
+                  <div
+                    class="pos sl fina"
+                    style="top: 85.29%"
+                    data-en="arrastra suelta guarda falla"
+                  >
+                    <span class="trazo"></span>
+                  </div>
+                  <div
+                    class="pos sl nueva"
+                    style="top: 69.12%"
+                    data-en="arrastra suelta guarda falla"
+                  >
+                    <span class="trazo"></span
+                    ><label class="globo num" for="m-suelta" data-en="arrastra"
+                      ><strong>Stop loss 97.200,00</strong
+                      ><span>Precio actual (bid) 101.351,20</span></label
+                    ><span class="cursor" data-en="arrastra"
+                      ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-mover" /></svg></span
+                    ><label class="ficha" for="m-arrastra" data-en="suelta falla"
+                      >Stop loss<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-mover" /></svg></label
+                    ><span class="ficha" data-en="guarda">Stop loss</span>
+                  </div>
+                  <div
+                    class="recuadro"
+                    style="bottom: calc(30.88% + 0.875rem)"
+                    data-en="suelta guarda falla"
+                  >
+                    <h3>¿Mover el stop loss de BTCUSD?</h3>
+                    <p class="num">De 95.000,00 a <strong>97.200,00</strong></p>
+                    <dl class="num">
+                      <div>
+                        <dt>Precio actual (bid)</dt>
+                        <dd>101.351,20</dd>
+                      </div>
+                      <div>
+                        <dt>Resultado estimado</dt>
+                        <dd class="sube">▲ +20,02 USD</dd>
+                      </div>
+                    </dl>
+                    <p class="tenue" data-en="suelta guarda">
+                      Si el bid baja hasta ahí, se vende toda la posición al precio de ese momento.
+                    </p>
+                    <p class="aviso" data-en="falla">
+                      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-warning" /></svg
+                      ><span>No pudimos guardar el cambio. El stop loss sigue en 95.000,00.</span>
+                    </p>
+                    <div class="botones">
+                      <label class="btn" for="m-quieta" data-en="suelta falla">Cancelar</label>
+                      <label class="btn btn-marca" for="m-guarda" data-en="suelta">Mover</label>
+                      <label class="btn btn-marca" for="m-guarda" data-en="falla">Reintentar</label>
+                      <span class="btn btn-quieto" data-en="guarda">Cancelar</span>
+                      <span class="btn btn-marca" data-en="guarda"
+                        ><span class="anillo"></span>Guardando</span
+                      >
+                    </div>
+                  </div>
+                  <div class="leyenda">
+                    <span class="leyenda-t"
+                      >Indicadores 1<svg class="ico arriba" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-chevron-down" /></svg></span
+                    ><span class="leyenda-f num"
+                      ><i></i><strong>EMA 20</strong>100.773,99<svg
+                        class="ico"
+                        viewBox="0 0 20 20"
+                        aria-hidden="true"
+                      >
+                        <use href="#i-eye" /></svg
+                      ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-settings" /></svg
+                      ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                        <use href="#i-close" /></svg
+                    ></span>
+                  </div>
+                  <span class="logo-tv" title="Lugar del logo de TradingView, que pone la librería"
+                    >Logo</span
+                  >
+                </div>
+                <div class="eje num">
+                  <span class="tic" style="top: 92.65%">94.000,00</span
+                  ><span class="tic" style="top: 77.94%">96.000,00</span
+                  ><span class="tic" style="top: 63.24%">98.000,00</span
+                  ><span class="tic" style="top: 48.53%">100.000,00</span
+                  ><span class="tic" style="top: 33.82%">102.000,00</span
+                  ><span class="tic" style="top: 19.12%">104.000,00</span
+                  ><span class="tic" style="top: 4.41%">106.000,00</span
+                  ><span class="etiqueta et-pos" style="top: 11.76%">105.000,00</span
+                  ><span class="etiqueta et-pos" style="top: 85.29%" data-en="quieta"
+                    >95.000,00</span
+                  ><span
+                    class="etiqueta et-pos"
+                    style="top: 69.12%"
+                    data-en="arrastra suelta guarda falla"
+                    >97.200,00</span
+                  ><span class="etiqueta et-ultimo" style="top: 38.59%">101.351,80</span>
+                </div>
+                <div class="tiempo">
+                  <span style="left: 7.81%">12 dic.</span><span style="left: 20.31%">14 dic.</span
+                  ><span style="left: 32.81%">16 dic.</span><span style="left: 45.31%">18 dic.</span
+                  ><span style="left: 57.81%">20 dic.</span><span style="left: 70.31%">22 dic.</span
+                  ><span style="left: 82.81%">24 dic.</span>
+                </div>
+              </div>
+            </figure>
+          </section>
+          <section class="celulares">
+            <h2>En el celular</h2>
+            <div>
+              <figure class="marco cel">
+                <div class="cab">
+                  <strong class="simbolo">BTCUSD</strong
+                  ><svg class="ico tenue" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-chevron-down" /></svg
+                  ><strong class="precio num">101.351,80</strong
+                  ><span class="sube num">▲ +0,85 %</span
+                  ><span class="btn btn-marca operar">Operar</span>
+                </div>
+                <div class="sub">
+                  <span class="intervalos"
+                    ><span>1m</span><span>5m</span><span>15m</span><span>1h</span
+                    ><span class="elegido">4h</span><span>1d</span></span
+                  ><svg class="ico tenue" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-indicators" /></svg
+                  ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-shrink" />
+                  </svg>
+                </div>
+                <div class="graf">
+                  <div class="lienzo">
+                    <svg
+                      class="dibujo"
+                      viewBox="0 0 480 100"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        class="rejilla"
+                        d="M0 91.8H480M0 83.61H480M0 75.41H480M0 67.21H480M0 59.02H480M0 50.82H480M0 42.62H480M0 34.43H480M0 26.23H480M0 18.03H480M0 9.84H480"
+                      />
+                      <path
+                        class="mecha-s"
+                        d="M5 53.29V65.26M25 54.23V60.87M35 52.75V55.35M45 48.88V56.97M55 48.22V51.77M65 44.97V49.66M85 42.75V48.87M105 42.5V48.34M115 42.54V44.54M125 35.23V45.33M145 36.06V45.18M155 28.98V39.35M165 27.19V31.42M205 29.77V36.73M275 45.47V49.12M305 46.41V54.46M315 45.34V48.32M335 44.81V48.02M345 42.91V47.12M385 44.51V50.77M395 36.34V46.67M415 37.2V42.91"
+                      />
+                      <path
+                        class="mecha-b"
+                        d="M15 55.01V61.94M75 44.05V51.92M95 43.48V48.89M135 35.08V44.67M175 25.48V27.77M185 26.98V31.9M195 27.68V35.85M215 29.82V33.86M225 32.73V41.1M235 36.16V40.92M245 38.68V50.4M255 44.22V48.85M265 46.28V49.22M285 45.31V47.95M295 42.93V53.01M325 46.29V49.88M355 46.24V49.38M365 46.14V49.18M375 48.94V50.94M405 37.51V40.84"
+                      />
+                      <path
+                        class="vela-s"
+                        d="M1.7000000000000002 56.24h6.6V64.15h-6.6zM21.7 54.85h6.6V58.72h-6.6zM31.7 53.77h6.6V54.85h-6.6zM41.7 50.91h6.6V53.77h-6.6zM51.7 48.95h6.6V50.91h-6.6zM61.7 45.69h6.6V48.95h-6.6zM81.7 44.3h6.6V48.54h-6.6zM101.7 44.07h6.6V47.06h-6.6zM111.7 43.92h6.6V44.22h-6.6zM121.7 37.67h6.6V43.92h-6.6zM141.7 37.9h6.6V43.32h-6.6zM151.7 30.82h6.6V37.9h-6.6zM161.7 27.25h6.6V30.82h-6.6zM201.7 31.61h6.6V35.62h-6.6zM271.7 45.68h6.6V47.41h-6.6zM301.7 47.44h6.6V51.94h-6.6zM311.7 46.82h6.6V47.44h-6.6zM331.7 46.75h6.6V47.49h-6.6zM341.7 46.42h6.6V46.75h-6.6zM381.7 45.71h6.6V50.17h-6.6zM391.7 39.59h6.6V45.71h-6.6zM411.7 39.74h6.6V40.16h-6.6z"
+                      />
+                      <path
+                        class="vela-b"
+                        d="M11.7 56.24h6.6V58.72h-6.6zM71.7 45.69h6.6V48.54h-6.6zM91.7 44.3h6.6V47.06h-6.6zM131.7 37.67h6.6V43.32h-6.6zM171.7 27.25h6.6V27.59h-6.6zM181.7 27.59h6.6V29.63h-6.6zM191.7 29.63h6.6V35.62h-6.6zM211.7 31.61h6.6V33.18h-6.6zM221.7 33.18h6.6V38.93h-6.6zM231.7 38.93h6.6V40.1h-6.6zM241.7 40.1h6.6V45.95h-6.6zM251.7 45.95h6.6V46.57h-6.6zM261.7 46.57h6.6V47.41h-6.6zM281.7 45.68h6.6V46.42h-6.6zM291.7 46.42h6.6V51.94h-6.6zM321.7 46.82h6.6V47.49h-6.6zM351.7 46.42h6.6V46.74h-6.6zM361.7 46.74h6.6V49.04h-6.6zM371.7 49.04h6.6V50.17h-6.6zM401.7 39.59h6.6V40.16h-6.6z"
+                      />
+                      <path
+                        class="ema"
+                        d="M5 74.43L15 72.93L25 71.21L35 69.55L45 67.78L55 65.98L65 64.05L75 62.57L85 60.83L95 59.52L105 58.05L115 56.7L125 54.89L135 53.79L145 52.27L155 50.23L165 48.04L175 46.09L185 44.53L195 43.68L205 42.53L215 41.64L225 41.38L235 41.26L245 41.71L255 42.17L265 42.67L275 42.95L285 43.28L295 44.11L305 44.43L315 44.65L325 44.92L335 45.1L345 45.22L355 45.37L365 45.72L375 46.14L385 46.1L395 45.48L405 44.97L415 44.48"
+                      />
+                      <path class="horizontal" d="M0 68.03H480" />
+                      <path class="ultimo" d="M0 39.74H480" /></svg
+                    ><span class="extremo der" style="left: 36.46%; top: 25.48%">103.091,29</span
+                    ><span class="extremo der" style="left: 1.04%; top: 65.26%">98.238,75</span>
+                    <div class="pos tp" style="top: 9.84%">
+                      <span class="trazo"></span
+                      ><span class="ficha"
+                        >Take profit<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-mover" /></svg
+                      ></span>
+                    </div>
+                    <div class="pos sl" style="top: 91.8%" data-en="quieta">
+                      <span class="trazo"></span
+                      ><label class="ficha" for="m-arrastra"
+                        >Stop loss<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-mover" /></svg
+                      ></label>
+                    </div>
+                    <div
+                      class="pos sl fina"
+                      style="top: 91.8%"
+                      data-en="arrastra suelta guarda falla"
+                    >
+                      <span class="trazo"></span>
+                    </div>
+                    <div
+                      class="pos sl nueva"
+                      style="top: 73.77%"
+                      data-en="arrastra suelta guarda falla"
+                    >
+                      <span class="trazo"></span
+                      ><label class="globo num" for="m-suelta" data-en="arrastra"
+                        ><strong>Stop loss 97.200,00</strong
+                        ><span>Precio actual (bid) 101.351,20</span></label
+                      ><span class="dedo" data-en="arrastra"></span
+                      ><label class="ficha" for="m-arrastra" data-en="suelta falla"
+                        >Stop loss<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-mover" /></svg></label
+                      ><span class="ficha" data-en="guarda">Stop loss</span>
+                    </div>
+                    <div
+                      class="recuadro"
+                      style="bottom: calc(26.23% + 0.875rem)"
+                      data-en="suelta guarda falla"
+                    >
+                      <h3>¿Mover el stop loss de BTCUSD?</h3>
+                      <p class="num">De 95.000,00 a <strong>97.200,00</strong></p>
+                      <dl class="num">
+                        <div>
+                          <dt>Precio actual (bid)</dt>
+                          <dd>101.351,20</dd>
+                        </div>
+                        <div>
+                          <dt>Resultado estimado</dt>
+                          <dd class="sube">▲ +20,02 USD</dd>
+                        </div>
+                      </dl>
+                      <p class="tenue" data-en="suelta guarda">
+                        Si el bid baja hasta ahí, se vende toda la posición al precio de ese
+                        momento.
+                      </p>
+                      <p class="aviso" data-en="falla">
+                        <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-warning" /></svg
+                        ><span>No pudimos guardar el cambio. El stop loss sigue en 95.000,00.</span>
+                      </p>
+                      <div class="botones">
+                        <label class="btn" for="m-quieta" data-en="suelta falla">Cancelar</label>
+                        <label class="btn btn-marca" for="m-guarda" data-en="suelta">Mover</label>
+                        <label class="btn btn-marca" for="m-guarda" data-en="falla"
+                          >Reintentar</label
+                        >
+                        <span class="btn btn-quieto" data-en="guarda">Cancelar</span>
+                        <span class="btn btn-marca" data-en="guarda"
+                          ><span class="anillo"></span>Guardando</span
+                        >
+                      </div>
+                    </div>
+                    <div class="leyenda">
+                      <span class="leyenda-t"
+                        >Indicadores 1<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-chevron-down" /></svg
+                      ></span>
+                    </div>
+                    <span
+                      class="logo-tv"
+                      title="Lugar del logo de TradingView, que pone la librería"
+                      >Logo</span
+                    >
+                  </div>
+                  <div class="eje num">
+                    <span class="tic" style="top: 83.61%">96.000,00</span
+                    ><span class="tic" style="top: 67.21%">98.000,00</span
+                    ><span class="tic" style="top: 59.02%">99.000,00</span
+                    ><span class="tic" style="top: 50.82%">100.000,00</span
+                    ><span class="tic" style="top: 34.43%">102.000,00</span
+                    ><span class="tic" style="top: 26.23%">103.000,00</span
+                    ><span class="tic" style="top: 18.03%">104.000,00</span
+                    ><span class="etiqueta et-pos" style="top: 9.84%">105.000,00</span
+                    ><span class="etiqueta et-pos" style="top: 91.8%" data-en="quieta"
+                      >95.000,00</span
+                    ><span
+                      class="etiqueta et-pos"
+                      style="top: 73.77%"
+                      data-en="arrastra suelta guarda falla"
+                      >97.200,00</span
+                    ><span class="etiqueta et-ultimo" style="top: 39.74%">101.351,80</span>
+                  </div>
+                  <div class="tiempo">
+                    <span style="left: 15.63%">20 dic.</span
+                    ><span style="left: 40.63%">22 dic.</span
+                    ><span style="left: 65.63%">24 dic.</span>
+                  </div>
+                </div>
+              </figure>
+              <p class="pie">
+                <strong>Gráfica ampliada</strong>Aquí se mueven. Se agarran solo de la etiqueta, que
+                responde en 44 px aunque se vea más baja: la línea no, para que mover la gráfica con
+                el dedo no las mueva.
+              </p>
+            </div>
+            <div>
+              <figure class="marco cel">
+                <div class="cab">
+                  <svg class="logo" viewBox="0 0 79.5 32" role="img" aria-label="COIN">
+                    <path class="marca-c" d="M16.96 9.8a8.6 8.6 0 1 0 0 12.4" />
+                    <circle class="marca-o" cx="34.4" cy="16" r="8.6" />
+                    <path
+                      class="marca-l"
+                      d="M52.2 1.5H54v5.7h2.4v17.6H54v5.7h-1.8v-5.7h-2.4V7.2h2.4z"
+                    />
+                    <path
+                      class="marca-l"
+                      d="M61.6 27V5h5.7l7.2 12.9V5h5v22h-5.7l-7.2-12.9V27z"
+                    /></svg
+                  ><span class="vivo">En vivo</span
+                  ><span class="cuenta num"
+                    ><span class="tenue">Patrimonio</span><strong>100.487,95 USD</strong></span
+                  ><svg class="ico tenue" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-sun" />
+                  </svg>
+                </div>
+                <div class="cab">
+                  <strong class="simbolo">BTCUSD</strong
+                  ><svg class="ico tenue" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-chevron-down" /></svg
+                  ><strong class="precio num al-final">101.351,80</strong
+                  ><span class="sube num">▲ +0,85 %</span>
+                </div>
+                <div class="sub">
+                  <span class="intervalos"
+                    ><span>1m</span><span>5m</span><span>15m</span><span>1h</span
+                    ><span class="elegido">4h</span><span>1d</span></span
+                  ><svg class="ico tenue" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-indicators" /></svg
+                  ><svg class="ico tenue" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-expand" />
+                  </svg>
+                </div>
+                <div class="graf">
+                  <div class="lienzo">
+                    <svg
+                      class="dibujo"
+                      viewBox="0 0 480 100"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        class="rejilla"
+                        d="M0 90.54H480M0 77.03H480M0 63.51H480M0 50H480M0 36.49H480M0 22.97H480M0 9.46H480"
+                      />
+                      <path
+                        class="mecha-s"
+                        d="M5 52.04V61.9M25 52.82V58.28M35 51.59V53.74M45 48.4V55.07M55 47.85V50.79M65 45.18V49.04M85 43.35V48.39M105 43.14V47.96M115 43.18V44.82M125 37.15V45.47M145 37.83V45.35M155 32V40.54M165 30.52V34.01M205 32.65V38.38M275 45.59V48.6M305 46.36V53M315 45.48V47.94M335 45.05V47.69M345 43.48V46.95M385 44.8V49.96M395 38.06V46.58M415 38.77V43.48"
+                      />
+                      <path
+                        class="mecha-b"
+                        d="M15 53.46V59.16M75 44.42V50.9M95 43.95V48.41M135 37.02V44.93M175 29.11V31M185 30.35V34.41M195 30.93V37.66M215 32.69V36.02M225 35.09V41.99M235 37.92V41.84M245 39.99V49.65M255 44.56V48.38M265 46.26V48.68M285 45.46V47.63M295 43.5V51.8M325 46.26V49.22M355 46.22V48.81M365 46.14V48.65M375 48.45V50.1M405 39.03V41.78"
+                      />
+                      <path
+                        class="vela-s"
+                        d="M1.7000000000000002 54.47h6.6V60.99h-6.6zM21.7 53.32h6.6V56.51h-6.6zM31.7 52.43h6.6V53.32h-6.6zM41.7 50.07h6.6V52.43h-6.6zM51.7 48.46h6.6V50.07h-6.6zM61.7 45.77h6.6V48.46h-6.6zM81.7 44.62h6.6V48.12h-6.6zM101.7 44.44h6.6V46.9h-6.6zM111.7 44.31h6.6V44.61h-6.6zM121.7 39.16h6.6V44.31h-6.6zM141.7 39.35h6.6V43.81h-6.6zM151.7 33.52h6.6V39.35h-6.6zM161.7 30.57h6.6V33.52h-6.6zM201.7 34.17h6.6V37.47h-6.6zM271.7 45.76h6.6V47.19h-6.6zM301.7 47.21h6.6V50.92h-6.6zM311.7 46.71h6.6V47.21h-6.6zM331.7 46.65h6.6V47.26h-6.6zM341.7 46.37h6.6V46.67h-6.6zM381.7 45.79h6.6V49.46h-6.6zM391.7 40.74h6.6V45.79h-6.6zM411.7 40.87h6.6V41.21h-6.6z"
+                      />
+                      <path
+                        class="vela-b"
+                        d="M11.7 54.47h6.6V56.51h-6.6zM71.7 45.77h6.6V48.12h-6.6zM91.7 44.62h6.6V46.9h-6.6zM131.7 39.16h6.6V43.81h-6.6zM171.7 30.57h6.6V30.87h-6.6zM181.7 30.85h6.6V32.53h-6.6zM191.7 32.53h6.6V37.47h-6.6zM211.7 34.17h6.6V35.46h-6.6zM221.7 35.46h6.6V40.2h-6.6zM231.7 40.2h6.6V41.16h-6.6zM241.7 41.16h6.6V45.99h-6.6zM251.7 45.99h6.6V46.5h-6.6zM261.7 46.5h6.6V47.19h-6.6zM281.7 45.76h6.6V46.37h-6.6zM291.7 46.37h6.6V50.92h-6.6zM321.7 46.71h6.6V47.26h-6.6zM351.7 46.37h6.6V46.67h-6.6zM361.7 46.63h6.6V48.53h-6.6zM371.7 48.53h6.6V49.46h-6.6zM401.7 40.74h6.6V41.21h-6.6z"
+                      />
+                      <path
+                        class="ema"
+                        d="M5 69.46L15 68.23L25 66.81L35 65.44L45 63.98L55 62.5L65 60.91L75 59.69L85 58.25L95 57.17L105 55.96L115 54.85L125 53.36L135 52.45L145 51.2L155 49.52L165 47.71L175 46.11L185 44.81L195 44.11L205 43.17L215 42.43L225 42.22L235 42.12L245 42.49L255 42.87L265 43.28L275 43.52L285 43.79L295 44.47L305 44.73L315 44.92L325 45.14L335 45.28L345 45.39L355 45.51L365 45.79L375 46.14L385 46.11L395 45.6L405 45.18L415 44.77"
+                      />
+                      <path class="horizontal" d="M0 64.19H480" />
+                      <path class="ultimo" d="M0 40.87H480" /></svg
+                    ><span class="extremo der" style="left: 36.46%; top: 29.11%">103.091,29</span
+                    ><span class="extremo der" style="left: 1.04%; top: 61.9%">98.238,75</span>
+                    <div class="pos tp" style="top: 16.22%">
+                      <span class="trazo"></span><span class="ficha">Take profit</span>
+                    </div>
+                    <div class="pos sl" style="top: 83.78%">
+                      <span class="trazo"></span><span class="ficha">Stop loss</span>
+                    </div>
+                    <div class="leyenda">
+                      <span class="leyenda-t"
+                        >Indicadores 1<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                          <use href="#i-chevron-down" /></svg
+                      ></span>
+                    </div>
+                    <span
+                      class="logo-tv"
+                      title="Lugar del logo de TradingView, que pone la librería"
+                      >Logo</span
+                    >
+                  </div>
+                  <div class="eje num">
+                    <span class="tic" style="top: 90.54%">94.000,00</span
+                    ><span class="tic" style="top: 77.03%">96.000,00</span
+                    ><span class="tic" style="top: 63.51%">98.000,00</span
+                    ><span class="tic" style="top: 50%">100.000,00</span
+                    ><span class="tic" style="top: 36.49%">102.000,00</span
+                    ><span class="tic" style="top: 22.97%">104.000,00</span
+                    ><span class="tic" style="top: 9.46%">106.000,00</span
+                    ><span class="etiqueta et-pos" style="top: 16.22%">105.000,00</span
+                    ><span class="etiqueta et-pos" style="top: 83.78%">95.000,00</span
+                    ><span class="etiqueta et-ultimo" style="top: 40.87%">101.351,80</span>
+                  </div>
+                  <div class="tiempo">
+                    <span style="left: 15.63%">20 dic.</span
+                    ><span style="left: 40.63%">22 dic.</span
+                    ><span style="left: 65.63%">24 dic.</span>
+                  </div>
+                </div>
+                <div class="hojas">
+                  <span class="elegido">Operar</span><span>Posiciones 4</span><span>Historial</span>
+                </div>
+                <div class="ticket num">
+                  <strong>¿Cuánto quieres invertir en BTCUSD?</strong>
+                  <div class="montos">
+                    <span class="monto"><strong>1000</strong><span>USD</span></span
+                    ><span class="btn">100</span><span class="btn elegido">1.000</span
+                    ><span class="btn">5.000</span>
+                  </div>
+                  <div class="dos tenue">
+                    <span>≈ 0,00987 BTCUSD</span><span>Disponible 89.215,76 USD</span>
+                  </div>
+                  <div class="montos">
+                    <span class="btn vende"><strong>Vender</strong>101.351,20</span
+                    ><span class="btn compra"><strong>Comprar</strong>101.352,40</span>
+                  </div>
+                </div>
+                <div class="nav">
+                  <span class="elegido"
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-candles" /></svg
+                    >Terminal</span
+                  ><span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-watchlist" /></svg
+                    >Seguimiento</span
+                  ><span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-ranking" /></svg
+                    >Ranking</span
+                  ><span
+                    ><svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                      <use href="#i-account" /></svg
+                    >Cuenta</span
+                  >
+                </div>
+              </figure>
+              <p class="pie">
+                <strong>Pantalla normal</strong>Aquí están fijas: la etiqueta no lleva las flechas
+                de mover.
+              </p>
+            </div>
+          </section>
+        </div>
+        <aside class="notas">
+          <div data-en="quieta">
+            <h3>Quieta</h3>
+            <ul>
+              <li>Naranja, de 2 px y continua. Es lo único naranja de la gráfica.</li>
+              <li>
+                El precio va en el eje. El nombre va del lado de afuera: debajo del stop loss y
+                encima del take profit. Así, entre la línea y el precio no tapa nada.
+              </li>
+              <li>
+                Las dos son del mismo color. Rojo y verde dirían “pierdes” y “ganas”, y un stop loss
+                más arriba de tu compra protege ganancia.
+              </li>
+            </ul>
+          </div>
+          <div data-en="arrastra">
+            <h3>Arrastrar</h3>
+            <ul>
+              <li>
+                A rayas quiere decir sin guardar. La de antes sigue ahí, delgada y continua: es la
+                que vale.
+              </li>
+              <li>
+                La etiqueta dice el precio nuevo y el bid, que es el que activa la venta. Va encima
+                de la línea, donde el dedo no la tapa.
+              </li>
+              <li>
+                El precio cambia de 50 en 50 y se detiene antes del bid. El precio exacto se escribe
+                en Posiciones.
+              </li>
+            </ul>
+          </div>
+          <div data-en="suelta">
+            <h3>Soltar</h3>
+            <ul>
+              <li>Pregunta al lado de la línea, sin taparla y sin oscurecer la gráfica.</li>
+              <li>Dice cuánto ganarías o perderías si se vende ahí.</li>
+              <li>
+                Mientras tanto, la línea se puede volver a mover. Cancelar o Esc la devuelven a su
+                lugar.
+              </li>
+            </ul>
+          </div>
+          <div data-en="guarda">
+            <h3>Guardando</h3>
+            <ul>
+              <li>Los botones esperan y la línea sigue a rayas: todavía no está guardada.</li>
+              <li>
+                Al terminar, el recuadro se cierra y la línea queda continua en el precio nuevo.
+              </li>
+            </ul>
+          </div>
+          <div data-en="falla">
+            <h3>Error</h3>
+            <ul>
+              <li>El aviso es amarillo, nunca rojo, y dice qué stop loss está valiendo.</li>
+              <li>Reintentar envía lo mismo. Cancelar deja todo como estaba.</li>
+            </ul>
+          </div>
+          <p class="tenue">
+            Cambia de momento con las pestañas, o toca “Stop loss” en la gráfica y sigue desde ahí.
+          </p>
+        </aside>
+      </div>
+      <section class="casos">
+        <h2>Tres casos que no hay que olvidar</h2>
+        <figure class="marco caso">
+          <div class="graf">
+            <div class="lienzo">
+              <svg
+                class="dibujo"
+                viewBox="0 0 480 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path class="rejilla" d="M0 90.91H480M0 64.24H480M0 37.57H480M0 10.91H480" />
+                <path
+                  class="mecha-s"
+                  d="M5 60.54V75.13M25 61.68V69.78M35 59.87V63.05M45 55.15V65.02M55 54.34V58.68M65 50.39V56.1M85 47.68V55.13M105 47.37V54.49M115 47.42V49.86M125 38.5V50.82M145 39.51V50.64M155 30.88V43.52M165 28.69V33.85M205 31.84V40.32M275 50.99V55.44M305 52.14V61.96M315 50.83V54.47M335 50.19V54.1M345 47.87V53M385 49.82V57.45M395 39.85V52.46M415 40.9V47.87"
+                />
+                <path
+                  class="mecha-b"
+                  d="M15 62.63V71.08M75 49.26V58.86M95 48.57V55.17M135 38.31V50.02M175 26.61V29.39M185 28.43V34.44M195 29.29V39.25M215 31.9V36.83M225 35.44V45.66M235 39.64V45.44M245 42.71V57M255 49.46V55.12M265 51.98V55.57M285 50.8V54.01M295 47.89V60.19M325 51.99V56.37M355 51.93V55.76M365 51.81V55.52M375 55.22V57.67M405 41.28V45.35"
+                />
+                <path
+                  class="vela-s"
+                  d="M1.7000000000000002 64.13h6.6V73.79h-6.6zM21.7 62.44h6.6V67.15h-6.6zM31.7 61.12h6.6V62.44h-6.6zM41.7 57.63h6.6V61.12h-6.6zM51.7 55.24h6.6V57.63h-6.6zM61.7 51.26h6.6V55.24h-6.6zM81.7 49.56h6.6V54.74h-6.6zM101.7 49.29h6.6V52.93h-6.6zM111.7 49.1h6.6V49.4h-6.6zM121.7 41.47h6.6V49.1h-6.6zM141.7 41.75h6.6V48.36h-6.6zM151.7 33.12h6.6V41.75h-6.6zM161.7 28.77h6.6V33.12h-6.6zM201.7 34.09h6.6V38.97h-6.6zM271.7 51.25h6.6V53.36h-6.6zM301.7 53.39h6.6V58.89h-6.6zM311.7 52.64h6.6V53.39h-6.6zM331.7 52.55h6.6V53.46h-6.6zM341.7 52.15h6.6V52.55h-6.6zM381.7 51.29h6.6V56.73h-6.6zM391.7 43.82h6.6V51.29h-6.6zM411.7 44h6.6V44.51h-6.6z"
+                />
+                <path
+                  class="vela-b"
+                  d="M11.7 64.13h6.6V67.15h-6.6zM71.7 51.26h6.6V54.74h-6.6zM91.7 49.56h6.6V52.93h-6.6zM131.7 41.47h6.6V48.36h-6.6zM171.7 28.77h6.6V29.17h-6.6zM181.7 29.17h6.6V31.67h-6.6zM191.7 31.67h6.6V38.97h-6.6zM211.7 34.09h6.6V36h-6.6zM221.7 36h6.6V43.01h-6.6zM231.7 43.01h6.6V44.44h-6.6zM241.7 44.44h6.6V51.58h-6.6zM251.7 51.58h6.6V52.33h-6.6zM261.7 52.33h6.6V53.36h-6.6zM281.7 51.25h6.6V52.15h-6.6zM291.7 52.15h6.6V58.89h-6.6zM321.7 52.64h6.6V53.46h-6.6zM351.7 52.15h6.6V52.54h-6.6zM361.7 52.54h6.6V55.35h-6.6zM371.7 55.35h6.6V56.73h-6.6zM401.7 43.82h6.6V44.51h-6.6z"
+                />
+                <path
+                  class="ema"
+                  d="M5 86.32L15 84.5L25 82.4L35 80.37L45 78.2L55 76.02L65 73.66L75 71.86L85 69.73L95 68.13L105 66.34L115 64.7L125 62.48L135 61.14L145 59.29L155 56.8L165 54.13L175 51.75L185 49.84L195 48.81L205 47.4L215 46.32L225 46L235 45.85L245 46.4L255 46.96L265 47.57L275 47.92L285 48.33L295 49.33L305 49.72L315 50L325 50.33L335 50.54L345 50.69L355 50.87L365 51.29L375 51.81L385 51.76L395 51L405 50.39L415 49.78"
+                />
+
+                <path class="ultimo" d="M0 44H480" /></svg
+              ><span class="extremo der" style="left: 36.46%; top: 26.61%">101.482,26</span
+              ><span class="extremo der" style="left: 1.04%; top: 75.13%">101.118,32</span
+              ><span class="ficha suelta tp num"><span>Take profit 105.000,00</span>↑</span
+              ><span class="ficha suelta sl num"><span>Stop loss 95.000,00</span>↓</span>
+            </div>
+            <div class="eje num">
+              <span class="tic" style="top: 90.91%">101.000,00</span
+              ><span class="tic" style="top: 64.24%">101.200,00</span
+              ><span class="tic" style="top: 10.91%">101.600,00</span
+              ><span class="etiqueta et-ultimo" style="top: 44%">101.351,80</span>
+            </div>
+          </div>
+          <figcaption>
+            <strong>No cabe en la escala</strong>Suele pasar en velas de 1 minuto. Queda su etiqueta
+            en el borde, con el precio y una flecha. No va en el eje: ahí parecería el precio de ese
+            lugar.
+          </figcaption>
+        </figure>
+        <figure class="marco caso">
+          <div class="graf">
+            <div class="lienzo">
+              <svg
+                class="dibujo"
+                viewBox="0 0 480 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="rejilla"
+                  d="M0 90.16H480M0 71.98H480M0 53.8H480M0 35.62H480M0 17.44H480"
+                />
+                <path
+                  class="mecha-s"
+                  d="M15 20.33V23.51M65 22.93V26.08M95 25.88V29.33M105 22.66V27.23M145 28.98V33.44M165 32.87V35.31M175 33.32V37.17M185 33.95V35.33M265 47.51V53.27M325 55.85V62.39M345 58.36V62.86M385 61.88V69.86"
+                />
+                <path
+                  class="mecha-b"
+                  d="M5 21.97V23.08M25 18.19V22.76M35 18.25V22.21M45 21.25V24.01M55 21.67V25.96M75 23.32V27.17M85 24.81V27.06M115 22.64V26M125 24.64V29.15M135 26.11V35.34M155 29.51V35.35M195 32.9V36.52M205 34.92V39.06M215 37.6V41.15M225 39.63V42.93M235 39.48V46.06M245 44.33V46.74M255 44.75V54.7M275 48.4V53.92M285 52.99V55.16M295 51.65V58.38M305 55.97V58.93M315 57.73V61.62M335 58.39V63.47M355 58.82V63.68M365 61.98V63.65M375 61.33V69.73M395 61.45V69.04M405 66.31V74.92M415 72.9V76.42"
+                />
+                <path
+                  class="vela-s"
+                  d="M11.7 20.39h6.6V22.97h-6.6zM61.7 23.39h6.6V25.9h-6.6zM91.7 26.22h6.6V26.55h-6.6zM101.7 22.71h6.6V26.22h-6.6zM141.7 30.17h6.6V31.93h-6.6zM161.7 34.71h6.6V35.18h-6.6zM171.7 34.13h6.6V34.71h-6.6zM181.7 33.97h6.6V34.27h-6.6zM261.7 50.19h6.6V52.25h-6.6zM321.7 58.65h6.6V61.03h-6.6zM341.7 59.89h6.6V62.19h-6.6zM381.7 63h6.6V67.7h-6.6z"
+                />
+                <path
+                  class="vela-b"
+                  d="M1.7000000000000002 21.97h6.6V22.97h-6.6zM21.7 20.39h6.6V21.37h-6.6zM31.7 21.37h6.6V21.67h-6.6zM41.7 21.65h6.6V23.11h-6.6zM51.7 23.11h6.6V25.9h-6.6zM71.7 23.39h6.6V25.25h-6.6zM81.7 25.25h6.6V26.55h-6.6zM111.7 22.71h6.6V25.62h-6.6zM121.7 25.62h6.6V27.64h-6.6zM131.7 27.64h6.6V31.93h-6.6zM151.7 30.17h6.6V35.18h-6.6zM191.7 33.97h6.6V35.73h-6.6zM201.7 35.73h6.6V37.9h-6.6zM211.7 37.9h6.6V40.94h-6.6zM221.7 40.94h6.6V41.36h-6.6zM231.7 41.36h6.6V45.02h-6.6zM241.7 45.02h6.6V45.67h-6.6zM251.7 45.67h6.6V52.25h-6.6zM271.7 50.19h6.6V53.41h-6.6zM281.7 53.41h6.6V54.31h-6.6zM291.7 54.31h6.6V56.69h-6.6zM301.7 56.69h6.6V58.31h-6.6zM311.7 58.31h6.6V61.03h-6.6zM331.7 58.65h6.6V62.19h-6.6zM351.7 59.89h6.6V62.37h-6.6zM361.7 62.37h6.6V62.67h-6.6zM371.7 62.5h6.6V67.7h-6.6zM391.7 63h6.6V67.51h-6.6zM401.7 67.51h6.6V73.39h-6.6zM411.7 73.39h6.6V76.36h-6.6z"
+                />
+                <path
+                  class="ema"
+                  d="M5 35.42L15 33.98L25 32.78L35 31.72L45 30.9L55 30.43L65 29.76L75 29.33L85 29.06L95 28.79L105 28.21L115 27.97L125 27.93L135 28.31L145 28.49L155 29.13L165 29.66L175 30.09L185 30.46L195 30.96L205 31.62L215 32.51L225 33.35L235 34.46L245 35.53L255 37.12L265 38.37L275 39.8L285 41.18L295 42.66L305 44.15L315 45.76L325 46.99L335 48.43L345 49.52L355 50.75L365 51.87L375 53.38L385 54.29L395 55.55L405 57.25L415 59.07"
+                />
+
+                <path class="ultimo cae" d="M0 76.36H480" /></svg
+              ><span class="extremo der" style="left: 5.21%; top: 18.19%">101.991,72</span
+              ><span class="extremo izq" style="left: 86.46%; top: 76.42%">101.351,22</span>
+              <div class="pos sl" style="top: 81.07%">
+                <span class="trazo"></span
+                ><span class="ficha"
+                  >Stop loss<svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+                    <use href="#i-mover" /></svg
+                ></span>
+              </div>
+              <span class="ficha suelta tp num"><span>Take profit 105.000,00</span>↑</span>
+            </div>
+            <div class="eje num">
+              <span class="tic" style="top: 53.8%">101.600,00</span
+              ><span class="tic" style="top: 35.62%">101.800,00</span
+              ><span class="tic" style="top: 17.44%">102.000,00</span
+              ><span class="etiqueta et-pos" style="top: calc(76.36% + 1.125rem)">101.300,00</span
+              ><span class="etiqueta et-ultimo cae" style="top: 76.36%">101.351,80</span>
+            </div>
+          </div>
+          <figcaption>
+            <strong>Queda pegada al precio</strong>En el eje se corre la etiqueta de la línea, hacia
+            afuera. La del precio no se mueve.
+          </figcaption>
+        </figure>
+        <figure class="marco caso">
+          <div class="recuadro quieto">
+            <h3>¿Mover el stop loss de BTCUSD?</h3>
+            <p class="num">De 95.000,00 a <strong>97.200,00</strong></p>
+            <dl class="num">
+              <div>
+                <dt>Precio actual (bid)</dt>
+                <dd>97.150,40</dd>
+              </div>
+            </dl>
+            <p class="aviso">
+              <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-warning" /></svg
+              ><span>El precio ya bajó de 97.200,00. Pon el stop loss más abajo.</span>
+            </p>
+            <div class="botones">
+              <span class="btn">Cancelar</span><span class="btn btn-quieto">Mover</span>
+            </div>
+          </div>
+          <figcaption>
+            <strong>El bid pasa la línea antes de confirmar</strong>No se puede confirmar. Al mover
+            la línea a un precio que sirve, el aviso se va.
+          </figcaption>
+        </figure>
+      </section>
+      <section class="vecinas">
+        <h2>Cómo se distinguen de lo demás</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Línea</th>
+              <th scope="col">Cómo se ve</th>
+              <th scope="col">Color y trazo</th>
+              <th scope="col">Etiqueta en el eje</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Stop loss y take profit</th>
+              <td>
+                <span class="muestra"
+                  ><span class="raya r-pos"></span
+                  ><span class="etiqueta num et-pos">95.000,00</span></span
+                >
+              </td>
+              <td>Naranja, 2 px, continua</td>
+              <td>Naranja, con su nombre al lado</td>
+            </tr>
+            <tr>
+              <th scope="row">Sin guardar</th>
+              <td>
+                <span class="muestra"
+                  ><span class="raya r-nueva"></span
+                  ><span class="etiqueta num et-pos">97.200,00</span></span
+                >
+              </td>
+              <td>Naranja, 2 px, a rayas</td>
+              <td>Igual, y el nombre en naranja</td>
+            </tr>
+            <tr>
+              <th scope="row">Último precio</th>
+              <td>
+                <span class="muestra"
+                  ><span class="raya r-ultimo"></span
+                  ><span class="etiqueta num et-ultimo">101.351,80</span></span
+                >
+              </td>
+              <td>Verde o roja, 1 px, punteada</td>
+              <td>Verde o roja, sin nombre</td>
+            </tr>
+            <tr>
+              <th scope="row">Tus dibujos</th>
+              <td>
+                <span class="muestra"
+                  ><span class="raya r-dibujo"></span><span class="etiqueta num sin"></span
+                ></span>
+              </td>
+              <td>Blanca (negra en claro), 1 px</td>
+              <td>No tienen</td>
+            </tr>
+            <tr>
+              <th scope="row">Indicadores</th>
+              <td>
+                <span class="muestra"
+                  ><span class="raya r-ema"></span
+                  ><span class="etiqueta num et-ema">100.773,99</span></span
+                >
+              </td>
+              <td>Curva de su color, 1,5 a 2 px</td>
+              <td>Gris, con un borde de su color</td>
+            </tr>
+            <tr>
+              <th scope="row">Cursor</th>
+              <td>
+                <span class="muestra"
+                  ><span class="raya r-cursor"></span
+                  ><span class="etiqueta num et-cursor">99.480,00</span></span
+                >
+              </td>
+              <td>Gris, 1 px, a rayas</td>
+              <td>Gris</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>

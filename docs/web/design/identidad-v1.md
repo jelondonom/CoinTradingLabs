@@ -18,7 +18,7 @@ Una terminal oscura y densa, con **un color para cada significado**:
 
 | Color          | Qué dice                                             |
 | -------------- | ---------------------------------------------------- |
-| Naranja        | Esto es COIN, y aquí estás                           |
+| Naranja        | Esto es COIN, aquí estás y estas son tus líneas      |
 | Verde y rojo   | El precio sube o baja. Siempre con flecha y signo    |
 | Azul claro     | Aquí está el teclado (foco)                          |
 | Amarillo       | Atención: un aviso o un error, con ícono y texto     |
@@ -94,6 +94,7 @@ separarlos es bajarlos a ellos. Además se leen mejor a pleno sol.
 
 - **Sí:** la C del logo, el botón principal que no compra ni vende (“Entrar”), y la marca de
   selección: una línea de 2 o 3 px en la pestaña activa, la fila elegida y tu puesto en el ranking.
+- **En la gráfica,** solo las líneas de stop loss y take profit: son tu posición, y nada más ahí es naranja.
 - **Nunca:** velas, ganancias y pérdidas, Comprar, Vender, avisos, errores ni líneas de indicadores.
 - En el tema claro, `--brand-text` no se pone junto a cifras: con el rojo solo se separa 11,3.
 
@@ -126,6 +127,7 @@ nombre y valor al lado.
 | Verde y rojo                             | 35,6 / 10,5 / 38,9 | 25,4 / 8,2 / 26,9  |
 | Naranja y rojo                           | 15,5 / 11,8 / 8,9  | 21,0 / 20,1 / 17,3 |
 | Naranja y verde                          | 26,3 / 11,0 / 31,3 | 29,4 / 13,0 / 33,4 |
+| Naranja contra dibujos y cursor          | 19,9 / 16,7 / 18,8 | 24,5 / 16,3 / 27,3 |
 | Indicadores contra verde, rojo y naranja | 18,6 / 12,0 / 7,8  | 15,2 / 7,1 / 6,6   |
 | Los seis indicadores entre sí            | 18,5 / 7,0 / 6,6   | 15,1 / 6,7 / 6,2   |
 
@@ -311,6 +313,49 @@ las usa.
 - **Cambio de 0,00 %:** en `--muted` y sin flecha.
 - **Logo de TradingView:** la librería lo pone abajo a la izquierda del último panel, con 35 × 19 px.
   No se quita ni se tapa.
+
+## Líneas de stop loss y take profit
+
+Salen de la decisión D-42 y las construye Gráficas. Se ven, con todos sus momentos, en
+[`docs/web/bocetos/lineas-sl-tp-v1.html`](../bocetos/lineas-sl-tp-v1.html). Es la propuesta del 2027-01-01:
+se construye cuando el dueño del proyecto apruebe el boceto.
+
+| Parte                 | Guardada                                                  | Sin guardar                         |
+| --------------------- | --------------------------------------------------------- | ----------------------------------- |
+| Línea                 | `--brand`, 2 px, continua, de lado a lado                 | `--brand`, 2 px, a rayas de 8 y 4   |
+| Precio, en el eje     | Fondo `--brand`, texto `--on-brand` en 600, 18 px de alto | Igual, con el precio nuevo          |
+| Nombre, en la gráfica | Fondo `--surface`, texto `--text` en 600, 22 px de alto   | Fondo `--brand`, texto `--on-brand` |
+
+- **El mismo naranja para las dos.** Verde y rojo ya dicen ganancia y pérdida, y un stop loss más arriba del
+  precio de compra protege ganancia. Se distinguen por el nombre completo, nunca “SL” ni “TP”, y por el lado:
+  el stop loss va debajo del precio y el take profit, encima.
+- **El nombre** va pegado al eje y del lado de afuera: debajo del stop loss y encima del take profit. Así,
+  entre la línea y el precio no tapa nada. Las flechas de mover salen solo donde se puede mover.
+- **Dónde se agarra:** en escritorio, del nombre o de cualquier punto de la línea, con 6 px de margen arriba y
+  abajo. Con el dedo, solo del nombre, en una zona de 44 px, y con la gráfica ampliada.
+- **Al arrastrar,** la guardada sigue en su lugar, continua, de 1 px y sin etiquetas: la que vale es siempre
+  la continua. El nombre crece a dos renglones, “Stop loss 97.200,00” y “Precio actual (bid) 101.351,20”. Va
+  encima de la línea y, con el dedo, a su izquierda, donde la mano no lo tapa. Si arriba no cabe, va debajo.
+- **Qué precio toma:** de 50 en 50, de 20 en 20, de 0,005 en 0,005: 1, 2 o 5 por una potencia de diez, el paso
+  más pequeño que avance al menos un píxel. Se detiene un paso antes del bid y de la otra línea. El precio
+  exacto se escribe en Posiciones; es también el camino de quien no puede arrastrar.
+- **Al soltar,** un recuadro pregunta “¿Mover el stop loss de BTCUSD?”. Dice de qué precio a cuál, el bid, el
+  resultado estimado (línea menos precio de entrada, por la cantidad) con flecha y signo, y “Si el bid baja
+  hasta ahí, se vende toda la posición al precio de ese momento”; en el take profit, “Si el bid sube”. Los
+  botones son “Cancelar” y “Mover”, que es `brand`.
+- **Dónde va el recuadro:** centrado en la gráfica, a 14 px de la línea o de su nombre, del lado con más
+  espacio. No tapa ninguno de los dos ni oscurece lo de atrás. Mide 320 px de ancho y en celular deja 8 px a
+  cada lado. Si la gráfica es baja, puede salirse de ella, nunca de la ventana.
+- **Mientras pregunta,** la línea y la gráfica se pueden mover. Esc cancela. Si el bid pasa la línea nueva,
+  “Mover” se deshabilita y un aviso dice por qué.
+- **Al enviar,** el botón dice “Guardando” y la línea sigue a rayas hasta que el servidor responde. Si falla,
+  el aviso dice qué precio sigue valiendo y el botón pasa a “Reintentar”.
+- **Si no cabe en la escala,** la escala no cambia. Queda el nombre en el borde, con el precio, una flecha
+  (↑ o ↓) y un trazo naranja de 2 px. No va en el eje, porque ahí parecería el precio de ese lugar. Suele
+  pasar en velas de 1 minuto.
+- **Si queda pegada al último precio,** en el eje se corre la etiqueta de la línea, hacia afuera.
+- **Con el precio sin actualizar** no se pueden mover, y el nombre pierde las flechas.
+- **No son dibujos:** “Borrar todos los dibujos” y los ojos no las tocan. Se ponen y se quitan en Posiciones.
 
 ## Tema oscuro y claro
 
