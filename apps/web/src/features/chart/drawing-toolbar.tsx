@@ -3,8 +3,10 @@ import { Button } from '../../components/ui/button.js';
 import { Dialog } from '../../components/ui/dialog.js';
 import { Toolbar } from '../../components/ui/toolbar.js';
 import { t } from '../../i18n/index.js';
+import { cx } from '../../lib/cx.js';
 import { DRAWING_TOOLS, type DrawingTool } from '../../lib/drawings/drawing.js';
 import { MAX_DRAWINGS } from '../../lib/drawings/saved-drawings.js';
+import { DESKTOP_QUERY, useMediaQuery } from '../../lib/use-media-query.js';
 import { useChartStore } from '../../stores/chart-store.js';
 import { useDrawings } from './use-drawings.js';
 
@@ -51,8 +53,12 @@ type DrawingToolbarProps = {
   onInsert: (tool: DrawingTool) => boolean;
 };
 
-/** La barra de dibujo. La papelera borra el dibujo elegido, y la escoba, todos los del símbolo. */
+/**
+ * La barra de dibujo: en escritorio, a la izquierda de la gráfica, y en celular, debajo. La papelera borra el
+ * dibujo elegido, y la escoba, todos los del símbolo.
+ */
 export function DrawingToolbar({ onInsert }: DrawingToolbarProps) {
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const { symbol, drawings, selected } = useDrawings();
   const drawingTool = useChartStore((state) => state.drawingTool);
   const setDrawingTool = useChartStore((state) => state.setDrawingTool);
@@ -63,10 +69,10 @@ export function DrawingToolbar({ onInsert }: DrawingToolbarProps) {
   return (
     <>
       <Toolbar
-        variant="vertical"
+        variant={isDesktop ? 'vertical' : 'horizontal'}
         label={t('drawings.toolbar')}
         data-testid="drawings-toolbar"
-        className="border-r border-line"
+        className={cx('border-line', isDesktop ? 'border-r' : 'border-t')}
         groups={[
           [
             {

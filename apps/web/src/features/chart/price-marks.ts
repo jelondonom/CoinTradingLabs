@@ -1,7 +1,7 @@
 import type { Candle } from '@coin/shared';
 import type { IChartApi, ISeriesApi, ISeriesPrimitive, Logical, Time } from 'lightweight-charts';
 import type { ChartColors } from './chart-colors.js';
-import { HALF_DIGIT, drawAxisLabel, fontOf, hairline, viewsOf } from './draw.js';
+import { HALF_DIGIT, drawPriceLabel, fontOf, hairline, viewsOf } from './draw.js';
 import { DIVIDER_COVER, LOGO } from './pane-heights.js';
 
 /** La serie del precio, en cualquiera de sus tres tipos. */
@@ -53,13 +53,10 @@ export function createLastPrice(
   });
 
   const label = viewsOf((scope) => {
-    const axisHeight = scope.mediaSize.height;
-    const last = place(axisHeight);
+    const last = place(scope.mediaSize.height);
     if (!last) return;
-    const height = chart.options().layout.fontSize + 7;
-    drawAxisLabel(scope, chart, {
-      y: Math.min(Math.max(last.y, height / 2), axisHeight - height / 2),
-      height,
+    drawPriceLabel(scope, chart, {
+      y: last.y,
       text: series.priceFormatter().format(last.price),
       background: last.color,
       color: getColors().surface,

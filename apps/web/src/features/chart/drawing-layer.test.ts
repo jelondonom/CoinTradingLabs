@@ -11,7 +11,7 @@ const MINUTE = 60_000;
 /** Velas del minuto 100 al 130: la `x` de un minuto es `(minuto - 95) * 10`. */
 const MINUTES = Array.from({ length: 31 }, (_, i) => 100 + i);
 
-const colors = { text: 'texto', surface: 'fondo', accent: 'azul' } as ChartColors;
+const colors = { text: 'texto', surface: 'fondo', accent: 'azul', muted: 'gris' } as ChartColors;
 
 const state = () => useChartStore.getState();
 const setTool = (tool: DrawingTool | null) => state().setDrawingTool(tool);
@@ -30,16 +30,20 @@ const line = (tool: DrawingTool, ...points: [minute: number, price: number][]) =
 
 let layer: ReturnType<typeof createDrawingLayer>;
 
-/** Abre la gráfica. El ratón se mueve en píxeles del panel del precio. */
-function open(...[minutes, look]: Partial<Parameters<typeof fakeChart>>) {
-  const { element, options } = fakeChart(minutes ?? MINUTES, look);
+type Options = { minutes?: readonly number[]; visible?: boolean; pointerType?: 'mouse' | 'touch' };
+
+/** Abre la gráfica. El ratón o el dedo se mueve en píxeles del panel del precio. */
+function open({ minutes = MINUTES, visible, pointerType = 'mouse' }: Options = {}) {
+  const { element, options } = fakeChart(minutes, { visible });
   layer = createDrawingLayer({ ...options, getColors: () => colors });
+  const clearCrosshair = vi.spyOn(options.chart, 'clearCrosshairPosition');
   const requestUpdate = vi.fn();
   layer.primitive.attached?.({ requestUpdate } as never);
-  const canvas = { tagName: 'CANVAS', setPointerCapture: vi.fn() };
+  const canvas = { tagName: 'CANVAS', setPointerCapture: vi.fn(), dispatchEvent: vi.fn() };
+  const pointer = { button: 0, pointerId: 7, isPrimary: true, pointerType };
   const send = (type: string, x = 0, y = 0, { target = canvas as object, ...details } = {}) => {
     const place = { clientX: CORNER.left + x, clientY: CORNER.top + y };
-    const event = Object.assign(new Event(type), { button: 0, pointerId: 7 }, place, details);
+    const event = Object.assign(new Event(type, { cancelable: true }), pointer, place, details);
     Object.defineProperty(event, 'target', { value: target });
     element.dispatchEvent(event);
     return event;
@@ -48,8 +52,13 @@ function open(...[minutes, look]: Partial<Parameters<typeof fakeChart>>) {
   const move = (x: number, y: number) => send('pointermove', x, y);
   const release = (x: number, y: number) => send('pointerup', x, y);
   const painted = () => drawOn(PANE, layer.primitive.paneViews?.());
+  const linesOf = (color: string) =>
+    painted().flatMap((item) =>
+      item.shape === 'line' && item.color === color ? [[...item.from, ...item.to]] : [],
+    );
   return {
     canvas,
+    clearCrosshair,
     requestUpdate,
     send,
     press,
@@ -59,9 +68,14 @@ function open(...[minutes, look]: Partial<Parameters<typeof fakeChart>>) {
       press(x, y, details);
       release(x, y);
     },
-    /** Las líneas pintadas, como `[x1, y1, x2, y2]`. */
-    lines: () =>
-      painted().flatMap((item) => (item.shape === 'line' ? [[...item.from, ...item.to]] : [])),
+    /** Las líneas pintadas, como `[x1, y1, x2, y2]`. La cruz va aparte. */
+    lines: () => linesOf(colors.text),
+    cross: () => linesOf(colors.muted),
+    /** El precio de la cruz, en el eje. */
+    crossPrice: () =>
+      drawOn(PANE, layer.primitive.priceAxisPaneViews?.()).flatMap((item) =>
+        item.shape === 'text' ? [item.text] : [],
+      ),
     /** Los puntos de lo que está elegido o se está haciendo. */
     grips: () => painted().flatMap((item) => (item.shape === 'ring' ? [item.at] : [])),
   };
@@ -74,7 +88,7 @@ afterEach(() => {
 
 describe('dibujar con el ratón', () => {
   it('con dos clics: desde el primero, la línea sigue al cursor', () => {
-    const { click, move, lines, grips, requestUpdate } = open();
+    const { click, press, release, move, lines, grips, requestUpdate, ...marks } = open();
     setTool('trend');
     move(50, 50);
     expect(lines()).toEqual([]);
@@ -82,12 +96,19 @@ describe('dibujar con el ratón', () => {
     click(100, 200);
     // La primera punta se ve sin mover el ratón.
     expect(requestUpdate).toHaveBeenCalled();
+    requestUpdate.mockClear();
     move(160, 150);
+    // La librería repinta ella sola al mover su cruz. Pedírselo cuesta mucho más.
+    expect(requestUpdate).not.toHaveBeenCalled();
     expect(lines()).toEqual([[100, 200, 160, 150]]);
     expect(grips().flat()).toEqual([100, 200, 160, 150]);
     expect(drawings()).toEqual([]);
 
-    click(200, 100);
+    press(200, 100);
+    // La cruz y su precio los pone la librería.
+    expect([...marks.cross(), ...marks.crossPrice()]).toEqual([]);
+    expect(marks.clearCrosshair).not.toHaveBeenCalled();
+    release(200, 100);
     expect(drawings()).toEqual([['trend', [105, 100], [115, 200]]]);
     // Ya no sigue al cursor, y queda elegido.
     move(300, 20);
@@ -219,23 +240,200 @@ describe('dibujar con el ratón', () => {
 
   it('la librería no se entera, y la gráfica no se mueve', () => {
     const { press, send } = open();
-    const reachesLibrary = () =>
-      ['mousedown', 'touchstart'].map((type) => !send(type).cancelBubble);
+    const reachesLibrary = () => !send('mousedown').cancelBubble;
     press(100, 200);
-    expect(reachesLibrary()).toEqual([true, true]);
+    expect(reachesLibrary()).toBe(true);
     // Ese botón se soltó fuera de la gráfica. El eje de precios se sigue pudiendo arrastrar.
     setTool('trend');
     press(410, 200);
-    expect(reachesLibrary()).toEqual([true, true]);
+    expect(reachesLibrary()).toBe(true);
     press(100, 200);
-    expect(reachesLibrary()).toEqual([false, false]);
+    expect(reachesLibrary()).toBe(false);
+  });
+
+  it.each(['pointerup', 'pointercancel'])('con Esc a mitad de un clic, %s no hace nada', (end) => {
+    const { click, press, send, lines } = open();
+    state().addDrawing('BTCUSD', line('horizontal', [105, 250]));
+    setTool('trend');
+    click(100, 200);
+    press(200, 50);
+    setTool(null);
+    send(end, 200, 50);
+    // Tampoco elige el dibujo que hay ahí.
+    expect(state().selectedDrawing).toBeNull();
+    expect(lines()).toEqual([[0, 50.5, 400, 50.5]]);
   });
 
   it('sin velas no se puede', () => {
-    const { click, lines } = open([]);
+    const { click, lines } = open({ minutes: [] });
     setTool('horizontal');
     click(100, 200);
     expect([...lines(), ...drawings()]).toEqual([]);
+  });
+});
+
+describe('dibujar con el dedo', () => {
+  const touch = () => open({ pointerType: 'touch' });
+
+  it('arrastrando. Una cruz sigue a la punta, que el dedo tapa, y su precio sale en el eje', () => {
+    const { press, move, release, lines, cross, crossPrice, requestUpdate } = touch();
+    setTool('trend');
+    press(100, 200);
+    expect(cross()).toEqual([
+      [0, 200.5, 400, 200.5],
+      [100.5, 0, 100.5, 300],
+    ]);
+    requestUpdate.mockClear();
+    // Con el dedo no se mueve la cruz de la librería, que es la que repinta al usar el ratón.
+    move(204, 100);
+    expect(requestUpdate).toHaveBeenCalledTimes(1);
+    expect(lines()).toEqual([[100, 200, 200, 100]]);
+    // Va en la mitad de la vela, como la punta.
+    expect(cross()).toEqual([
+      [0, 100.5, 400, 100.5],
+      [200.5, 0, 200.5, 300],
+    ]);
+    expect(crossPrice()).toEqual(['200']);
+    release(204, 100);
+    expect(drawings()).toEqual([['trend', [105, 100], [115, 200]]]);
+    expect([...cross(), ...crossPrice()]).toEqual([]);
+  });
+
+  it('la cruz que dejó un toque largo se va al empezar: si no, se verían dos', () => {
+    const { click, press, clearCrosshair } = touch();
+    click(100, 200);
+    expect(clearCrosshair).not.toHaveBeenCalled();
+    setTool('trend');
+    press(100, 200);
+    expect(clearCrosshair).toHaveBeenCalledTimes(1);
+  });
+
+  it('con dos toques. El segundo se puede correr antes de soltarlo', () => {
+    const { click, press, move, release, lines, grips, cross, requestUpdate } = touch();
+    setTool('rectangle');
+    press(100, 200);
+    requestUpdate.mockClear();
+    release(100, 200);
+    // Queda el punto, sin la cruz.
+    expect(requestUpdate).toHaveBeenCalled();
+    expect(cross()).toEqual([]);
+    expect(grips().flat()).toEqual([100, 200, 100, 200]);
+    press(200, 100);
+    expect(lines()).toHaveLength(4);
+    move(260, 80);
+    // De vuelta a donde se puso, sigue al dedo.
+    move(207, 100);
+    release(207, 100);
+    expect(drawings()).toEqual([['rectangle', [105, 100], [116, 200]]]);
+
+    setTool('trend');
+    click(100, 200);
+    click(200, 100);
+    expect(drawings()[1]).toEqual(['trend', [105, 100], [115, 200]]);
+  });
+
+  it('dos toques a menos de 10 px son el mismo', () => {
+    const { click, grips } = touch();
+    setTool('trend');
+    click(100, 200);
+    click(100, 191);
+    expect(drawings()).toEqual([]);
+    expect(grips().flat()).toEqual([100, 200, 100, 191]);
+    click(100, 190);
+    expect(drawings()).toEqual([['trend', [105, 100], [105, 110]]]);
+  });
+
+  it('un toque que se corre menos de 10 px no es un arrastre, y marca donde empezó', () => {
+    const { press, move, release, grips } = touch();
+    setTool('trend');
+    press(100, 200);
+    move(109, 200);
+    release(109, 200);
+    expect(drawings()).toEqual([]);
+    expect(grips().flat()).toEqual([100, 200, 100, 200]);
+    setTool(null);
+    setTool('trend');
+    press(100, 200);
+    move(110, 200);
+    release(110, 200);
+    expect(drawings()).toEqual([['trend', [105, 100], [106, 100]]]);
+  });
+
+  it('una línea se toca en 44 px de alto', () => {
+    const { click, press, move, release } = touch();
+    state().addDrawing('BTCUSD', line('horizontal', [105, 100]));
+    click(300, 177);
+    expect(state().selectedDrawing).toBeNull();
+    // Desplazar la gráfica y volver no es un toque.
+    press(300, 178);
+    move(200, 178);
+    release(300, 178);
+    expect(state().selectedDrawing).toBeNull();
+    click(300, 178);
+    expect(state().selectedDrawing).toBe(1);
+  });
+
+  it('la gráfica no se mueve: la librería no ve correrse el dedo, ni espera un toque largo', () => {
+    const { canvas, press, release, send } = touch();
+    const gesture = () => {
+      canvas.dispatchEvent.mockClear();
+      const start = send('touchstart');
+      const { cancelBubble: isHidden, defaultPrevented } = send('touchmove');
+      const sent = canvas.dispatchEvent.mock.calls.map(([event]) => (event as Event).type);
+      return { isHidden, defaultPrevented, sent, startIsHidden: start.cancelBubble };
+    };
+    const free = { isHidden: false, defaultPrevented: false, sent: [], startIsHidden: false };
+    press(100, 200);
+    expect(gesture()).toEqual(free);
+    release(100, 200);
+    setTool('trend');
+    expect(gesture()).toEqual(free);
+    press(100, 200);
+    const claimed = { isHidden: true, defaultPrevented: true, sent: ['touchcancel'] };
+    expect(gesture()).toEqual({ ...claimed, startIsHidden: false });
+  });
+
+  describe('con dos dedos la gráfica hace zoom', () => {
+    const second = { isPrimary: false, pointerId: 8 };
+
+    it('y no se dibuja nada, aunque el primero ya se hubiera corrido', () => {
+      const { press, move, release, send, lines, cross, requestUpdate } = touch();
+      setTool('trend');
+      press(100, 200);
+      move(150, 200);
+      requestUpdate.mockClear();
+      press(300, 100, second);
+      expect(requestUpdate).toHaveBeenCalled();
+      expect([...lines(), ...cross()]).toEqual([]);
+      // Desde ahí, la librería sí ve moverse los dedos.
+      expect(send('touchmove').cancelBubble).toBe(false);
+      move(120, 200);
+      release(120, 200);
+      expect(drawings()).toEqual([]);
+      expect(state().drawingTool).toBe('trend');
+    });
+
+    it('y la primera punta, si ya estaba, sigue ahí', () => {
+      const { click, press, move, release, grips } = touch();
+      setTool('trend');
+      click(100, 200);
+      press(200, 100);
+      press(300, 100, second);
+      move(180, 100);
+      release(180, 100);
+      expect(grips().flat()).toEqual([100, 200, 100, 200]);
+      click(200, 100);
+      expect(drawings()).toEqual([['trend', [105, 100], [115, 200]]]);
+    });
+
+    it('y el dibujo elegido no cambia', () => {
+      const { press, release } = touch();
+      state().addDrawing('BTCUSD', line('horizontal', [105, 100]));
+      press(100, 20);
+      press(300, 20, second);
+      release(100, 20);
+      expect(state().selectedDrawing).toBe(1);
+    });
   });
 });
 
@@ -299,7 +497,7 @@ describe('los que ya están', () => {
   });
 
   it('con el precio oculto no se ven ni se tocan', () => {
-    const { lines } = open(MINUTES, { visible: false });
+    const { lines } = open({ visible: false });
     state().addDrawing('BTCUSD', line('horizontal', [105, 100]));
     expect(lines()).toEqual([]);
     expect(layer.primitive.hitTest?.(300, 200)).toBeNull();
@@ -320,7 +518,7 @@ describe('dibujar con el teclado', () => {
   });
 
   it('si no se ve el precio, dice que no pudo', () => {
-    open(MINUTES, { visible: false });
+    open({ visible: false });
     expect(layer.insert('horizontal')).toBe(false);
     expect(layer.insert('trend')).toBe(false);
     expect(drawings()).toEqual([]);

@@ -57,7 +57,7 @@ export const chart = {
 
   // El árbol de objetos.
   'objects.title': 'Objetos',
-  'objects.open': 'Indicadores',
+  'objects.open': 'Indicadores y dibujos',
   'objects.close': 'Cerrar',
   'objects.add': 'Agregar indicador',
   'objects.main': 'Gráfica principal',

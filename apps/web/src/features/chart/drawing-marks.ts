@@ -1,5 +1,5 @@
 import type { IChartApi } from 'lightweight-charts';
-import type { Sketch } from '../../lib/drawings/drawing.js';
+import type { DrawingPoint, Sketch } from '../../lib/drawings/drawing.js';
 import { FIBONACCI_RATIOS, retracement } from '../../lib/drawings/fibonacci.js';
 import {
   gripsOf,
@@ -9,7 +9,7 @@ import {
   type Scale,
 } from '../../lib/drawings/shape.js';
 import type { ChartColors } from './chart-colors.js';
-import { fontOf, hairline, type Scope } from './draw.js';
+import { drawPriceLabel, fontOf, hairline, type Scope } from './draw.js';
 
 /** Radio de los puntos de un dibujo elegido. */
 const GRIP_RADIUS = 4.5;
@@ -102,6 +102,29 @@ function drawGrips(scope: Scope, { colors }: Pen, grips: readonly Position[]): v
     context.fill();
     context.stroke();
   }
+}
+
+/** Una cruz en el punto que se está marcando: el dedo lo tapa, y ella sale por los lados. */
+export function drawCross(scope: Scope, { scale, colors }: Pen, point: DrawingPoint): void {
+  const { width, height } = scope.mediaSize;
+  const x = scale.toX(point.time);
+  const y = scale.toY(point.price);
+  const lines = [
+    { from: { x: 0, y }, to: { x: width, y } },
+    { from: { x, y: 0 }, to: { x, y: height } },
+  ];
+  drawLines(scope, colors.muted, lines, true);
+}
+
+/** El precio de esa cruz, en el eje. */
+export function drawCrossPrice(scope: Scope, pen: Pen, { price }: DrawingPoint): void {
+  const { chart, scale, colors, format } = pen;
+  drawPriceLabel(scope, chart, {
+    y: scale.toY(price),
+    text: format(price),
+    background: colors.raised,
+    color: colors.text,
+  });
 }
 
 /** Pinta un dibujo. Con `isSelected`, también sus puntos. */

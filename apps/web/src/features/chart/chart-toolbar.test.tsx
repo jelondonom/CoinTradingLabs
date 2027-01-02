@@ -43,7 +43,7 @@ it('en celular, un botón abre y cierra los objetos', async () => {
     button.attributes.get('aria-expanded'),
     useChartStore.getState().objectsOpen,
   ];
-  expect(button.attributes.get('aria-label')).toBe('Indicadores');
+  expect(button.attributes.get('aria-label')).toBe('Indicadores y dibujos');
   expect(isOpen()).toEqual(['false', false]);
   await page.pressTestId('objects-open');
   expect(isOpen()).toEqual(['true', true]);

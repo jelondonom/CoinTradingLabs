@@ -373,7 +373,8 @@ describe('PriceChart: dibujos', () => {
     act(async () => {
       const target = { tagName: 'CANVAS', setPointerCapture: () => undefined };
       for (const type of ['pointerdown', 'pointerup']) {
-        const event = Object.assign(new Event(type), { button: 0, clientX: 9, clientY: 9 });
+        const pointer = { button: 0, isPrimary: true, pointerType: 'mouse' };
+        const event = Object.assign(new Event(type), pointer, { clientX: 9, clientY: 9 });
         library.element.dispatchEvent(Object.defineProperty(event, 'target', { value: target }));
       }
     });
@@ -385,17 +386,32 @@ describe('PriceChart: dibujos', () => {
       .findLast((mode) => mode !== undefined);
   const attribute = (name: string) => page.byTestId('chart')!.attributes.get(name);
 
-  it('la barra sale en escritorio, y la gráfica dice cuántos dibujos hay', async () => {
+  /** La gráfica y la barra, en el orden en que están en la página. */
+  const order = () => page.testIds().filter((id) => id === 'chart' || id === 'drawings-toolbar');
+  const toggleChart = () => act(async () => useUiStore.getState().toggleChart());
+
+  it('en escritorio la barra va antes de la gráfica, que dice cuántos dibujos hay', async () => {
     await open();
-    expect(page.testIds()).toContain('drawings-toolbar');
+    expect(order()).toEqual(['drawings-toolbar', 'chart']);
     expect(attribute('data-drawings')).toBe('0');
     await act(async () => state().addDrawing('BTCUSD', line));
     expect(attribute('data-drawings')).toBe('1');
     await act(async () => useUiStore.setState({ symbol: 'ETHUSD' }));
     expect(attribute('data-drawings')).toBe('0');
-    await page.unmount();
+  });
+
+  it('en celular sale debajo de la gráfica ampliada, y al reducirla se va con la herramienta', async () => {
     await open({ desktop: false });
-    expect(page.testIds()).not.toContain('drawings-toolbar');
+    expect(order()).toEqual(['chart']);
+    await act(async () => state().addDrawing('BTCUSD', line));
+    await toggleChart();
+    expect(order()).toEqual(['chart', 'drawings-toolbar']);
+    // Se pudo elegir antes de ampliarla, para borrarlo con la papelera.
+    expect(state().selectedDrawing).toBe(1);
+    await act(async () => state().setDrawingTool('trend'));
+    await toggleChart();
+    expect(order()).toEqual(['chart']);
+    expect(state().drawingTool).toBeNull();
   });
 
   it('se dibuja con el ratón, también después de cambiar el tipo. Al cerrarse, ya no', async () => {
@@ -456,7 +472,7 @@ describe('PriceChart: dibujos', () => {
     expect([crosshair(), isCross()]).toEqual(['pegada', false]);
   });
 
-  it('la herramienta sigue en otra temporalidad, y se suelta en otro símbolo o en celular', async () => {
+  it('la herramienta sigue en otra temporalidad, y se suelta en otro símbolo o sin la barra', async () => {
     await open();
     const choose = () => act(async () => state().setDrawingTool('trend'));
     await choose();

@@ -3,10 +3,16 @@ import { describe, expect, it } from 'vitest';
 import type { DrawingTool } from '../../lib/drawings/drawing.js';
 import type { ChartColors } from './chart-colors.js';
 import { viewsOf } from './draw.js';
-import { drawSketch } from './drawing-marks.js';
+import { drawCross, drawCrossPrice, drawSketch } from './drawing-marks.js';
 import { drawOn } from './fake-canvas.js';
 
-const colors = { text: 'texto', surface: 'fondo', accent: 'azul' } as ChartColors;
+const colors = {
+  text: 'texto',
+  surface: 'fondo',
+  accent: 'azul',
+  muted: 'gris',
+  raised: 'realce',
+} as ChartColors;
 const chart = {
   options: () => ({ layout: { fontSize: 11, fontFamily: 'sistema' } }),
 } as unknown as IChartApi;
@@ -112,5 +118,35 @@ describe('drawSketch', () => {
       { shape: 'circle', color: 'fondo', at: [400, 440], radius: 9 },
       { shape: 'ring', color: 'azul', at: [400, 440], radius: 9, width: 4 },
     ]);
+  });
+});
+
+describe('la cruz del dedo', () => {
+  const paint = (draw: typeof drawCross, [time, price]: Point, ratio = 1) =>
+    drawOn(
+      { width: 400, height: 300, ratio },
+      viewsOf((scope) => draw(scope, pen, { time, price })),
+    );
+
+  it('va de lado a lado y de arriba abajo, punteada', () => {
+    const look = { shape: 'line', color: 'gris', width: 1, dash: [6, 4] };
+    expect(paint(drawCross, [100.2, 50])).toEqual([
+      { ...look, from: [0, 250.5], to: [400, 250.5] },
+      { ...look, from: [100.5, 0], to: [100.5, 300] },
+    ]);
+    expect(paint(drawCross, [100.2, 50], 2)).toMatchObject([
+      { from: [0, 500], to: [800, 500], width: 2 },
+      { from: [200, 0], to: [200, 600], width: 2 },
+    ]);
+  });
+
+  it('su precio sale en el eje, entero aunque esté junto al borde', () => {
+    // La etiqueta mide 18 px: 11 de la letra y 7 más.
+    expect(paint(drawCrossPrice, [100, 50])).toEqual([
+      { shape: 'rect', color: 'realce', at: [0, 241], size: [400, 18] },
+      expect.objectContaining({ shape: 'text', color: 'texto', text: '$50.0' }),
+    ]);
+    expect(paint(drawCrossPrice, [100, 299])[0]).toMatchObject({ at: [0, 0] });
+    expect(paint(drawCrossPrice, [100, 1])[0]).toMatchObject({ at: [0, 282] });
   });
 });

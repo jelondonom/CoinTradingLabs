@@ -205,7 +205,12 @@ export const useChartStore = create<ChartState>((set, get) => {
       set({ soloPane, ...(hidesPrice(soloPane) && { drawingTool: null, selectedDrawing: null }) }),
     setObjectsOpen: (objectsOpen) => set({ objectsOpen }),
     setDrawingTool: (drawingTool) =>
-      set({ drawingTool, selectedDrawing: null, ...(drawingTool !== null && showPrice()) }),
+      set({
+        drawingTool,
+        selectedDrawing: null,
+        // En celular, el árbol está en el lugar de la gráfica.
+        ...(drawingTool !== null && { objectsOpen: false, ...showPrice() }),
+      }),
     selectDrawing: (selectedDrawing) =>
       set({ selectedDrawing, ...(selectedDrawing !== null && showPrice()) }),
     addIndicator: (id) => {
