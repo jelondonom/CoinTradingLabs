@@ -201,7 +201,8 @@ describe.skipIf(!databaseUrl)('fijar stop loss y take profit contra Postgres', (
     );
     expect(replies.accepted).toBeGreaterThanOrEqual(30);
     expect(replies.refused).toBeGreaterThanOrEqual(30);
-  });
+    // Las 300 vueltas contra Postgres tardan de 5 a 6 s, y el límite por defecto es de 5 s.
+  }, 60_000);
 
   it('20 cambios a la vez desde dos instancias: van uno tras otro y queda el último', async () => {
     const holding = await hold('EURUSD', '1.085', '1.0853');

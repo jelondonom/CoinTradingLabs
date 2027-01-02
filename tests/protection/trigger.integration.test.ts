@@ -3,9 +3,8 @@
  * proceso aparte, precios por Redis y Postgres. Es una caja negra: solo mira lo que ven la cuenta, el libro y
  * el WebSocket, así que sirve sin importar cómo esté hecho por dentro.
  *
- * **Mientras la API no dispare, cada caso va con `it.fails`.** `beforeAll` cruza una línea de prueba y, si
- * nadie la vende en 10 s, cada caso falla en `needsTrigger` sin gastar más tiempo. Cuando el disparo entre,
- * los casos salen en rojo y ese mismo PR cambia `it.fails` por `it` (D-21).
+ * `beforeAll` cruza una línea de prueba. Si nadie la vende en 10 s, la API no dispara: todos los casos,
+ * menos el de control, fallan en `needsTrigger` sin gastar más tiempo.
  *
  * Que algo *no* se vende se mira después de que se vendió un testigo con el mismo precio, y de un repaso más.
  *
